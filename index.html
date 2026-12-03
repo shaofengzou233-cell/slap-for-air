@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#133d39">
+  <meta name="description" content="清风东站，禁止乌烟瘴气。一指蓄力，一掌打飞。来挑战60秒清新空气！">
+  <meta property="og:title" content="这一巴掌，为了空气">
+  <meta property="og:description" content="清风东站 · 60秒纯爽挑战。第一视角巴掌 / 俯视连锁打飞。">
+  <title>这一巴掌，为了空气 · 清风东站</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="world" aria-label="清风东站三维游戏场景"></div>
+  <canvas id="effects" aria-hidden="true"></canvas>
+  <div id="vignette"></div><div id="flash"></div>
+  <header id="masthead"><a class="brand" href="./" aria-label="返回游戏首页"><span class="brand-mark">彡</span><span>清风东站<small>QINGFENG EAST</small></span></a><div class="header-right"><span class="station-tag">一座虚构的车站，一口真实的好空气。</span><button id="sound" class="icon-button" aria-label="关闭音效" title="切换音效">♪</button><button id="pause" class="icon-button hidden" aria-label="暂停游戏">Ⅱ</button></div></header>
+  <main id="home">
+    <div class="hero-copy"><div class="eyebrow"><span></span> 清风行动 · 候车厅特别篇</div><h1>这一巴掌，<br><em>为了空气。</em></h1><p class="tagline">给乌烟瘴气一点颜色。<br>给每个赶路的人，一口好空气。</p><div class="hero-meta"><span>60 秒一局</span><i></i><span>一根手指就够</span><i></i><span>爽完再来</span></div></div>
+    <section class="boarding" aria-label="选择游戏玩法"><div class="boarding-top"><span>选择你的清风行动</span><span class="ticket">BOARDING PASS</span></div><div class="mode-options"><button class="mode-card selected" data-mode="fps"><span class="mode-icon">✋</span><span><strong>亲手，来一掌</strong><small>第一视角 · 蓄力打飞</small></span><span class="radio"></span></button><button class="mode-card" data-mode="arcade"><span class="mode-icon">✺</span><span><strong>一掌，全飞走</strong><small>俯视视角 · 连锁清场</small></span><span class="radio"></span></button></div><div class="skin-row"><span>今日手装</span><div class="skins"><button data-skin="mint" class="skin selected" aria-label="清风腕带" title="清风腕带"><span style="background:#91d6b2"></span></button><button data-skin="gold" class="skin" aria-label="金色手环" title="金色手环"><span style="background:#f3bc53"></span></button><button data-skin="coral" class="skin" aria-label="珊瑚护腕" title="珊瑚护腕"><span style="background:#e98069"></span></button></div><span id="skin-name">清风腕带</span></div><button id="start" class="primary"><span>进入候车厅</span><span class="key">GO</span></button><p id="mode-instruction">自动靠近烟源 · 按住蓄力 · 划动松手</p></section>
+    <footer class="home-footer"><span>本站全面禁烟 / THANK YOU FOR NOT SMOKING</span><span>轻松出手 · 畅快呼吸</span></footer>
+  </main>
+  <section id="hud" class="hidden" aria-label="游戏状态"><div class="stats"><div class="stat"><span>清风积分</span><strong id="score">0000</strong></div><div class="stat timer"><span>剩余时间</span><strong><b id="time">60</b><small>s</small></strong></div><div class="stat saved"><span>守护市民</span><strong id="saved">0</strong></div></div><div class="air-panel"><div><span>候车厅清新度</span><strong id="air-value">88%</strong></div><div class="air-track"><i id="air-fill"></i></div></div><div id="mode-badge">亲手，来一掌</div></section>
+  <div id="target-label" class="hidden"><span id="target-type">烟源已锁定</span><small id="target-hint">按住蓄力，划动松手</small></div>
+  <div id="crosshair" class="hidden"><i></i><i></i><i></i><i></i></div>
+  <div id="combo" class="hidden"><strong></strong><span></span></div>
+  <div id="play-bottom" class="hidden"><div class="power-wrap"><div class="power-label"><span id="power-caption">蓄满这一掌</span><strong id="power-value">轻拍 / 35%</strong></div><div class="power-track"><div id="power-fill"></div><i></i></div></div><div class="bottom-instruction" id="play-instruction">按住蓄力 · 划动决定方向 · 松手打飞</div><div class="gale-wrap"><span>清风大招</span><div id="gale-dots"></div><small>打飞 8 人自动释放</small></div></div>
+  <div id="toast" role="status"></div>
+  <section id="pause-screen" class="overlay hidden"><div class="modal small-modal"><div class="eyebrow">TAKE A BREATH</div><h2>歇一口气。</h2><p>清风东站，等你继续。</p><button id="resume" class="primary">继续清风行动</button><button id="quit" class="text-button">返回候车厅入口</button></div></section>
+  <section id="result" class="overlay hidden"><div class="modal result-ticket"><div class="eyebrow">清风东站 · 行动回执</div><div class="result-stamp">空气<br>守护者</div><h2 id="result-title">这一掌，真解气。</h2><p id="result-subtitle">你让赶路的人，呼吸得更轻松。</p><div class="result-score"><strong id="result-score">0</strong><span>清风积分</span></div><div class="result-grid"><div><strong id="result-saved">0</strong><span>守护市民</span></div><div><strong id="result-chain">0</strong><span>最高连锁</span></div><div><strong id="result-hits">0</strong><span>打飞烟源</span></div></div><div id="best-score"></div><button id="again" class="primary">再来一局，继续解气</button><div class="result-actions"><button id="share" class="secondary">分享战绩</button><button id="save-card" class="secondary">保存战绩卡</button></div><button id="back-home" class="text-button">换个玩法试试</button></div></section>
+  <div id="load-error" class="overlay hidden"><div class="modal"><h2>候车厅暂未打开</h2><p id="error-message">请使用支持 WebGL 的现代浏览器。</p><button class="primary" onclick="location.reload()">重新进入</button></div></div>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
