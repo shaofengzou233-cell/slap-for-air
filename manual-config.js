@@ -1,0 +1,3 @@
+// An isolated comparison experiment. No changes to the runner's course or controls.
+export const MANUAL=Object.freeze({maxDragFraction:.42,heavyThreshold:.58,minPower:.2,approachSeconds:.48,quick:{prepare:.025,impact:.085,duration:.25,hold:.024},heavy:{prepare:.095,impact:.155,duration:.35,hold:.052}});
+export function gesture(dx,dy,width,height){const length=Math.hypot(dx,dy),power=Math.min(1,Math.max(MANUAL.minPower,length/(Math.min(width,height)*MANUAL.maxDragFraction)));return{power,side:dx< -6?-1:1,lift:Math.max(-.55,Math.min(.55,-dy/Math.max(length,1))),heavy:power>=MANUAL.heavyThreshold};}

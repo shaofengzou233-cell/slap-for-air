@@ -48,6 +48,7 @@ export class Actor{
   const profile=[[.23,-.12],[.29,-.08],[.32,.1],[.37,.38],[.29,.51],[.13,.56]].map(([x,y])=>new T.Vector2(x*broad,y));
   const torso=new T.Mesh(new T.LatheGeometry(profile,24),material(c.shirt));torso.scale.z=.7;this.body.add(torso);
   ell(this.body,0,.58,0,.10,.13,.10,c.skin);
+  for(const side of [-1,1])ell(this.body,side*.35*broad,.43,0,.18,.115,.165,c.sleeve);
   if(this.hero){box(this.body,0,.17,-.23,.39,.44,.16,'#154c58');box(this.body,0,.31,-.33,.2,.07,.025,'#f2d68e');for(const side of [-1,1])box(this.body,side*.21,.17,.21,.06,.52,.025,'#f2dcab');const scarf=box(this.body,.14,.42,.24,.13,.4,.06,'#e37751');scarf.rotation.z=-.3;}
   else if(kind==='heavy'){ell(this.body,0,.33,.24,.28,.17,.065,'#e3c9a2');box(this.body,0,-.04,.2,.52,.09,.06,'#333641');}
   else if(kind==='normal'){box(this.body,0,.19,.23,.025,.52,.03,'#f4dfbb');box(this.body,-.2,.2,.24,.13,.13,.025,'#e3bb87');}
@@ -102,12 +103,12 @@ export class Actor{
   if(staff){this.arms[0].shoulder.rotation.set(-.7,0,.75);this.arms[0].elbow.rotation.x=-.5;this.arms[1].shoulder.rotation.set(-1.15,0,-.25);this.arms[1].elbow.rotation.x=-.5;this.head.rotation.x=.05*Math.sin(time*2);}
   if(prepared&&!attack){const arm=this.arms[prepSide>0?1:0];this.body.rotation.y=-prepSide*.33*prepared;arm.shoulder.rotation.set(.5*prepared,0,-prepSide*.85*prepared);arm.elbow.rotation.x=-.9;this.head.rotation.y=prepSide*.2*prepared;}
   if(attack&&target){
-   const {age,impact,duration,prepare,side,heavy}=attack,arm=this.arms[side>0?1:0];const wind=Math.min(age/prepare,1),swing=T.MathUtils.clamp((age-prepare)/(impact-prepare),0,1),after=T.MathUtils.clamp((age-impact)/(duration-impact),0,1);const ease=swing*swing;
+   const {age,impact,duration,prepare,side,heavy}=attack,arm=this.arms[(attack.armSide??side)>0?1:0];const wind=Math.min(age/prepare,1),swing=T.MathUtils.clamp((age-prepare)/(impact-prepare),0,1),after=T.MathUtils.clamp((age-impact)/(duration-impact),0,1);const ease=swing*swing;
    const strength=heavy?1:.58;this.body.rotation.y=age<impact?T.MathUtils.lerp(-side*.58*strength,side*.32*strength,ease):side*.32*strength*(1-after);this.body.rotation.z=-side*.06*strength*Math.sin(Math.min(age/impact,1)*Math.PI);this.head.rotation.y=-this.body.rotation.y*.55;
    this.root.updateMatrixWorld(true);const local=this.body.worldToLocal(target.clone());const toward=local.clone().sub(arm.group.position).normalize();local.addScaledVector(toward,-.22);
    const windPoint=new T.Vector3(side*(heavy?1.08:.82),.50,-(heavy?.72:.36));
    let handGoal;if(age<prepare){handGoal=windPoint.clone().lerp(new T.Vector3(side*.72,-.15,.12),1-wind);}else if(age<impact){handGoal=windPoint.clone().lerp(local,ease);}else if(after<.23){handGoal=local.clone();handGoal.x-=side*after*1.15;}else{handGoal=local.clone().lerp(new T.Vector3(side*.48,-.35,.15),(after-.23)/.77);}
-   this.solveArm(arm,handGoal);arm.wrist.rotation.y=side*(age>=impact?.45:.15);this.arms[side>0?0:1].shoulder.rotation.x=.3*strength;
+   this.solveArm(arm,handGoal);arm.wrist.rotation.y=side*(age>=impact?.45:.15);this.arms[(attack.armSide??side)>0?0:1].shoulder.rotation.x=.3*strength;
   }
   if(hitAge>=0){const k=hitAge<.07?Math.sin(hitAge/.07*Math.PI/2):Math.exp(-(hitAge-.07)*3.3),bodyK=T.MathUtils.smoothstep(hitAge,0,.11)*k;this.head.rotation.z=-hitSide*k*(heavy?.47:.26);this.head.rotation.y=hitSide*k*.28;this.body.rotation.z=-hitSide*bodyK*(heavy?.38:.19);this.body.rotation.x=-bodyK*.13;for(const arm of this.arms){arm.shoulder.rotation.z=arm.side*(.2+bodyK*.8);arm.elbow.rotation.x=-.4;}for(const leg of this.legs){leg.hip.rotation.x=hitAge>.105?Math.sin(hitAge*9)*.35:0;}}
  }
