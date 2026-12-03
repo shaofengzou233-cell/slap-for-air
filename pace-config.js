@@ -1,35 +1,25 @@
-// Rhythm comparison: edit this file to tune speed, timing and the shared course.
-// Animation and hit detection consume the SAME timing objects; no duplicate clocks.
-const freeze=value=>{for(const child of Object.values(value))if(child&&typeof child==='object')freeze(child);return Object.freeze(value);};
-export const PACES=freeze({
- current:{id:'current',label:'当前',runSpeed:3.6,keyboardSpeed:4.8,chargeFullSeconds:.55,quick:{impact:.125,duration:.39,hold:.022},heavy:{impact:.2,duration:.64,hold:.045}},
- fast:{id:'fast',label:'加快',runSpeed:5.2,keyboardSpeed:6.4,chargeFullSeconds:.38,quick:{impact:.085,duration:.26,hold:.022},heavy:{impact:.16,duration:.5,hold:.045}},
- snappy:{id:'snappy',label:'爽快',runSpeed:6.4,keyboardSpeed:7.2,chargeFullSeconds:.28,quick:{impact:.065,duration:.21,hold:.022},heavy:{impact:.14,duration:.44,hold:.045}}
+// First-level tuning: one course, one speed, two development-only attack variants.
+// All distances are metres; all animation times are seconds.
+const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
+export const TUNING=freeze({
+ version:'4.0-level-one',speed:5.4,startZ:4,laneLimit:3.15,lateralSpeed:7.8,keyboardSpeed:6.6,touchTravel:9.8,
+ introSeconds:2.6,endingSeconds:5.4,previewDistance:27,retainBehind:15,
+ quick:{prepare:.025,impact:.085,duration:.25,hold:.024},
+ heavy:{prepare:.105,impact:.165,duration:.35,hold:.052},
+ combat:{reach:1.75,width:1.12,minDepth:-.4,recoil:.09,takeoff:.105,restoreDelay:.12},
+ leverage:{distance:1.65,approachGain:1.35,window:.85,forward:.65,maxDepth:8.1,minDepth:2.4,align:.8,validSeconds:1.35,cooldownDistance:2.2},
+ camera:{height:8.3,back:11.5,lookAhead:7.2,lookHeight:.5,portraitFov:70,landscapeFov:52,lateralFollow:.35},
+ limits:{sources:7,people:38,smoke:48},
 });
-export const PACE_IDS=Object.freeze(Object.keys(PACES));
-export const DEFAULT_PACE='current';
-export const getPace=id=>PACES[id]||PACES[DEFAULT_PACE];
-export const COURSE=freeze({
- id:'platform-tempo-01',length:64,startZ:6,previewDistance:24,
- // Identical coordinates, order, types and rescue rewards in all three modes.
- // Short same-lane pairs establish a beat; longer gaps precede heavy targets.
- targets:[
-  {id:'t01',x:0,z:0,type:'normal',wards:2},
-  {id:'t02',x:0,z:-4.2,type:'normal',wards:2},
-  {id:'t03',x:-1.8,z:-8.4,type:'normal',wards:2},
-  {id:'t04',x:-1.8,z:-13.8,type:'heavy',wards:3},
-  {id:'t05',x:0,z:-18.6,type:'normal',wards:2},
-  {id:'t06',x:1.8,z:-22.8,type:'normal',wards:2},
-  {id:'t07',x:1.8,z:-27,type:'normal',wards:2},
-  {id:'t08',x:0,z:-32.6,type:'heavy',wards:3},
-  {id:'t09',x:-1.8,z:-37.4,type:'normal',wards:2},
-  {id:'t10',x:0,z:-41.6,type:'normal',wards:2},
-  {id:'t11',x:1.8,z:-45.8,type:'normal',wards:2},
-  {id:'t12',x:1.8,z:-51.4,type:'heavy',wards:3},
-  {id:'t13',x:0,z:-56.2,type:'normal',wards:2}
- ]
-});
-export const CONTROLS=freeze({laneLimit:2.65,touchTravel:8.5,lateralSpeed:12});
-export const COMBAT=freeze({quickPower:.55,chargeStartPower:.65,heavyThreshold:.85,quickReach:4.15,heavyReach:5,minDepth:.15,quickWidth:1.08,heavyWidth:1.25,recoilSeconds:.16,takeoffDelay:.075,flightShrinkAt:1.35,flightEnd:1.65});
-export const LIMITS=freeze({active:8,people:32});
-export const readyChargeSeconds=pace=>pace.chargeFullSeconds*(COMBAT.heavyThreshold-COMBAT.chargeStartPower)/(1-COMBAT.chargeStartPower);
+const spec=[
+ [0,3.1,'normal','bench',2],[0,7.6,'normal','queue',2],[0,12.1,'normal','chat',2],[.65,16.9,'normal','queue',1],
+ [-2.4,23.3,'heavy','bench',2],[-2.4,28.2,'normal','bench',1],[0,34,'normal','chat',2],[2.4,40,'heavy','queue',2],
+ [2.4,45,'normal','queue',1],[.2,50.5,'normal','chat',2],[-2.4,56.5,'normal','bench',2],[-2.4,61.2,'normal','bench',1],
+ [0,67.4,'heavy','chat',2],[-2.45,76.8,'normal','bench',3,'choice'],[2.45,76.8,'normal','queue',3,'choice'],
+ [0,84.7,'normal','chat',2],[0,89.3,'normal','chat',1],[2.4,95.2,'normal','queue',2],[2.4,100,'normal','queue',1],
+ [0,105.8,'heavy','chat',2],[-2.4,112,'normal','bench',2],[-2.4,116.8,'normal','bench',1],[0,122.5,'normal','chat',2],
+ [2.4,128.4,'heavy','queue',2],[2.4,133.3,'normal','queue',1],[0,139,'normal','chat',2],[-2.4,144.8,'normal','bench',2],
+ [0,151,'normal','chat',2],[2.4,157.2,'heavy','queue',3,'final']
+];
+export const LEVEL=freeze({id:'qingfeng-platform-one',length:164,shortLength:57,choiceAt:76.8,targets:spec.map(([x,d,type,activity,wards,tag],i)=>({id:'s'+String(i+1).padStart(2,'0'),x,z:TUNING.startZ-d,d,type,activity,wards,tag:tag||'',response:i%3===0?'extinguish':'stumble',side:activity==='bench'?-1:activity==='queue'?1:(i%2?-1:1)}))});
+export function course(short=false){const length=short?LEVEL.shortLength:LEVEL.length;return{id:LEVEL.id+(short?'-slice':''),length,targets:LEVEL.targets.filter(t=>t.d<length-2).map(t=>({...t}))};}

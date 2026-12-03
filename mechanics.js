@@ -1,20 +1,30 @@
-import {COURSE,CONTROLS,COMBAT,LIMITS,getPace} from './pace-config.js?v=3.1.0';
-export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-export const ROUTE_LENGTH=COURSE.length,START_Z=COURSE.startZ,END_Z=START_Z-ROUTE_LENGTH,LANE_LIMIT=CONTROLS.laneLimit;
-export const ACTIVE_LIMIT=LIMITS.active,PEOPLE_LIMIT=LIMITS.people;
-export function powerFromGesture(seconds,pace=getPace()){return clamp(COMBAT.chargeStartPower+seconds/pace.chargeFullSeconds*(1-COMBAT.chargeStartPower),COMBAT.chargeStartPower,1);}
-export function attackTiming(power,pace=getPace()){return {...(power>COMBAT.heavyThreshold?pace.heavy:pace.quick)};}
-export function movementStep(player,dt,{steerX=player.x,left=false,right=false}={},pace=getPace()){
- const goal=clamp(steerX+((right?1:0)-(left?1:0))*pace.keyboardSpeed*dt,-LANE_LIMIT,LANE_LIMIT);
- return{x:player.x+clamp(goal-player.x,-CONTROLS.lateralSpeed*dt,CONTROLS.lateralSpeed*dt),z:Math.max(END_Z,player.z-pace.runSpeed*dt)};
+import {TUNING} from './pace-config.js?v=4.0.0';
+export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+export function movementStep(p,dt,goal){return{x:p.x+clamp(goal-p.x,-TUNING.lateralSpeed*dt,TUNING.lateralSpeed*dt),z:p.z-TUNING.speed*dt};}
+export function canReach(p,t){const d=p.z-t.z;return t.active&&d<TUNING.combat.reach&&d>TUNING.combat.minDepth&&Math.abs(p.x-t.x)<TUNING.combat.width;}
+// Uses the character's travelled path and convergence on a specific target, never pointer velocity.
+export class Leverage{
+ constructor(){this.reset();}
+ reset(){this.samples=[];this.token=null;this.used=new Set();this.lastUseZ=Infinity;this.awards=0;}
+ update(p,targets,time,enabled=true){
+  if(!enabled){this.samples=[];this.token=null;return;}
+  if(this.token&&(time>this.token.until||!targets.some(t=>t.id===this.token.id&&t.active)))this.token=null;
+  this.samples.push({x:p.x,z:p.z,time});const c=TUNING.leverage;
+  while(this.samples.length&&this.samples[0].time<time-c.window)this.samples.shift();
+  if(this.token||this.lastUseZ-p.z<c.cooldownDistance)return;
+  const next=targets.filter(t=>t.active&&p.z-t.z>.3).sort((a,b)=>b.z-a.z||Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
+  for(const t of next?[next]:[]){const depth=p.z-t.z;if(!t.active||depth<c.minDepth||depth>c.maxDepth||Math.abs(p.x-t.x)>c.align||this.used.has(t.id))continue;
+   for(let i=0;i<this.samples.length-1;i++){const a=this.samples[i],net=p.x-a.x;if(Math.abs(net)<c.distance||a.z-p.z<c.forward||Math.abs(a.x-t.x)-Math.abs(p.x-t.x)<c.approachGain)continue;
+    let path=0;for(let j=i+1;j<this.samples.length;j++)path+=Math.abs(this.samples[j].x-this.samples[j-1].x);
+    if(Math.abs(net)/Math.max(path,.001)<.9)continue;
+    this.token={id:t.id,side:Math.sign(net),until:time+c.validSeconds};this.used.add(t.id);this.awards++;this.samples=[];return;
+   }
+  }
+ }
+ consume(id,z){if(this.token?.id!==id)return false;this.token=null;this.samples=[];this.lastUseZ=z;return true;}
 }
-export function canReach(player,target,power=COMBAT.quickPower){const depth=player.z-target.z,heavy=power>COMBAT.heavyThreshold;return target.active&&depth>COMBAT.minDepth&&depth<(heavy?COMBAT.heavyReach:COMBAT.quickReach)&&Math.abs(player.x-target.x)<(heavy?COMBAT.heavyWidth:COMBAT.quickWidth);}
-export function createRoute(){return COURSE.targets.map(t=>({...t}));}
-export function attackOutcome(hp,power){return hp>1&&power<=COMBAT.heavyThreshold?{hp:hp-1,launched:false}:{hp:0,launched:true};}
 export class Round{
  constructor(){this.reset();}
- reset(){this.state='playing';this.hits=0;this.saved=0;this.missed=0;this.heavyHits=0;this.distance=0;this.elapsed=0;this.rescuedIds=new Set();}
- tick(dt,z){if(this.state!=='playing')return;this.elapsed+=dt;this.distance=clamp(START_Z-z,0,ROUTE_LENGTH);if(this.distance>=ROUTE_LENGTH)this.state='finished';}
- rescue(ids){if(this.state!=='playing')return 0;let count=0;for(const id of ids)if(!this.rescuedIds.has(id)){this.rescuedIds.add(id);count++;}this.saved+=count;return count;}
- hit(power){if(this.state!=='playing')return;this.hits++;if(power>COMBAT.heavyThreshold)this.heavyHits++;}
+ reset(){this.state='playing';this.elapsed=0;this.distance=0;this.hits=0;this.heavyHits=0;this.missed=0;this.rescued=new Set();this.saved=0;this.groups=new Set();}
+ rescue(ids,group){let n=0;for(const id of ids)if(!this.rescued.has(id)){this.rescued.add(id);n++;}this.saved=this.rescued.size;if(n)this.groups.add(group);return n;}
 }
