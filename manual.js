@@ -1,4 +1,4 @@
-import {World,T} from './world.js?v=4.0.1';
+import {World,T} from './manual-runtime/world.js?v=4.0.1';
 import {MANUAL,gesture} from './manual-config.js?v=4.0.1';
 const $=s=>document.querySelector(s),show=(s,on=true)=>$(s).classList.toggle('hidden',!on);
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}

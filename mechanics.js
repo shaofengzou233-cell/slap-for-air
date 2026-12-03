@@ -1,7 +1,7 @@
-import {TUNING} from './pace-config.js?v=4.0.1';
+import {TUNING} from './pace-config.js?v=5.0.0';
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-export function movementStep(p,dt,goal){return{x:p.x+clamp(goal-p.x,-TUNING.lateralSpeed*dt,TUNING.lateralSpeed*dt),z:p.z-TUNING.speed*dt};}
-export function canReach(p,t){const d=p.z-t.z;return t.active&&d<TUNING.combat.reach&&d>TUNING.combat.minDepth&&Math.abs(p.x-t.x)<TUNING.combat.width;}
+export function movementStep(p,dt,goal,speed=TUNING.speed){return{x:p.x+clamp(goal-p.x,-TUNING.lateralSpeed*dt,TUNING.lateralSpeed*dt),z:p.z-speed*dt};}
+export function canReach(p,t){const d=p.z-t.z;return t.active&&d<TUNING.combat.reach&&d>TUNING.combat.minDepth&&Math.abs(p.x-t.x)<TUNING.combat.width&&Math.hypot(p.x-t.x,d)<TUNING.combat.maxPlanar;}
 // Uses the character's travelled path and convergence on a specific target, never pointer velocity.
 export class Leverage{
  constructor(){this.reset();}
@@ -25,6 +25,6 @@ export class Leverage{
 }
 export class Round{
  constructor(){this.reset();}
- reset(){this.state='playing';this.elapsed=0;this.distance=0;this.hits=0;this.heavyHits=0;this.missed=0;this.rescued=new Set();this.saved=0;this.groups=new Set();}
- rescue(ids,group){let n=0;for(const id of ids)if(!this.rescued.has(id)){this.rescued.add(id);n++;}this.saved=this.rescued.size;if(n)this.groups.add(group);return n;}
+ reset(){this.state='playing';this.elapsed=0;this.distance=0;this.hits=0;this.heavyHits=0;this.missed=0;this.cleared=new Set();}
+ hit(id,heavy=false){if(this.state!=='playing'||this.cleared.has(id))return false;this.cleared.add(id);this.hits=this.cleared.size;if(heavy)this.heavyHits++;return true;}
 }
