@@ -1,45 +1,28 @@
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-export function powerFromGesture(seconds, distance) {
-  return clamp(0.48 + Math.max(seconds / 0.65, distance / 140) * 0.52, 0.48, 1);
+export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+export const ROUTE_LENGTH=120,RUN_SPEED=3.6,START_Z=6,END_Z=START_Z-ROUTE_LENGTH,LANE_LIMIT=2.65;
+export const ACTIVE_LIMIT=8,PEOPLE_LIMIT=32;
+export function seededRandom(seed){let t=seed>>>0;return()=>{t+=0x6D2B79F5;let r=Math.imul(t^t>>>15,1|t);r^=r+Math.imul(r^r>>>7,61|r);return((r^r>>>14)>>>0)/4294967296;};}
+export function powerFromGesture(seconds){return clamp(.65+seconds/.55*.35,.65,1);}
+export function attackTiming(power){return power>.85?{impact:.2,duration:.64,hold:.045}:{impact:.125,duration:.39,hold:.022};}
+export function movementStep(player,dt,{steerX=player.x,left=false,right=false}={}){
+ const goal=clamp(steerX+((right?1:0)-(left?1:0))*4.8*dt,-LANE_LIMIT,LANE_LIMIT);
+ return{x:player.x+clamp(goal-player.x,-12*dt,12*dt),z:Math.max(END_Z,player.z-RUN_SPEED*dt)};
 }
-export function launchDirection(dx, dy, forward = { x: 0, z: -1 }, mode = 'fps') {
-  if (Math.hypot(dx, dy) < 18) return { ...forward };
-  if (mode === 'arcade') { const n = Math.hypot(dx, dy); return { x: dx / n, z: dy / n }; }
-  const side = clamp(dx / 170, -1, 1) * 1.35;
-  const x = forward.x - forward.z * side, z = forward.z + forward.x * side;
-  const n = Math.hypot(x, z);
-  return { x: x / n, z: z / n };
+export function canReach(player,target,power=.55){const depth=player.z-target.z;return target.active&&depth>.15&&depth<(power>.85?5:4.15)&&Math.abs(player.x-target.x)<(power>.85?1.25:1.08);}
+export function createRoute(seed){
+ const random=seededRandom(seed),rows=[];
+ for(let i=0;i<22;i++){
+  const lane=i===0?0:[-2,0,2][Math.floor(random()*3)],pair=i>0&&i%6===4;
+  const slots=pair?[-2,2]:[lane];
+  for(const [j,x] of slots.entries())rows.push({id:`${i}-${j}`,x,z:-i*5,type:i>1&&(i%4===2||pair&&j===1)?'heavy':'normal',wards:pair?(j===0?2:3):2+(i%3===2?1:0)});
+ }
+ return rows;
 }
-export function segmentDistance(ax, az, bx, bz, px, pz) {
-  const dx = bx - ax, dz = bz - az;
-  const t = clamp(((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-  return Math.hypot(px - ax - dx * t, pz - az - dz * t);
-}
-export function hitScore(power, chain) { return Math.round((100 + power * 100) * (1 + Math.min(chain - 1, 7) * 0.3)); }
-export const ACTIVE_LIMIT = 24;
-export const PEOPLE_LIMIT = 54;
-export function movementStep(player, dt, {left=false,right=false,forward=false,back=false,walking=true,charging=false}={}) {
-  const speed = back ? -1.5 : forward ? 4 : walking ? 1.65 : 0;
-  return {x:clamp(player.x+((right?1:0)-(left?1:0))*3.2*dt,-3.6,3.6),z:clamp(player.z-speed*(charging?.35:1)*dt,-210,6)};
-}
-export function nextSpawnSlot(people, playerZ, random) {
-  // Refill holes ahead; continuous play never waits for the last off-screen target.
-  const slots=[];
-  for(let row=0;row<8;row++)for(let lane=0;lane<3;lane++){
-    const x=(lane-1)*2.15,z=playerZ-3.5-row*2.45;
-    if(!people.some(p=>p.active&&Math.hypot(p.x-x,p.z-z)<1.75))slots.push({x,z});
-  }
-  if(!slots.length)return null;
-  // Prefer a visible near slot, with slight variety in the front two rows.
-  const slot=slots[Math.floor(random()*Math.min(slots.length,6))];
-  return {x:slot.x+(random()-.5)*.35,z:slot.z+(random()-.5)*.2};
-}
-export function attackTiming(power) { return {impact:power>.85?.095:.065,duration:power>.85?.31:.23}; }
-export function seededRandom(seed) { let t = seed >>> 0; return () => {t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296;}; }
-export class Round {
-  constructor() { this.reset(); }
-  reset(mode = 'fps') { this.mode = mode; this.time = 60; this.score = 0; this.saved = 0; this.hits = 0; this.maxChain = 0; this.air = 88; this.energy = 0; this.state = 'playing'; }
-  tick(dt, sources) { if (this.state !== 'playing') return; this.time = Math.max(0, this.time - dt); this.air = clamp(this.air + (sources === 0 ? 4 : -sources * 0.12) * dt, 15, 100); if (!this.time) this.state = 'finished'; }
-  hit(power, chain) { if(this.state !== 'playing') return 0; const points = hitScore(power,chain); this.score += points; this.hits++; this.energy++; this.maxChain = Math.max(this.maxChain,chain); this.air = clamp(this.air+2,15,100); return points; }
-  rescue(count) { if(this.state !== 'playing') return; this.saved += count; this.score += count * 50; }
+export function attackOutcome(hp,power){return hp>1&&power<=.85?{hp:hp-1,launched:false}:{hp:0,launched:true};}
+export class Round{
+ constructor(){this.reset();}
+ reset(){this.state='playing';this.hits=0;this.saved=0;this.missed=0;this.heavyHits=0;this.distance=0;this.elapsed=0;this.rescuedIds=new Set();}
+ tick(dt,z){if(this.state!=='playing')return;this.elapsed+=dt;this.distance=clamp(START_Z-z,0,ROUTE_LENGTH);if(this.distance>=ROUTE_LENGTH)this.state='finished';}
+ rescue(ids){if(this.state!=='playing')return 0;let count=0;for(const id of ids)if(!this.rescuedIds.has(id)){this.rescuedIds.add(id);count++;}this.saved+=count;return count;}
+ hit(power){if(this.state!=='playing')return;this.hits++;if(power>.85)this.heavyHits++;}
 }
