@@ -66,7 +66,7 @@ export class World{
   this.sign(signs,'请站在黄线以内','MIND THE GAP',2.2,.6,4.7,1.5,-6,'#e8c76a','#304f44',62).rotation.y=-Math.PI/2;
   this.sign(signs,'08','车厢',.55,.65,5.65,2.75,-5,'#345d60','#eff7dd',160).rotation.y=-Math.PI/2;
   for(let i=0;i<5;i++){const s=signs.clone(true);s.position.z=-i*48;this.stage.add(s);}
-  this.sign(this.stage,'清 风 到 站','谢谢你，守护每一口好空气',5.2,1.1,0,4.4,-115,'#244f42','#e5f0b0',78);
+  this.finishSign=this.sign(this.stage,'清 风 到 站','谢谢你，守护每一口好空气',5.2,1.1,0,4.4,-115,'#244f42','#e5f0b0',78);
   const scenery=new T.Group();for(let i=0;i<16;i++){box(scenery,-22-(i%3)*4,2+(i%4),-i*15,5,5+(i%5)*2,7,'#8ab1ac');}mergeColored(scenery);this.stage.add(scenery);
  }
  personTemplate(type,citizen){
@@ -126,16 +126,16 @@ export class World{
   this.hand.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.renderOrder=20;}});sphere.dispose();capsule.dispose();
  }
  setSkin(skin){this.wrist.material=mat({mint:'#4f9e89',gold:'#d9a444',coral:'#da715e'}[skin]);this.wristBand.material=mat(skin==='gold'?'#fff1c0':'#e6eac9');}
- poseHand({charge=0,age=-1,power=.55,side=1,time=0,mobile=false,aimX=0,aimY=0}){
+ poseHand({timing,charge=0,age=-1,heavy=false,side=1,time=0,mobile=false,aimX=0,aimY=0}){
   const idleX=mobile?.19:.7,idleY=mobile?-.7:-.73;let hx=idleX,hy=idleY,hz=-1.26,rz=-.12,ry=-.12,rx=.06,curl=.025;
   if(charge){hx+=charge*.18;hy+=charge*.1;rz-=charge*.28;ry-=charge*.48;curl=charge*.22;}
-  if(age>=0){const impact=power>.85?.2:.125,duration=power>.85?.64:.39,t=age/impact;
+  if(age>=0){const {impact,duration}=timing,t=age/impact;
    if(t<.5){const k=t*2;hx+=side*.18*k;hy+=.08*k;ry-=side*.55*k;rz-=side*.2*k;}
    else if(t<1){const k=1-Math.pow(1-(t-.5)*2,3);hx=T.MathUtils.lerp(idleX+side*.18,aimX,k);hy=T.MathUtils.lerp(idleY+.08,aimY-.015,k);hz-=.21*k;rz=T.MathUtils.lerp(-.32,side*1.05,k);ry=T.MathUtils.lerp(-side*.67,side*.22,k);curl=.015;}
    else{const f=Math.min(1,(age-impact)/(duration-impact));if(f<.22){const k=1-Math.pow(1-f/.22,2);hx=aimX-side*.18*k;hy=aimY-.015-.22*k;hz=-1.47;rz=side*(1.05+.25*k);ry=side*(.22+.38*k);}
     else{const u=(f-.22)/.78,k=1-Math.pow(1-u,2);hx=T.MathUtils.lerp(aimX-side*.18,idleX,k);hy=u<.5?T.MathUtils.lerp(aimY-.235,idleY-.24,1-Math.pow(1-u*2,2)):T.MathUtils.lerp(idleY-.24,idleY,(u-.5)*2);hz=T.MathUtils.lerp(-1.47,-1.26,k);rz=T.MathUtils.lerp(side*1.3,-.12,k);ry=T.MathUtils.lerp(side*.6,-.12,k);}curl=.04;}
   }
-  this.hand.scale.setScalar((mobile?.79:1.02)*(power>.85&&age>=0?1.08:1));this.hand.position.set(hx,hy+Math.sin(time*3)*.004,hz);this.hand.rotation.set(rx,ry,rz);
+  this.hand.scale.setScalar((mobile?.79:1.02)*(heavy&&age>=0?1.08:1));this.hand.position.set(hx,hy+Math.sin(time*3)*.004,hz);this.hand.rotation.set(rx,ry,rz);
   for(const f of this.fingers){f.root.rotation.x=curl;f.root.rotation.z=f.spread*(charge?1.3:1);}this.thumb.rotation.x=curl*.5;
  }
  hitPose(p,t,side,heavy=false){
