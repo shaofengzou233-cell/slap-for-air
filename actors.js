@@ -1,5 +1,5 @@
 import * as T from './vendor/three.r170.min.js';
-import {TUNING} from './pace-config.js?v=6.0.0';
+import {TUNING} from './pace-config.js?v=7.0.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -83,7 +83,7 @@ export class Actor{
   if(kind==='queue'){
    box(this.prop,.42,.32,.06,.30,.52,.23,'#567e89');box(this.prop,.42,.70,.06,.025,.28,.025,'#52696c');box(this.prop,.42,.84,.06,.20,.025,.025,'#3d535a');for(const x of [.32,.52])ell(this.prop,x,.07,.07,.045,.05,.05,'#37454f');bake(this.prop,'case');
   }
-  this.root.scale.setScalar(this.hero?1.08:kind==='heavy'?1.12:kind==='bench'?.94:1);
+  this.root.scale.setScalar(this.hero?TUNING.heroScale:kind==='heavy'?1.12:kind==='bench'?.94:1);
   this.root.userData.actor=this;this.pose(0);
  }
  solveArm(arm,target,bend=1){

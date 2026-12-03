@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=6.0.0';
-import {TUNING} from './pace-config.js?v=6.0.0';
+import {Actor} from './actors.js?v=7.0.0';
+import {TUNING} from './pace-config.js?v=7.0.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -24,7 +24,7 @@ export class World{
   this.scene=new T.Scene();this.scene.background=new T.Color('#aebfcb');this.scene.fog=new T.Fog('#acbdc9',43,100);
   this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.3:1.5));this.renderer.setSize(innerWidth,innerHeight);this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.0;container.append(this.renderer.domElement);
   this.camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,100);this.scene.add(new T.HemisphereLight('#eaf1f5','#485f72',1.5));const sun=new T.DirectionalLight('#fff3db',1.85);sun.position.set(-8,18,10);this.scene.add(sun);
-  this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.actors=[];this.props=[];
+  this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.widenPlatform();this.actors=[];this.props=[];
   this.hero=new Actor('hero');this.hero.root.rotation.y=Math.PI;this.scene.add(this.hero.root);
   this.dummy=new T.Object3D();this.zero=new T.Matrix4().makeScale(0,0,0);
   this.smokePool=Array.from({length:TUNING.limits.smoke},()=>({life:0,id:'',pos:new T.Vector3(),velocity:new T.Vector3()}));
@@ -60,8 +60,8 @@ export class World{
    box(canopy,0,6.9,z-3,3.2,.08,6.1,'#c0ced8');for(const x of [-4.3,-1.7,1.7,4.3])box(canopy,x,6.48,z-3,.065,.10,6.1,'#899ba9');
   }
   mergeColored(segment);mergeColored(canopy);
-  for(let i=-1;i<9;i++){const s=segment.clone(true);s.position.z=-i*24;this.stage.add(s);const r=canopy.clone(true);r.position.z=-i*24;this.roof.add(r);}
-  for(let i=0;i<7;i++){
+  for(let i=-1;i<17;i++){const s=segment.clone(true);s.position.z=-i*24;this.stage.add(s);const r=canopy.clone(true);r.position.z=-i*24;this.roof.add(r);}
+  for(let i=0;i<15;i++){
    const z=-i*24-3;
    const mark=this.sign(this.stage,String(8+i%3)+' 车','蓝色地标',.72,.58,4.05,.054,z,'#34659a','#f3f5f3',150);mark.rotation.x=-Math.PI/2;
    this.sign(this.stage,String(8+i%3), '车厢',.38,.43,5.59,2.50,z,'#365474','#f1f3ed',150).rotation.y=-Math.PI/2;
@@ -70,11 +70,12 @@ export class World{
   this.sign(signs,'清风东站','QINGFENG EAST',3.9,.8,-1.3,5.05,-12,'#31565a','#f3f5f4',83);
   this.sign(signs,'3','站台',.80,.88,1.2,5.05,-12,'#525eaa','#f4f5f5',180);
   this.sign(signs,'G060   清风东 — 晴川','08车     请按蓝色地标候车',4.2,.75,-.9,5.0,-31,'#25343f','#d5e6c6',67);
-  for(let i=0;i<4;i++){const s=signs.clone(true);s.position.z=-i*48;this.stage.add(s);}
-  const boost=new T.Group();for(const z of [-117,-119,-121])for(const side of [-1,1]){const a=box(boost,side*.55,.055,z,.10,.025,1.35,'#36b8b0');a.rotation.y=side*.85;}mergeColored(boost);this.stage.add(boost);
+  for(let i=0;i<8;i++){const s=signs.clone(true);s.position.z=-i*48;this.stage.add(s);}
+  const boost=new T.Group();for(const z of [-261.4,-265.8,-270.2])for(const side of [-1,1]){const a=box(boost,side*.55,.055,z,.10,.025,1.35,'#36b8b0');a.rotation.y=side*.85;}mergeColored(boost);this.stage.add(boost);
   this.finishSign=this.sign(this.stage,'清风东站','QINGFENG EAST',4.5,.9,0,5.1,-155,'#31565a','#f0f4f2',78);
   const scenery=new T.Group();for(let i=0;i<18;i++){ball(scenery,-17-(i%3)*3,1.6+(i%4)*.5,-i*12,3,2.8,4,'#819b9c');}mergeColored(scenery);this.stage.add(scenery);
  }
+ widenPlatform(){const cache=new Map(),wide=x=>Math.abs(x)<=5.6?x*1.5:x+Math.sign(x)*2.8;for(const root of [this.stage,this.roof])root.traverse(m=>{if(!m.isMesh)return;if(m.geometry.attributes.color){if(!cache.has(m.geometry)){const g=m.geometry.clone(),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setX(i,wide(p.getX(i)));p.needsUpdate=true;g.computeBoundingSphere();cache.set(m.geometry,g);}m.geometry=cache.get(m.geometry);}else m.position.x=wide(m.position.x);});}
  noSmoking(x,z){
   const g=new T.Group();box(g,0,1.05,0,.06,2.1,.06,'#526e68');
   const c=document.createElement('canvas');c.width=256;c.height=300;const x2=c.getContext('2d');x2.fillStyle='#fff9e9';x2.fillRect(0,0,256,300);x2.strokeStyle='#d45e4e';x2.lineWidth=15;x2.beginPath();x2.arc(128,113,83,0,Math.PI*2);x2.stroke();x2.fillStyle='#425852';x2.fillRect(65,121,115,17);x2.fillStyle='#d69d5d';x2.fillRect(177,121,18,17);x2.strokeStyle='#738980';x2.lineWidth=6;for(let i=0;i<2;i++){x2.beginPath();x2.moveTo(173+i*16,108);x2.quadraticCurveTo(155+i*16,86,177+i*16,68);x2.stroke();}x2.strokeStyle='#d45e4e';x2.lineWidth=15;x2.beginPath();x2.moveTo(66,52);x2.lineTo(191,177);x2.stroke();x2.fillStyle='#254840';x2.font='bold 36px sans-serif';x2.textAlign='center';x2.fillText('全站禁烟',128,253);

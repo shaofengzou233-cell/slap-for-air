@@ -1,19 +1,19 @@
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'6.0-seeded-run',speed:5.6,finaleSpeed:6.5,startZ:4,laneLimit:3.15,lateralSpeed:8.0,keyboardSpeed:7.0,touchTravel:9.2,
- endingSeconds:1,previewDistance:26,retainBehind:8,
- quick:{prepare:.018,impact:.070,duration:.215,hold:.020},
- heavy:{prepare:.065,impact:.120,duration:.28,hold:.030},
- finale:{prepare:.014,impact:.058,duration:.180,hold:.018},
- combat:{reach:1.66,width:1.2,minDepth:-.35,maxPlanar:1.99,palmTolerance:.33,takeoff:.075},
+ version:'7.0-fast-wide',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,routeScale:2.2,widthScale:2.1,
+ simulationStep:1/120,endingSeconds:1,previewDistance:54,retainBehind:13,
+ quick:{prepare:.010,impact:.045,duration:.155,hold:.012},
+ heavy:{prepare:.035,impact:.085,duration:.215,hold:.018},
+ finale:{prepare:.008,impact:.036,duration:.125,hold:.010},
+ combat:{reach:1.66,width:1.1,minDepth:-.55,maxPlanar:1.99,palmTolerance:.33,takeoff:.075},
  leverage:{distance:1.65,approachGain:1.35,window:.85,forward:.65,maxDepth:8.1,minDepth:2.4,align:.8,validSeconds:1.35,cooldownDistance:2.2},
- camera:{height:6.2,back:7.6,lookAhead:7.2,lookHeight:.45,portraitFov:60,landscapeFov:53,lateralFollow:.50},
+ camera:{height:11,back:6.5,lookAhead:3,lookHeight:.45,portraitFov:72,landscapeFov:53,lateralFollow:.30},
  smoke:{cycle:3.5,tipSize:.26,puffSize:.52,tipInterval:.17,tipLife:.95,puffInterval:.16,puffLife:.90},
- generation:{motion:.16,motionRate:.85,maxTargetX:2.85,attackReserve:.18,minGapSeconds:.29},
+ generation:{motion:.16,motionRate:.85,maxTargetX:6.0,attackReserve:.18,minGapSeconds:.29},
  limits:{sources:16,people:26,smoke:120},
 });
-export const LEVEL=freeze({id:'qingfeng-seeded-one',length:155.8,shortLength:56,finaleStart:124,background:[{x:-4,d:17,type:'queue'},{x:3.95,d:43,type:'chat'},{x:-4,d:76,type:'queue'},{x:3.9,d:101,type:'chat'}]});
+export const LEVEL=freeze({id:'qingfeng-seeded-one',length:342.76,shortLength:123.2,finaleStart:272.8,background:[{x:-6.9,d:37.4,type:'queue'},{x:6.9,d:94.6,type:'chat'},{x:-6.9,d:167.2,type:'queue'},{x:6.9,d:222.2,type:'chat'}]});
 export const ENCOUNTERS=freeze([
  {name:'courtyard',points:[[0,0],[.45,2.5],[-.3,5.2],[-.1,8.8],[1.3,12.5],[1.8,16.2],[1.3,18.8],[.6,22.4]]},
  {name:'two-groups',points:[[-.6,0],[-.15,2.7],[-.8,5.4],[.6,9.7],[1.2,13.3],[.85,15.8],[.3,18.8],[-.4,22.3]]},
@@ -39,15 +39,15 @@ export function course(short=false,seed=1){
   const side=Math.sign(points[4].x)||mirror;points[4].x=side*(2.48+rand()*.18);points[4].hard=true;
   points[3].x=side*(1.0+rand()*.25);points[5].x=side*(1.1+rand()*.20);
   if(section%2===1)points[4].motion=TUNING.generation.motion;
-  // Reject locally unfair variation; use this family's unjittered geometry if needed.
-  const candidate=[...raw,...points];if(layoutIssues(candidate).length){for(let i=0;i<points.length;i++){const p=points[i],a=i?points[i-1]:raw.at(-1),budget=((p.d-a.d)/TUNING.speed-TUNING.generation.attackReserve)*TUNING.lateralSpeed-(p.motion||0)-(a.motion||0)-.08;p.x=Math.max(a.x-budget,Math.min(a.x+budget,p.x));}}
+  // Reject locally unfair variation; constrain only the local horizontal variation if needed.
+  const candidate=[...raw,...points].map(t=>({...t,x:t.x*TUNING.widthScale,d:t.d*TUNING.routeScale,motion:t.motion*TUNING.widthScale}));if(layoutIssues(candidate).length){for(let i=0;i<points.length;i++){const p=points[i],a=i?points[i-1]:raw.at(-1),budget=(((p.d-a.d)*TUNING.routeScale/TUNING.speed-TUNING.generation.attackReserve)*TUNING.lateralSpeed-(p.motion||0)*TUNING.widthScale-(a.motion||0)*TUNING.widthScale-.08)/TUNING.widthScale;p.x=Math.max(a.x-budget,Math.min(a.x+budget,p.x));}}
   raw.push(...points);
  }
  // Finale uses irregular left/right pockets, not a single alternating S route.
  const finaleShapes=[[-.7,.6,.35,-.55,-.8,.7,.9,-.4,.35,-.75,.6,.25,-.5,0],[.65,.8,-.55,-.3,.7,-.6,-.85,.4,.8,-.6,.45,-.7,-.25,0]];
  const f=finaleShapes[pick(finaleShapes.length)],mirror=rand()<.5?-1:1;
  for(let i=0;i<14;i++)raw.push({x:f[i]*mirror+jitter(.16),d:125.4+i*2.1+(i===0||i===13?0:jitter(.12)),motion:0,section:'finale',finale:true});
- const targets=raw.map((t,i)=>({...t,id:'s'+String(i+1).padStart(2,'0'),z:TUNING.startZ-t.d,type:'normal',phase:rand()*3.5,pose:pick(3),fall:pick(3),finale:!!t.finale}));
+ const targets=raw.map((t,i)=>({...t,x:t.finale?t.x:t.x*TUNING.widthScale,d:t.d*TUNING.routeScale,motion:t.motion*TUNING.widthScale,id:'s'+String(i+1).padStart(2,'0'),z:TUNING.startZ-t.d*TUNING.routeScale,type:'normal',phase:rand()*3.5,pose:pick(3),fall:pick(3),finale:!!t.finale}));
  const issues=layoutIssues(targets);if(issues.length)throw new Error('Unsafe generated course '+seed+': '+issues.join(','));
  const length=short?LEVEL.shortLength:LEVEL.length;return{id:LEVEL.id+(short?'-slice':''),seed,length,families,targets:targets.filter(t=>t.d<length-1)};
 }
