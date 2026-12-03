@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=5.0.0';
-import {TUNING} from './pace-config.js?v=5.0.0';
+import {Actor} from './actors.js?v=6.0.0';
+import {TUNING} from './pace-config.js?v=6.0.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -17,7 +17,8 @@ function mergeColored(root,recursive=true){
  for(const {g,c} of parts){pos.set(g.attributes.position.array,offset);norm.set(g.attributes.normal.array,offset);for(let i=0;i<g.attributes.position.count;i++){colors[offset+i*3]=c.r;colors[offset+i*3+1]=c.g;colors[offset+i*3+2]=c.b;}offset+=g.attributes.position.array.length;g.dispose();}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(norm,3));geo.setAttribute('color',new T.BufferAttribute(colors,3));geo.computeBoundingSphere();for(const m of sources)m.parent.remove(m);const mesh=new T.Mesh(geo,coloredMaterial);root.add(mesh);return mesh;
 }
-function radialTexture(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,3,32,32,31);g.addColorStop(0,'rgba(87,104,117,.9)');g.addColorStop(.55,'rgba(118,135,147,.52)');g.addColorStop(1,'rgba(118,135,147,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;return texture;}
+function radialTexture(){const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');for(const [cx,cy,r]of [[31,52,24],[55,50,27],[43,29,24],[65,30,18]]){const g=x.createRadialGradient(cx-4,cy-5,2,cx,cy,r);g.addColorStop(0,'rgba(221,228,234,.95)');g.addColorStop(.55,'rgba(184,197,208,.82)');g.addColorStop(.83,'rgba(137,155,170,.46)');g.addColorStop(1,'rgba(137,155,170,0)');x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();}const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;return texture;}
+
 export class World{
  constructor(container){
   this.scene=new T.Scene();this.scene.background=new T.Color('#aebfcb');this.scene.fog=new T.Fog('#acbdc9',43,100);
@@ -70,6 +71,7 @@ export class World{
   this.sign(signs,'3','站台',.80,.88,1.2,5.05,-12,'#525eaa','#f4f5f5',180);
   this.sign(signs,'G060   清风东 — 晴川','08车     请按蓝色地标候车',4.2,.75,-.9,5.0,-31,'#25343f','#d5e6c6',67);
   for(let i=0;i<4;i++){const s=signs.clone(true);s.position.z=-i*48;this.stage.add(s);}
+  const boost=new T.Group();for(const z of [-117,-119,-121])for(const side of [-1,1]){const a=box(boost,side*.55,.055,z,.10,.025,1.35,'#36b8b0');a.rotation.y=side*.85;}mergeColored(boost);this.stage.add(boost);
   this.finishSign=this.sign(this.stage,'清风东站','QINGFENG EAST',4.5,.9,0,5.1,-155,'#31565a','#f0f4f2',78);
   const scenery=new T.Group();for(let i=0;i<18;i++){ball(scenery,-17-(i%3)*3,1.6+(i%4)*.5,-i*12,3,2.8,4,'#819b9c');}mergeColored(scenery);this.stage.add(scenery);
  }
@@ -86,9 +88,9 @@ export class World{
  emitSmoke(source,unused,dt){
   if(!source.active)return;const points=source.actor.smokePoints(),t=TUNING.smoke;
   source.smokeAt=(source.smokeAt||0)-dt;source.puffAt=(source.puffAt||0)-dt;
-  const emit=(type,pos,life,radius)=>{const p=this.smokePool.find(p=>p.life<=0);if(!p)return;p.id=source.id;p.type=type;p.life=p.max=life;p.radius=radius;p.pos.copy(pos);p.velocity.set(type==='tip'?.14:.60,type==='tip'?.85:.36,type==='tip'?.03:.20);};
-  if(source.smokeAt<=0){source.smokeAt=t.tipInterval;emit('tip',points.tip,t.tipLife,.15);}
-  if(points.exhaling&&source.puffAt<=0){source.puffAt=t.puffInterval;emit('mouth',points.mouth,t.puffLife,.32);}
+  const emit=(type,pos,life,radius)=>{const p=this.smokePool.find(p=>p.life<=0);if(!p)return;p.id=source.id;p.type=type;p.life=p.max=life;p.radius=radius;p.pos.copy(pos);p.velocity.set(type==='tip'?.12:1.0,type==='tip'?.95:.46,type==='tip'?.03:.10);};
+  if(source.smokeAt<=0){source.smokeAt=t.tipInterval;emit('tip',points.tip,t.tipLife,t.tipSize);}
+  if(points.exhaling&&source.puffAt<=0){source.puffAt=t.puffInterval;emit('mouth',points.mouth,t.puffLife,t.puffSize);}
  }
  clearSmoke(id){for(const s of this.smokePool)if(s.id===id)s.life=Math.min(s.life,.12);}
  impact(pos,heavy){this.contact.position.copy(pos);this.contact.quaternion.copy(this.camera.quaternion);this.contactLife=heavy?.12:.075;this.contact.scale.setScalar(heavy?2:1.2);this.contact.material.opacity=.8;}
