@@ -1,12 +1,12 @@
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'9.0-rhythm-palms',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
+ version:'10.0-flat-palms',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
  simulationStep:1/120,previewDistance:54,retainBehind:13,
  quick:{prepare:.013,impact:.048,duration:.113},
  heavy:{prepare:.027,impact:.066,duration:.124},
  finale:{prepare:.012,impact:.045,duration:.113},
- combat:{reach:1.42,width:1.18,minDepth:-.50,maxPlanar:1.91,palmTolerance:.25,readyDepth:5.6,corridorDrift:.22,takeoff:.075},
+ combat:{reach:1.51,width:1.18,minDepth:-.50,maxPlanar:1.91,palmTolerance:.25,readyDepth:5.6,corridorDrift:.22,takeoff:.075},
  leverage:{distance:1.65,approachGain:1.35,window:.85,forward:.65,maxDepth:8.1,minDepth:2.4,align:.8,validSeconds:1.35,cooldownDistance:2.2},
  camera:{height:11,back:6.5,lookAhead:3,lookHeight:.45,portraitFov:72,landscapeFov:53,lateralFollow:.30},
  smoke:{cycle:3.5,tipSize:.26,puffSize:.52,tipInterval:.17,tipLife:.95,puffInterval:.16,puffLife:.90},
@@ -29,13 +29,17 @@ const background=waitingGroups.flatMap(({side,d,types},group)=>types.map((type,i
  x:side*(type==='bench'?7.16:7.04+(i%2)*.17),d:d+i*1.12,type,bench:type==='bench'&&i===0,group,
 })));
 export const LEVEL=freeze({id:'qingfeng-seeded-one',length:342.76,shortLength:123.2,finaleStart:272.8,background});
-// Entries are [lateral position, distance within the encounter] in world units.
+// Pair each lateral route with two authored rhythms. Each rhythm changes the
+// size and location of the tight groups as well as the gaps for crossing lanes.
 export const ENCOUNTERS=freeze([
- {name:'wide-scatter', edge:5, burst:[1,4], points:[[-3.4,0],[.10,8.5],[.25,10.3],[.50,12.1],[.67,14.0],[5.55,22.3],[2.2,35],[-3.9,47.8]]},
- {name:'diagonal-ranks', edge:1, burst:[3,6], points:[[-2.7,0],[5.55,9.3],[3.7,17.3],[-1.4,27.7],[-1.02,29.6],[-.66,31.4],[-.32,33.2],[2.9,46.9]]},
- {name:'staggered-pockets', edge:2, burst:[4,6], points:[[-2.9,0],[-3.7,7.3],[-5.55,15.6],[.3,24.3],[3.1,33.0],[3.2,34.9],[3.06,36.7],[-2.4,48.4]]},
- {name:'central-pack', edge:6, burst:[1,3], points:[[2.8,0],[.40,8.7],[.24,10.5],[-.1,12.4],[-2.4,20.4],[-3.3,29.0],[-5.55,38.3],[-.70,48.2]]},
-
+ {name:'wide-scatter',edge:5,x:[-3.4,.1,.25,.5,.67,5.55,2.2,-3.9],
+  rhythms:[[0,10.7,12.48,14.92,16.71,28.2,38.6,50.9],[0,8.9,11.22,13.03,23.7,34.6,45.2,50.4]]},
+ {name:'diagonal-ranks',edge:1,x:[-2.7,5.55,3.7,-1.4,-1.02,-.66,-.32,2.9],
+  rhythms:[[0,6.0,16.8,22.4,24.2,26.7,36.2,48.1],[0,9.2,22.0,27.6,29.59,36.7,38.8,50.1]]},
+ {name:'staggered-pockets',edge:2,x:[-2.9,-3.7,-5.55,.3,3.1,3.2,3.06,-2.4],
+  rhythms:[[0,2.14,13.8,24,33.6,36.12,37.85,50.8],[0,9.1,11.8,21,33.5,35.3,38,49.2]]},
+ {name:'central-pack',edge:6,x:[2.8,.4,.24,-.1,-2.4,-3.3,-5.55,-2.35],
+  rhythms:[[0,2.62,4.41,15.1,26.4,38.0,47.8,51.85],[0,9.7,11.5,14.0,16.55,28.4,39.8,51.3]]},
 ]);
 export function normalizeSeed(seed){const n=Number(seed);return Number.isFinite(n)?(n>>>0):1;}
 export function rng(seed){let a=normalizeSeed(seed);return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -56,13 +60,15 @@ export function layoutIssues(targets){
   if(oppositePair&&!previousSameHand)continue;
   const seconds=(target.d-(previousSameHand??previous).d)/Math.max(runSpeed(target.d),runSpeed(previous.d));
   const lateralDistance=Math.abs(approachX-(previous.corridorX??previous.x))+target.motion+previous.motion;
-  if(seconds<g.minGapSeconds||seconds<lateralDistance/TUNING.lateralSpeed+g.attackReserve)issues.push(target.id+':window');
+  const steeringReserve=!target.finale&&lateralDistance>3.8?.06:0;
+  if(seconds<g.minGapSeconds||seconds<lateralDistance/TUNING.lateralSpeed+g.attackReserve+steeringReserve)issues.push(target.id+':window');
  }
  return issues;
 }
 
 export function course(short=false,seed=1){
  seed=normalizeSeed(seed);
+ const rhythmRand=rng(seed^0xec17a159);
  const rand=rng(seed), pick=n=>Math.floor(rand()*n), jitter=span=>(rand()-.5)*span;
  const raw=[[0,5.2],[1.8,12.5],[-1.5,18.3],[2.6,24.8]].map(([x,d])=>({x,d,section:'entry',motion:0}));
  const choices=[...ENCOUNTERS], families=[];
@@ -70,13 +76,15 @@ export function course(short=false,seed=1){
   const [pattern]=choices.splice(pick(choices.length),1);
   const mirror=rand()<.5?-1:1, start=32+index*59.4+jitter(1.5);
   families.push(pattern.name);
-  for(const [i,[x,d]] of pattern.points.entries()){
+  const rhythm=pattern.rhythms[Math.floor(rhythmRand()*pattern.rhythms.length)];
+  for(const [i,d] of rhythm.entries()){
    const hard=i===pattern.edge;
-   const burst=i>=pattern.burst[0]&&i<=pattern.burst[1];
-   const variation=hard?jitter(.25):jitter(burst?.21:.7);
-   raw.push({x:mirror*(x+variation),d:start+d+jitter(burst?.11:.40),section:pattern.name,hard,burst:burst?index:null,
-    motion:hard&&index%2===1?TUNING.generation.motion:0});
+   const tight=(i>0&&d-rhythm[i-1]<3)||(i<rhythm.length-1&&rhythm[i+1]-d<3);
+   const variation=hard?jitter(.25):jitter(tight?.16:.62);
+   raw.push({x:mirror*(pattern.x[i]+variation),d:start+d+jitter(tight?.09:.38),
+    section:pattern.name,hard,motion:hard&&index%2===1?TUNING.generation.motion:0});
   }
+
  }
 
  // True paired rows and staggered rows interleave. Keep groups far enough apart to steer.

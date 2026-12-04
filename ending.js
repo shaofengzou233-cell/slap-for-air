@@ -2,6 +2,7 @@ import * as T from './vendor/three.r170.min.js';
 
 const radius=4.3;
 const floor=.062;
+const domeAspect=.63;
 export const DOME_TIMING=Object.freeze({liftStart:.52,land:1.23,duration:2.36});
 const skin='#ebbc90';
 const shirts=['#e1a247','#c46c58','#cf8a51'];
@@ -62,7 +63,7 @@ export class DomeEnding{
     }`,
   });
   const shell=new T.Mesh(new T.SphereGeometry(radius,48,20,0,2*Math.PI,0,Math.PI/2),glass);
-  shell.scale.y=.63;
+  shell.scale.y=domeAspect;
   shell.renderOrder=3;
   this.dome.add(shell);
 
@@ -89,41 +90,55 @@ export class DomeEnding{
   });
   this.grips=this.handles.map(()=>new T.Vector3());
 
-  const smokeGeometry=new T.PlaneGeometry(1,1);
-  this.smokeOpacity=new T.InstancedBufferAttribute(new Float32Array(24),1);
-  smokeGeometry.setAttribute('puffOpacity',this.smokeOpacity);
+  // Shade the volume seen along each ray through the actual upper hemisphere.
+  // The floor and the transparent shell bound every sample, even at peak density.
   const smokeMaterial=new T.ShaderMaterial({
    transparent:true,depthWrite:false,
+   uniforms:{
+    eye:{value:new T.Vector3()},time:{value:0},fill:{value:0},swirl:{value:0},
+   },
    vertexShader:`
-    attribute float puffOpacity;
-    varying vec2 plumeUV;
-    varying float opacity;
+    varying vec3 entry;
     void main(){
-     plumeUV=uv;
-     opacity=puffOpacity;
-     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);
+     entry=position;
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
     }`,
    fragmentShader:`
-    varying vec2 plumeUV;
-    varying float opacity;
-    float lobe(vec2 point,vec2 centre,float size){
-     return 1.0-smoothstep(size*.12,size,length(point-centre));
-    }
+    varying vec3 entry;
+    uniform vec3 eye;
+    uniform float time;
+    uniform float fill;
+    uniform float swirl;
     void main(){
-     float cloud=max(lobe(plumeUV,vec2(.42,.47),.42),lobe(plumeUV,vec2(.62,.56),.34));
-     cloud=max(cloud,lobe(plumeUV,vec2(.47,.66),.31));
-     vec3 ash=mix(vec3(.34,.40,.43),vec3(.89,.93,.94),cloud);
-     gl_FragColor=vec4(ash,cloud*opacity);
+     vec3 direction=normalize(entry-eye);
+     float inward=dot(entry,direction);
+     float end=-inward+sqrt(max(0.0,inward*inward+1.0-dot(entry,entry)));
+     if(direction.y<-.0001)end=min(end,entry.y/-direction.y);
+     float stepLength=max(0.0,end)/10.0;
+     float haze=0.0;
+     float softness=0.0;
+     for(int sampleIndex=0;sampleIndex<10;sampleIndex++){
+      vec3 samplePoint=entry+direction*stepLength*(float(sampleIndex)+.5);
+      float front=smoothstep(samplePoint.y-.24,samplePoint.y+.13,fill*1.17);
+      float streak=sin(8.0*samplePoint.x+4.2*samplePoint.y+6.0*samplePoint.z+time*.81);
+      float cloud=sin(10.5*samplePoint.z-6.0*samplePoint.y+time*.67+streak*1.4);
+      float roll=sin(7.8*length(samplePoint.xz)+samplePoint.y*10.1-time*2.5)*swirl;
+      float layer=(.60+.19*cloud+.15*streak+.12*roll)*front;
+      haze+=max(.02,layer)*stepLength;
+      softness+=(.5+.5*cloud)*stepLength;
+     }
+     float alpha=min(.874,1.0-exp(-haze*3.1))*smoothstep(0.0,.23,fill);
+     float tone=clamp(softness/max(.01,end),0.0,1.0);
+     vec3 fog=mix(vec3(.56,.62,.65),vec3(.88,.90,.91),tone);
+     gl_FragColor=vec4(fog,alpha);
      #include <colorspace_fragment>
     }`,
   });
-  this.smoke=new T.InstancedMesh(smokeGeometry,smokeMaterial,24);
-  this.smoke.count=0;
+  this.smoke=new T.Mesh(new T.SphereGeometry(1,48,20,0,2*Math.PI,0,Math.PI/2),smokeMaterial);
+  this.smoke.scale.set(radius,radius*domeAspect,radius);
   this.smoke.renderOrder=2;
-  this.smoke.frustumCulled=false;
+  this.smoke.visible=false;
   this.dome.add(this.smoke);
-  this.smokeContained=true;
-  this.smokeRotation=new T.Quaternion();
 
  }
 
@@ -131,8 +146,8 @@ export class DomeEnding{
   this.root.visible=false;
   this.ids=[];
   this.landed=false;
-  this.smoke.count=0;
-  this.smokeContained=true;
+  this.smoke.visible=false;
+  this.smoke.material.uniforms.fill.value=0;
  }
  begin(ids,z){
   this.ids=[...ids];
@@ -185,56 +200,22 @@ export class DomeEnding{
  }
 
  updateSmoke(age,reducedMotion,camera){
-  const visible=this.landed&&this.ids.length>0;
-  this.smoke.count=0;
-  if(!visible)return;
-  const descentAge=Math.max(0,age-DOME_TIMING.land);
-  const t=reducedMotion?.95:descentAge;
-  const motion=reducedMotion?0:1;
-  const curtain=T.MathUtils.smoothstep(descentAge,0,.44);
-  this.dome.getWorldQuaternion(this.smokeRotation).invert().multiply(camera.quaternion);
-  this.smokeContained=true;
-  const emit=(x,y,z,size,opacity)=>{
-   // Leave a margin for all four billboard corners inside the curved shell.
-   const pad=size*Math.SQRT1_2, height=radius*.63;
-   const ceiling=height*Math.sqrt(1-(pad/radius)**2)-pad;
-   y=Math.max(pad,Math.min(ceiling,y));
-   const horizontal=Math.hypot(x,z);
-   const limit=radius*Math.sqrt(Math.max(0,1-((y+pad)/height)**2))-pad;
-   if(horizontal>Math.max(0,limit)){
-    const scale=Math.max(0,limit)/horizontal;
-    x*=scale;
-    z*=scale;
-   }
-   this.smokeContained&&=Math.hypot((Math.hypot(x,z)+pad)/radius,(y+pad)/height)<=1.002&&y>=pad;
-   const d=this.dummy;
-   d.position.set(x,y,z);
-   d.quaternion.copy(this.smokeRotation);
-   d.scale.setScalar(size);
-   d.updateMatrix();
-   const i=this.smoke.count++;
-   this.smoke.setMatrixAt(i,d.matrix);
-   this.smokeOpacity.setX(i,opacity*curtain);
-  };
-  const sources=Math.min(4,this.ids.length);
-  for(let i=0;i<sources;i++){
-   const index=Math.min(this.ids.length-1,i*3);
-   const slot=slots[index];
-   for(let j=0;j<3;j++){
-    const phase=(.28+t*.61+j/3+i*.23)%1;
-    const sway=Math.sin(phase*6+i)*phase*.23*motion;
-    emit(slot.x*.88+.12+sway,.65+phase*1.06,slot.z*.88-.1-phase*.50,.20+phase*.43,.72*Math.sin(Math.PI*phase));
-   }
-  }
+  this.smoke.visible=this.landed&&this.ids.length>0;
+  if(!this.smoke.visible)return;
+  const elapsed=Math.max(0,age-DOME_TIMING.land);
+  const uniforms=this.smoke.material.uniforms;
+  uniforms.eye.value.copy(this.smoke.worldToLocal(camera.getWorldPosition(new T.Vector3())));
+  uniforms.time.value=reducedMotion?0:elapsed;
+  uniforms.swirl.value=reducedMotion?0:Math.exp(-elapsed*1.7);
+  uniforms.fill.value=T.MathUtils.smoothstep(elapsed,.03,.72);
+ }
 
-  // Separate lobes at the top leave the front row legible through the glass.
-  const swirl=motion*Math.sin(t*12)*Math.exp(-t*3.3);
-  for(let i=0;i<7;i++){
-   const x=(i-3)*.52+.14*Math.sin(t*2+i)*motion+swirl*.38;
-   const z=-1.16+Math.sin(i*1.7)*.40+swirl*.24;
-   emit(x,1.81+Math.sin(i*1.6)*.17,z,.80+(i%3)*.12,.46+(i%3)*.04);
-  }
-  this.smoke.instanceMatrix.needsUpdate=true;
-  this.smokeOpacity.needsUpdate=true;
+ smokeSnapshot(){
+  return {
+   smoke:this.smoke.visible?1:0,
+   smokeFill:this.smoke.material.uniforms.fill.value,
+   smokeContained:this.smoke.parent===this.dome&&
+    this.smoke.scale.x<=radius&&this.smoke.scale.y<=radius*domeAspect&&this.smoke.scale.z<=radius,
+  };
  }
 }

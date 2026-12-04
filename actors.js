@@ -1,5 +1,5 @@
 import * as T from './vendor/three.r170.min.js';
-import {TUNING} from './pace-config.js?v=9.0.0';
+import {TUNING} from './pace-config.js?v=10.0.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -146,51 +146,83 @@ export class Actor{
    position:arm.wrist.getWorldPosition(new T.Vector3()),
    rotation:arm.wrist.getWorldQuaternion(new T.Quaternion()),
   }));
-  const twists=swings.reduce((turn,attack)=>turn+(attack
-   ?attack.side*Math.sin(Math.PI*attack.age/attack.duration)*.27:0),0);
-  this.body.rotation.y+=twists;
+  const turn=swings.reduce((sum,attack)=>sum+(attack
+   ?attack.side*Math.sin(Math.PI*attack.age/attack.duration)*.30:0),0);
+  this.body.rotation.y+=turn;
   this.root.updateMatrixWorld(true);
-  const {x,y,z}=this.root.position;
+
   for(const [index,arm] of this.arms.entries()){
-   // The hero faces -Z. Model-right is world-left after the root turns.
-   const side=-arm.side, attack=swings[side<0?0:1];
-   const angle=attack?T.MathUtils.smoothstep(attack.age,attack.prepare,attack.impact):0;
-   const normalX=side*T.MathUtils.lerp(.62,.86,angle);
-   const normalZ=T.MathUtils.lerp(.78,-.40,angle);
-   const orientation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
-    new T.Vector3(-normalZ,0,normalX).normalize(),
-    new T.Vector3(0,-1,0),
-    new T.Vector3(normalX,0,normalZ).normalize(),
-   ));
-   const readyPalm=new T.Vector3(x+side*.71,y+1.57,z-.23);
-   const desired=readyPalm.clone();
-   let blend=ready;
+   const side=-arm.side;
+   const attack=swings[side<0?0:1];
+   const shoulder=arm.group.getWorldPosition(new T.Vector3());
+   const restVector=relaxed[index].position.clone().sub(shoulder);
+   const length=(arm.upper+arm.lower)*this.root.scale.x;
+   const spreadYaw=-.08;
+   let yaw=spreadYaw, wristLength=length*.994, lift=ready, height=0;
+   let fingerYaw=spreadYaw;
+
    if(attack){
     const target=attack.contact??attack.targetPoint;
-    const tuck=T.MathUtils.smoothstep(attack.age,0,attack.prepare);
-    const recover=T.MathUtils.smoothstep(attack.age,attack.impact+.016,attack.duration);
-    const follow=T.MathUtils.smoothstep(attack.age,attack.impact,attack.impact+.026);
-    const wind=new T.Vector3(target.x-side*.50,target.y,z-.33);
-    desired.lerp(wind,tuck).lerp(target,angle);
-    desired.x+=side*.28*follow*(1-recover);
-    desired.lerp(readyPalm,recover);
-    blend=1-(1-ready)*recover;
+    const relative=target.clone().sub(shoulder);
+    const bear=Math.atan2(-relative.z,relative.x*side);
+    // A near target is met with the fingers across the stroke. An outside
+    // target is met farther along the open palm while the elbow stays extended.
+    const distance=Math.max(.001,Math.hypot(relative.x,relative.z));
+    const palmLength=.18*arm.hand.scale.y*this.root.scale.x;
+    const extended=length*.99;
+    const cosine=(distance**2+palmLength**2-extended**2)/(2*distance*palmLength);
+    const across=Math.acos(T.MathUtils.clamp(cosine,Math.cos(2.38),Math.cos(.46)));
+    const contactFingers=bear-across;
+    const contactRotation=this.flatHand(side,contactFingers);
+    const offset=new T.Vector3(0,-.18,.04).multiplyScalar(arm.hand.scale.y*this.root.scale.x)
+     .applyQuaternion(contactRotation);
+    const contactWrist=relative.sub(offset);
+    const strikeYaw=Math.atan2(-contactWrist.z,side*contactWrist.x);
+    const windYaw=spreadYaw-.20;
+    const swing=T.MathUtils.smoothstep(attack.age,attack.prepare,attack.impact);
+    const release=T.MathUtils.smoothstep(attack.age,attack.impact+.013,attack.duration);
+    const finish=T.MathUtils.smoothstep(attack.age,attack.impact,attack.impact+.032);
+    yaw=T.MathUtils.lerp(T.MathUtils.lerp(windYaw,strikeYaw,swing)+.22*finish,spreadYaw,release);
+    height=T.MathUtils.clamp(contactWrist.y,-.09,.09)*swing*(1-release);
+    wristLength=T.MathUtils.lerp(wristLength,
+     T.MathUtils.clamp(contactWrist.length(),length*.982,length*.998),swing*(1-release));
+    fingerYaw=T.MathUtils.lerp(T.MathUtils.lerp(spreadYaw,contactFingers,swing)+.19*finish,spreadYaw,release);
+    lift=1-(1-ready)*release;
    }
-   const palmOffset=new T.Vector3(0,-.18,.04)
-    .multiplyScalar(arm.hand.scale.y*this.root.scale.x).applyQuaternion(orientation);
-   const wrist=relaxed[index].position.clone().lerp(desired.sub(palmOffset),blend);
-   this.solveArm(arm,this.body.worldToLocal(wrist));
+
+   const axis=new T.Vector3(side*Math.cos(yaw),height/wristLength,-Math.sin(yaw));
+   const restLength=restVector.length();
+   const extend=T.MathUtils.smoothstep(lift,0,.26);
+   const raisedWrist=restVector.normalize().lerp(axis.normalize(),lift).normalize()
+    .multiplyScalar(T.MathUtils.lerp(restLength,wristLength,extend)).add(shoulder);
+   this.solveArm(arm,this.body.worldToLocal(raisedWrist));
    arm.elbow.updateWorldMatrix(true,false);
-   orientation.slerp(relaxed[index].rotation,1-blend);
+   const orientation=this.flatHand(side,fingerYaw).slerp(relaxed[index].rotation,1-lift);
    arm.wrist.quaternion.copy(arm.elbow.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation));
   }
  }
+
+ flatHand(side,yaw){
+  // The fingers and palm sit across the movement plane, open toward the camera.
+  const finger=new T.Vector3(side*Math.cos(yaw),.025,-Math.sin(yaw)).normalize();
+  const localY=finger.clone().negate();
+  const localX=new T.Vector3().crossVectors(localY,new T.Vector3(0,.96,.28)).normalize();
+  const localZ=new T.Vector3().crossVectors(localX,localY);
+  return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(localX,localY,localZ));
+ }
+
  palmPose(){
   this.root.updateMatrixWorld(true);
   return this.arms.map(arm=>{
    const palm=arm.hand.localToWorld(new T.Vector3(0,-.18,.04));
    const tip=arm.hand.localToWorld(new T.Vector3(0,-.43,.04));
-   return {side:-arm.side,palm:palm.toArray(),fingerUp:tip.sub(palm).normalize().y};
+   const shoulder=arm.group.getWorldPosition(new T.Vector3());
+   const elbow=arm.elbow.getWorldPosition(new T.Vector3());
+   const wrist=arm.wrist.getWorldPosition(new T.Vector3());
+   const bend=Math.acos(T.MathUtils.clamp(elbow.clone().sub(shoulder).normalize().dot(wrist.clone().sub(elbow).normalize()),-1,1));
+   return {side:-arm.side,palm:palm.toArray(),fingerUp:tip.sub(palm).normalize().y,
+    armBendDeg:bend*180/Math.PI,wristHeightDelta:wrist.y-shoulder.y,
+    wrist:wrist.toArray(),shoulder:shoulder.toArray()};
   });
  }
  smokingPose(time,phase=0,style=0){
