@@ -1,5 +1,5 @@
 import * as T from './vendor/three.r170.min.js';
-import {TUNING} from './pace-config.js?v=10.0.0';
+import {TUNING} from './pace-config.js?v=11.0.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -26,12 +26,42 @@ function armGeometry(key,upper,lower,colors){
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(skin,4));geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();geometries.set(key,geo);return geo;
 }
+const fingerLengths=[.19,.23,.21,.16];
+const fingerRadius=.033;
+function fingerLayout(i,hero){
+ const length=fingerLengths[i];
+ return {length,x:-.095+i*.064,y:-.22-length/2,angle:(i-1.5)*(hero?.17:.065)};
+}
+const thumbLayout={length:.19,x:-.15,y:-.12,z:.015,angle:-.65};
+function handCapsule(name,{length,x,y,z=0,angle},r){
+ const spread=length/2-r;
+ const dx=-Math.sin(angle)*spread,dy=Math.cos(angle)*spread;
+ return {name,a:new T.Vector3(x-dx,y-dy,z),b:new T.Vector3(x+dx,y+dy,z),r};
+}
+const handVolumes=[
+ ...[-.061,-.145,-.225].map((y,i)=>({
+  name:'palm',a:new T.Vector3(-[.054,.091,.065][i],y,.003),
+  b:new T.Vector3([.061,.087,.074][i],y,.003),r:.040,
+ })),
+ ...fingerLengths.map((_,i)=>handCapsule('finger-'+(i+1),fingerLayout(i,true),fingerRadius)),
+ handCapsule('thumb',thumbLayout,.045),
+];
+function capsuleOn(node,name,a,b,r){
+ const matrix=node.matrixWorld,e=matrix.elements;
+ return {name,a:a.clone().applyMatrix4(matrix),b:b.clone().applyMatrix4(matrix),r:r*Math.hypot(e[4],e[5],e[6])};
+}
 function makeHand(kind,skin){
  const g=new T.Group(),wide=kind==='hero'?1.72:.65;
  const shape=new T.Shape();shape.moveTo(-.065,0);shape.bezierCurveTo(-.13,-.08,-.14,-.16,-.105,-.23);shape.bezierCurveTo(-.06,-.26,.075,-.26,.11,-.22);shape.bezierCurveTo(.14,-.15,.11,-.04,.065,0);shape.closePath();
  const palm=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.055,bevelSize:.035,bevelThickness:.025,bevelSegments:3,curveSegments:8,steps:1}),material(skin));palm.position.z=-.03;g.add(palm);
- for(let i=0;i<4;i++){const l=[.19,.23,.21,.16][i],r=.033;const finger=new T.Mesh(new T.CapsuleGeometry(r,l-2*r,4,10),material(skin));finger.position.set(-.095+i*.064,-.22-l/2,0);finger.rotation.z=(i-1.5)*(kind==='hero'?.17:.065);g.add(finger);}
- const thumb=new T.Mesh(new T.CapsuleGeometry(.045,.10,4,10),material(skin));thumb.position.set(-.15,-.12,.015);thumb.rotation.z=-.65;g.add(thumb);bake(g,'hand-'+kind);g.scale.set(wide,wide,wide);return g;
+ for(let i=0;i<4;i++){
+  const {length,x,y,angle}=fingerLayout(i,kind==='hero');
+  const finger=new T.Mesh(new T.CapsuleGeometry(fingerRadius,length-2*fingerRadius,4,10),material(skin));
+  finger.position.set(x,y,0);finger.rotation.z=angle;g.add(finger);
+ }
+ const thumb=new T.Mesh(new T.CapsuleGeometry(.045,.10,4,10),material(skin));
+ thumb.position.set(thumbLayout.x,thumbLayout.y,thumbLayout.z);thumb.rotation.z=thumbLayout.angle;g.add(thumb);
+ bake(g,'hand-'+kind);g.scale.set(wide,wide,wide);return g;
 }
 function makeArm(kind,side,colors){
  const hero=kind==='hero',upper=hero?.54:.37,lower=hero?.51:.36,group=new T.Group();
@@ -130,8 +160,8 @@ export class Actor{
   if(this.hero&&(ready>0||swings.some(Boolean)))this.posePalms(ready,swings);
   if(hitAge>=0){const k=hitAge<.07?Math.sin(hitAge/.07*Math.PI/2):Math.exp(-(hitAge-.07)*3.3),bodyK=T.MathUtils.smoothstep(hitAge,0,.11)*k;this.body.scale.set(1+bodyK*.10,1-bodyK*.10,1);this.head.rotation.z=-hitSide*k*(heavy?.47:.26);this.head.rotation.y=hitSide*k*.28;this.body.rotation.z=-hitSide*bodyK*(heavy?.38:.19);this.body.rotation.x=-bodyK*.13;for(const arm of this.arms){arm.shoulder.rotation.z=arm.side*(.2+bodyK*.8);arm.elbow.rotation.x=-.4;}for(const leg of this.legs){leg.hip.rotation.x=hitAge>.105?Math.sin(hitAge*9)*.35:0;}}
  }
- gripDome(time,grips,weight){
-  this.pose(time,{lean:-.24});
+ gripDome(time,grips,weight,run=0){
+  this.pose(time,{lean:-.24,run});
   this.root.updateMatrixWorld(true);
   for(const arm of this.arms){
    const grip=grips[arm.side<0?1:0];
@@ -209,6 +239,21 @@ export class Actor{
   const localX=new T.Vector3().crossVectors(localY,new T.Vector3(0,.96,.28)).normalize();
   const localZ=new T.Vector3().crossVectors(localX,localY);
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(localX,localY,localZ));
+ }
+
+ handVolumes(side){
+  const hand=this.arms[side>0?0:1].hand;
+  hand.updateWorldMatrix(true,false);
+  return handVolumes.map(({name,a,b,r})=>capsuleOn(hand,name,a,b,r));
+ }
+
+ torsoVolumes(){
+  const body=this.body;
+  body.updateWorldMatrix(true,false);
+  return [
+   capsuleOn(body,'upper torso',new T.Vector3(0,.21,0),new T.Vector3(0,.38,0),.206),
+   capsuleOn(body,'shoulders',new T.Vector3(-.29*this.width,.37,0),new T.Vector3(.29*this.width,.37,0),.127),
+  ];
  }
 
  palmPose(){
