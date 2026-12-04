@@ -1,133 +1,32 @@
 import * as T from './vendor/three.r170.min.js';
+import {mergeColored} from './world.js?v=12.1.0';
 
 const radius=4.3;
 const domeAspect=.63;
-export const DOME_TIMING=Object.freeze({cut:.22,uncover:.48,drop:.50,land:.93,cheer:.15});
-const skin='#ebbc90';
-const shirts=['#e1a247','#c46c58','#cf8a51'];
-const slots=[];
-for(let row=-5;row<=5;row++){
- for(let col=0;col<=9;col++){
-  const x=-1.63+col*.55+(Math.abs(row)%2)*.20, z=row*.62;
-  if(x*x+z*z<3.50**2)slots.push({x,z});
- }
-}
-slots.sort((a,b)=>Math.hypot(a.x-.38,a.z)-Math.hypot(b.x-.38,b.z));
+export const DOME_TIMING=Object.freeze({grasp:.29,release:1.07,turnEnd:1.56,land:1.86,cheer:.14});
+const display={z:4.98,xRadius:3.67,zRadius:6.26,height:2.78,y:.054};
+const handleHeight=radius*domeAspect+.15;
+const pickupPosts=[-4.8,-1.6,1.6,4.8];
+const pickupDepth=-.94,pickupY=.365,small=.094;
+const crowdPlaces=[
+ {wait:[5.37,3.97],gather:[5.07,4.27],gesture:'clap',delay:.02,heading:.12},
+ {wait:[6.61,4.79],gather:[6.15,4.79],gesture:'raise',delay:.16,heading:-.21},
+ {wait:[6.55,8.36],gather:[6.34,7.96],gesture:'raise',delay:.20,heading:-.08},
+ {wait:[5.32,6.14],gather:[5.36,5.53],gesture:'hop',delay:.09,heading:.08},
+ {wait:[5.17,8.81],gather:[5.28,8.40],gesture:'clap',delay:.25,heading:.27},
+];
+const standingKinds=['bench','bench','queue','chat','phone'];
 
-const boxGeometry=new T.BoxGeometry(1,1,1);
 const materials=new Map();
 function material(color){
  if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.64}));
  return materials.get(color);
-}
-function box(parent,x,y,z,sx,sy,sz,color){
- const mesh=new T.Mesh(boxGeometry,material(color));
- mesh.position.set(x,y,z);
- mesh.scale.set(sx,sy,sz);
- parent.add(mesh);
- return mesh;
 }
 function disc(parent,radius,height,y,color){
  const mesh=new T.Mesh(new T.CylinderGeometry(radius,radius,height,80),material(color));
  mesh.position.y=y;
  parent.add(mesh);
  return mesh;
-}
-
-function makePlatform(parent){
- disc(parent,5.15,.53,-.36,'#274c57');
- disc(parent,5.18,.10,-.49,'#497780');
- disc(parent,5.09,.12,-.085,'#91b5b4');
- disc(parent,5.07,.042,-.039,'#65959a');
- disc(parent,4.98,.044,-.025,'#a8c8c3');
- disc(parent,4.37,.032,-.014,'#b8c4c3');
-
- // Scale clues drawn into the small station model: rail, platform edge and car.
- box(parent,-2.89,.012,0,1.25,.028,5.64,'#62747b');
- for(const x of [-3.17,-2.64])box(parent,x,.039,0,.043,.034,5.55,'#b6ced0');
- box(parent,-2.20,.057,0,.115,.060,5.12,'#ebc57a');
- box(parent,-2.95,.29,.04,.91,.43,4.52,'#d8e9ed');
- box(parent,-2.95,.53,.04,.80,.15,4.39,'#b6d2d8');
- box(parent,-2.47,.27,.03,.020,.078,4.46,'#5198a4');
- for(let i=0;i<7;i++)box(parent,-2.455,.405,-1.83+i*.61,.026,.125,.43,'#3d6878');
- for(const z of [-1.70,1.83])box(parent,-1.98,.27,z,.058,.40,.07,'#6c9193');
- box(parent,-1.97,.49,-1.70,.07,.21,.51,'#43808e');
- for(const z of [-2.16,0,2.16])box(parent,1.38,.016,z,4.13,.018,.024,'#8fabae');
-
- const halo=new T.Mesh(new T.RingGeometry(4.27,4.31,72),
-  new T.MeshBasicMaterial({color:'#f0d294',side:T.DoubleSide}));
- halo.rotation.x=-Math.PI/2;
- halo.position.y=.009;
- parent.add(halo);
-}
-
-// Four shared batches represent the little rubber figures even on a full clear.
-const parts=[
- {y:.61,sx:.155,sy:.174,sz:.153,shirt:false,spread:0,paired:false},
- {y:.365,sx:.166,sy:.174,sz:.123,shirt:true,spread:0,paired:false},
- {y:.34,sx:.055,sy:.146,sz:.055,shirt:true,spread:.179,paired:true},
- {y:.134,sx:.063,sy:.132,sz:.072,shirt:false,spread:.076,paired:true,pants:true},
-];
-
-function roundPart(parent,geometry,color,x,y,z,sx,sy,sz){
- const mesh=new T.Mesh(geometry,material(color));
- mesh.position.set(x,y,z);
- mesh.scale.set(sx,sy,sz);
- parent.add(mesh);
- return mesh;
-}
-
-const shadowGeometry=new T.PlaneGeometry(1,1);
-const shadowMaterial=new T.ShaderMaterial({
- transparent:true,depthWrite:false,
- uniforms:{opacity:{value:.29}},
- vertexShader:`
-  varying vec2 point;
-  void main(){point=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
- `,
- fragmentShader:`
-  varying vec2 point;
-  uniform float opacity;
-  void main(){gl_FragColor=vec4(.09,.21,.24,opacity*(1.0-smoothstep(.16,1.0,length(point))));}
- `,
-});
-function shadow(parent,x,y,z,width,depth,opacity){
- const mat=shadowMaterial.clone();
- mat.uniforms.opacity.value=opacity;
- const mesh=new T.Mesh(shadowGeometry,mat);
- mesh.position.set(x,y,z);
- mesh.rotation.x=-Math.PI/2;
- mesh.scale.set(width,depth,1);
- parent.add(mesh);
-}
-
-function makeSpectators(parent,geometry){
- const positions=[[-4.61,.28],[-3.93,-2.48],[-1.86,4.22],[2.10,4.12],[4.61,-.57]];
- return positions.map(([x,z],i)=>{
-  const root=new T.Group();
-  root.position.set(x,0,z);
-  root.rotation.y=Math.atan2(-x,-z)*.42;
-  parent.add(root);
-  shadow(parent,x,.004,z,.67,.57,.38);
-  const shirt=['#85a7c2','#b7a1c4','#86b8ba','#9daacb','#b2a4bb'][i];
-  for(const side of [-1,1])roundPart(root,geometry,'#465f72',side*.075,.127,0,.064,.132,.074);
-  roundPart(root,geometry,shirt,0,.36,0,.157,.178,.119);
-  roundPart(root,geometry,'#edbe9a',0,.60,0,.153,.163,.14);
-  const arms=[-1,1].map(side=>{
-   const arm=new T.Group();
-   arm.position.set(side*.139,.439,0);
-   root.add(arm);
-   roundPart(arm,geometry,shirt,0,-.092,0,.05,.108,.056);
-   roundPart(arm,geometry,'#edbe9a',0,-.197,.012,.043,.06,.046);
-   return arm;
-  });
-  if(i===0||i===4){
-   const luggageSide=Math.sign(x);
-   box(parent,x+luggageSide*.27,.15,z+.27,.18,.29,.25,'#657e97');
-   box(parent,x+luggageSide*.27,.37,z+.27,.039,.18,.125,'#5b7c86');
-  }
-  return {root,arms};
- });
 }
 
 function celebrationShape(petal){
@@ -143,46 +42,30 @@ function celebrationShape(petal){
 }
 
 export class DomeEnding{
- constructor(heroHand){
-  this.scene=new T.Scene();
-  this.scene.background=new T.Color('#9abcbc');
-  this.scene.fog=new T.Fog('#a4c5c5',24,44);
-  this.camera=new T.PerspectiveCamera(43,1,.10,65);
-  this.scene.add(new T.HemisphereLight('#f9fbf7','#688a92',2.4));
-  const key=new T.DirectionalLight('#fff3db',2.1);
-  key.position.set(-4,13,5);
-  this.scene.add(key);
-  const surface=new T.Mesh(new T.PlaneGeometry(140,140),
-   new T.MeshStandardMaterial({color:'#91b6b8',roughness:.89}));
-  surface.rotation.x=-Math.PI/2;
-  surface.position.y=-.65;
-  this.scene.add(surface);
-  shadow(this.scene,.39,-.639,.18,15.0,13.3,.42);
-  // A separate presentation set. Real on-track actors stay in their original scene.
+ constructor(world){
+  this.world=world;
+  this.camera=world.camera;
+  this.cameraStart=world.camera.position.clone();
+  this.lookStart=new T.Vector3();
+  this.heroStart=new T.Vector3();
+  this.heroFinish=new T.Vector3();
+  this.look=new T.Vector3();
+  this.gripPoint=new T.Vector3();
+  this.grips=[new T.Vector3(),new T.Vector3()];
+  this.handTarget=new T.Vector3();
+  this.shoulderPose=new T.Quaternion();
+  this.elbowPose=new T.Quaternion();
+  this.wristPose=new T.Quaternion();
   this.root=new T.Group();
-  this.root.visible=false;
-  this.scene.add(this.root);
-  this.platform=new T.Group();
-  this.root.add(this.platform);
-  makePlatform(this.platform);
-  this.ids=[];
-  this.dummy=new T.Object3D();
-  const sphere=new T.SphereGeometry(1,12,9);
-  const figureMaterial=new T.MeshStandardMaterial({color:'#ffffff',roughness:.54});
-  this.figures=parts.map(part=>({part,mesh:new T.InstancedMesh(sphere,figureMaterial,slots.length*(part.paired?2:1))}));
-  for(const {mesh} of this.figures){
-   mesh.frustumCulled=false;
-   this.platform.add(mesh);
-  }
-
-  this.spectators=makeSpectators(this.platform,sphere);
+  world.scene.add(this.root);
+  this.fullScale=new T.Vector3(display.xRadius/radius,display.height/(radius*domeAspect),display.zRadius/radius);
   const shapes=[celebrationShape(true),celebrationShape(false)];
   const colors=['#ffe68b','#f5a5ad','#9ce7d2','#d5b5ef'];
-  this.confetti=Array.from({length:11},(_,i)=>{
+  this.confetti=Array.from({length:8},(_,i)=>{
    const mesh=new T.Mesh(shapes[i%2],new T.MeshBasicMaterial({
     color:colors[i%colors.length],transparent:true,depthWrite:false,side:T.DoubleSide,
    }));
-   this.root.add(mesh);
+   world.scene.add(mesh);
    return mesh;
   });
   this.dome=new T.Group();
@@ -227,19 +110,24 @@ export class DomeEnding{
   const glint=new T.Mesh(new T.TubeGeometry(curve,20,.032,5,false),reflection);
   glint.renderOrder=4;
   this.dome.add(glint);
-  this.handRig=new T.Group();
-  this.handRig.position.set(-.12,radius*domeAspect+.16,-.66);
-  this.dome.add(this.handRig);
-  const hand=heroHand.clone(true);
-  hand.position.set(0,0,0);
-  hand.rotation.set(-Math.PI/2,0,.13);
-  hand.scale.setScalar(5.75);
-  this.handRig.add(hand);
-  const sleeve=new T.Mesh(new T.CapsuleGeometry(.31,3.65,6,12),material('#46b9a8'));
-  const from=new T.Vector3(0,.04,-.06),to=new T.Vector3(.37,3.5,-1.35);
-  sleeve.position.copy(from).lerp(to,.5);
-  sleeve.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),to.clone().sub(from).normalize());
-  this.handRig.add(sleeve);
+  const knob=new T.Mesh(new T.SphereGeometry(.176,12,8),rimMaterial);
+  knob.position.y=handleHeight;
+  knob.scale.y=.75;
+  this.dome.add(knob);
+  this.pickups=pickupPosts.map(x=>{
+   const station=new T.Group(),glass=new T.Group();
+   glass.add(shell.clone(),rim.clone());
+   world.scene.add(station);
+   const foot=disc(station,.34,.065,.084,'#536c76');
+   foot.scale.z=.87;
+   disc(station,.07,.26,.226,'#7d97a1');
+   disc(station,.43,.046,.342,'#9bb1b7');
+   mergeColored(station);
+   glass.position.y=pickupY;
+   glass.scale.setScalar(small);
+   station.add(glass);
+   return {x,station,glass};
+  });
 
   // Shade the volume seen along each ray through the actual upper hemisphere.
   // The floor and the transparent shell bound every sample, even at peak density.
@@ -291,141 +179,228 @@ export class DomeEnding{
   this.smoke.visible=false;
   this.dome.add(this.smoke);
 
-  this.frameWidth=0;
-  this.frameHeight=0;
   this.reset();
  }
 
  reset(){
   this.root.visible=false;
-  this.ids=[];
-  this.landed=false;
-  this.figuresSettled=false;
   this.dome.visible=false;
-  this.handRig.visible=false;
+  this.crowd=[];
+  this.crowdReady=false;
+  this.crowdSettled=false;
+  this.coveredIds=[];
+  this.landed=false;
   this.smoke.visible=false;
   this.smoke.material.uniforms.fill.value=0;
-  this.platform.position.y=0;
-  this.platform.rotation.set(0,0,0);
-  for(const {mesh} of this.figures){mesh.count=0;mesh.visible=false;}
-  this.poseCheers(-1,true);
+  for(const {station,glass} of this.pickups){station.visible=false;glass.visible=true;}
+  for(const mesh of this.confetti)mesh.visible=false;
  }
 
- begin(ids,direction){
-  this.reset();
-  this.ids=[...ids];
-  this.direction=direction;
-  for(const {part,mesh} of this.figures){
-   const copies=part.paired?2:1;
-   mesh.count=this.ids.length*copies;
-   mesh.visible=true;
-   this.ids.forEach((id,i)=>{
-    const tone=(Number(id.slice(1))||i)%shirts.length;
-    const color=new T.Color(part.shirt?shirts[tone]:part.pants?'#566377':skin);
-    for(let j=0;j<copies;j++)mesh.setColorAt(i*copies+j,color);
-   });
-   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-  }
-  this.poseFigures(0,true);
+ prepare(exitZ,centerX){
+  this.exitZ=exitZ;
+  this.centerX=T.MathUtils.clamp(centerX,-3.02,3.02);
+  this.crowdSide=this.centerX<-.85?1:-1;
+  for(const {x,station} of this.pickups)station.position.set(x,0,exitZ+pickupDepth);
  }
 
- frame(width,height){
-  if(width===this.frameWidth&&height===this.frameHeight)return;
-  this.frameWidth=width;
-  this.frameHeight=height;
-  const aspect=width/height, landscape=aspect>1;
-  this.camera.aspect=aspect;
-  this.camera.position.set(landscape?1.8:0,12.3,13.2);
-  if(landscape){
-   this.camera.fov=T.MathUtils.lerp(48,38,T.MathUtils.smoothstep(aspect,1.1,2.05));
-   this.camera.lookAt(T.MathUtils.lerp(2.6,3.6,T.MathUtils.smoothstep(aspect,1,2)),0,1.75);
-  }else{
-   // Fit the full tray above the mobile replay card, including on narrower phones.
-   this.camera.fov=Math.max(43,T.MathUtils.radToDeg(2*Math.atan(.321/aspect)));
-   this.camera.lookAt(0,0,height<=720?4.55:3.55);
-  }
-  this.camera.updateProjectionMatrix();
+ addSpectator(actor){
+  const place=crowdPlaces[this.crowd.length];
+  actor.root.position.set(place.wait[0]*this.crowdSide,0,this.exitZ+place.wait[1]);
+  const turn=Math.atan2(this.centerX-place.gather[0]*this.crowdSide,display.z-1.8-place.gather[1]);
+  actor.root.rotation.y=turn+place.heading+.23;
+  actor.pose(0,{activity:actor.kind==='chat'?'chat':''});
+  this.crowd.push({actor,place,turn});
  }
 
- poseFigures(landedAge,reducedMotion){
-  // Positions and poses are set before the wipe reveals the miniature.
-  const bounce=reducedMotion?0:Math.sin(Math.min(1,landedAge/.28)*Math.PI)*.17;
-  for(const {mesh,part} of this.figures){
-   for(let i=0;i<this.ids.length;i++){
-    const slot=slots[i], size=.77+(i%4)*.028;
-    const laid=i%7===3;
-    const lean=laid?(i%2?1:-1)*1.1:i%5===2?.35:-.1;
-    const hop=bounce*(.58+(i%5)*.06);
-    const sides=part.paired?[-1,1]:[0];
-    for(const [j,side] of sides.entries()){
-     const d=this.dummy;
-     const upright=part.y*size;
-     d.position.set(slot.x+Math.sin(lean)*upright+side*part.spread*size,
-      upright*Math.cos(lean)+hop+(laid?.09:0),slot.z+Math.sin(i*2.6)*.069);
-     d.rotation.set(.08,(i%7)*.25,-lean+(part.y<.42?side*.20:0));
-     d.scale.set(part.sx*size,part.sy*size,part.sz*size);
-     d.updateMatrix();
-     mesh.setMatrixAt(part.paired?i*2+j:i,d.matrix);
-    }
-   }
-   mesh.instanceMatrix.needsUpdate=true;
+ showPickups(){
+  for(const {station} of this.pickups)station.visible=true;
+ }
+
+ fillSpectators(){
+  if(this.crowdReady)return;
+  this.crowdReady=true;
+  while(this.crowd.length<crowdPlaces.length){
+   const actor=this.world.addActor(standingKinds[this.crowd.length],0,this.exitZ);
+   this.addSpectator(actor);
   }
  }
 
- update(age,reducedMotion,width,height){
-  const {cut,drop,land}=DOME_TIMING;
-  this.root.visible=age>=cut;
-  if(!this.root.visible)return;
-  this.frame(width,height);
-  const t=T.MathUtils.clamp((age-drop)/(land-drop),0,1);
-  const fall=reducedMotion?t:Math.pow(t,2.6);
-  const landedAge=Math.max(0,age-land);
-  this.landed=age>=land;
-  this.dome.visible=age>=drop;
-  const withdraw=T.MathUtils.smoothstep(landedAge,.015,.28);
-  this.handRig.visible=this.dome.visible&&withdraw<1;
-  this.dome.position.set(this.direction*.95*(1-fall),8.5*(1-fall),-.6*(1-fall));
-  this.dome.rotation.z=this.direction*.13*(1-fall);
-  this.handRig.position.set(-.12+this.direction*withdraw*.7,radius*domeAspect+.16+8.6*withdraw,-.66-withdraw);
-  const shake=reducedMotion?0:.046*Math.sin(landedAge*48)*Math.exp(-landedAge*17);
-  this.platform.position.y=shake;
-  this.platform.rotation.z=shake*.16;
-  if(this.landed&&(!this.figuresSettled||landedAge<=.28)){
-   this.poseFigures(landedAge,reducedMotion);
-   this.figuresSettled=landedAge>=.28;
-  }
-  this.poseCheers(age-land-DOME_TIMING.cheer,reducedMotion);
-  this.updateSmoke(age,reducedMotion,this.camera);
- }
-
- poseCheers(age,reducedMotion){
-  this.spectators.forEach(({root,arms},i)=>{
-   const t=age-i*.033;
-   const clap=t<0?0:Math.sin(Math.PI*T.MathUtils.clamp(t/.57,0,1));
-   const wave=reducedMotion?0:Math.sin(t*21)*clap;
-   root.position.y=reducedMotion?0:Math.max(0,clap)*(.08+i%2*.08);
-   root.rotation.z=wave*.084;
-   arms.forEach((arm,k)=>{
-    const side=k===0?-1:1;
-    arm.rotation.set(-.30*clap+wave*.19,0,side*(.14+clap*2.32+wave*.18));
-   });
+ begin(sources){
+  const hero=this.world.hero;
+  this.heroStart.copy(hero.root.position);
+  this.cameraStart.copy(this.camera.position);
+  this.camera.getWorldDirection(this.lookStart);
+  this.lookStart.multiplyScalar((.45-this.cameraStart.y)/this.lookStart.y).add(this.cameraStart);
+  this.pickup=this.pickups.reduce((best,p)=>Math.abs(p.x-this.heroStart.x)<Math.abs(best.x-this.heroStart.x)?p:best);
+  this.heroFinish.set(T.MathUtils.lerp(this.heroStart.x,this.pickup.x,.65),0,this.exitZ-.28);
+  // A turn toward the glass field always keeps the orbit on the inside of the platform.
+  this.turnSide=this.heroStart.x>0?-1:1;
+  this.movingAway=sources.filter(s=>s.state==='smoking'&&this.contains(s.actor.root.position,.60)).map((s,i)=>{
+   const root=s.actor.root,side=root.position.x<this.centerX?-1:1;
+   const z=root.position.z+(i%2?.44:-.35);
+   const x=this.centerX+side*(display.xRadius+.64)*Math.sqrt(Math.max(.09,1-((z-this.exitZ-display.z)/(display.zRadius+.51))**2));
+   return {actor:s.actor,start:root.position.clone(),yaw:root.rotation.y,x:T.MathUtils.clamp(x,-7.45,7.45),z};
   });
+ }
+
+ contains(p,margin=0){
+  const x=(p.x-this.centerX)/(display.xRadius+margin),z=(p.z-this.exitZ-display.z)/(display.zRadius+margin);
+  return x*x+z*z<=1;
+ }
+
+ heroAngle(age){
+  return Math.PI+Math.PI*this.turnSide*T.MathUtils.smootherstep(age,.38,1.21);
+ }
+
+ carry(age,out){
+  const shift=T.MathUtils.smoothstep(age,0,DOME_TIMING.grasp);
+  const lift=T.MathUtils.smoothstep(age,DOME_TIMING.grasp,.67);
+  const angle=this.heroAngle(age);
+  const x=T.MathUtils.lerp(this.heroStart.x,this.heroFinish.x,shift)+Math.sin(angle)*.68;
+  const z=T.MathUtils.lerp(this.heroStart.z,this.heroFinish.z,shift)+Math.cos(angle)*.70;
+  const y=T.MathUtils.lerp(pickupY+handleHeight*small,2.04,lift);
+  out.set(T.MathUtils.lerp(this.pickup.x,x,lift),y,T.MathUtils.lerp(this.exitZ+pickupDepth,z,lift));
+  return out;
+ }
+
+ frame(age,reducedMotion,width,height){
+  const wide=width>height;
+  const rotation=T.MathUtils.smoothstep(age,.15,DOME_TIMING.turnEnd);
+  const arch=Math.sin(Math.PI*rotation);
+  const crowdEdge=this.crowdSide*6.94;
+  const left=Math.min(this.centerX-display.xRadius,crowdEdge);
+  const right=Math.max(this.centerX+display.xRadius,crowdEdge);
+  const midpoint=(left+right)*.5;
+  const endX=midpoint+this.heroFinish.x*.15;
+  const endY=wide?10.8:12.30;
+  const back=wide?8.35:11.50+T.MathUtils.clamp((.58-width/height)*20,0,2.55);
+  const endZ=this.exitZ-back;
+  const endLook=midpoint-(wide?3.35:0);
+  this.camera.position.set(T.MathUtils.lerp(this.cameraStart.x,endX,rotation)+this.turnSide*arch*(reducedMotion?3.9:4.55),
+   T.MathUtils.lerp(this.cameraStart.y,endY,rotation)+arch*.72,T.MathUtils.lerp(this.cameraStart.z,endZ,rotation));
+  this.look.set(T.MathUtils.lerp(this.lookStart.x,endLook,rotation),T.MathUtils.lerp(this.lookStart.y,.30,rotation),
+   T.MathUtils.lerp(this.lookStart.z,this.exitZ+(wide?3.2:height<=720?-.78:.10),rotation));
+  this.camera.lookAt(this.look);
+ }
+
+ update(age,time,reduced,width,height,sources){
+  const {grasp,release,land,cheer}=DOME_TIMING;
+  this.frame(age,reduced,width,height);
+  if(!this.crowdSettled){
+   this.poseCrowd(age,reduced);
+   this.crowdSettled=age>=2.98;
+  }
+  this.poseConfetti(age-land-cheer,reduced);
+  if(this.landed){
+   this.updateSmoke(age,reduced,this.camera);
+   return;
+  }
+  if(age<land){
+   for(const {actor,start,yaw,x,z} of this.movingAway){
+    const progress=T.MathUtils.smoothstep(age,.16,1.75);
+    actor.root.position.set(T.MathUtils.lerp(start.x,x,progress),0,T.MathUtils.lerp(start.z,z,progress));
+    const angle=Math.atan2(x-start.x,z-start.z);
+    actor.root.rotation.y=yaw+Math.atan2(Math.sin(angle-yaw),Math.cos(angle-yaw))*T.MathUtils.smoothstep(age,.17,.48);
+    actor.pose(time,{run:Math.sin(progress*Math.PI)*.86});
+   }
+  }
+  const hero=this.world.hero;
+  const shift=T.MathUtils.smoothstep(age,0,grasp);
+  hero.root.position.lerpVectors(this.heroStart,this.heroFinish,shift);
+  const retreat=T.MathUtils.smoothstep(age,release,land-.07);
+  hero.root.position.z-=1.36*retreat;
+  hero.root.rotation.y=this.heroAngle(age);
+  this.carry(Math.min(age,release),this.gripPoint);
+  const grip=T.MathUtils.smoothstep(age,.02,grasp)*(1-T.MathUtils.smoothstep(age,release-.025,release+.19));
+  const lift=T.MathUtils.smoothstep(age,grasp,.67);
+  const yaw=hero.root.rotation.y;
+  for(const [i,point] of this.grips.entries()){
+   const side=(i===0?1:-1)*.165;
+   point.copy(this.gripPoint);
+   point.x+=Math.cos(yaw)*side;
+   point.z-=Math.sin(yaw)*side;
+  }
+  hero.gripDome(time,this.grips,grip,.68*(1-shift)+.51*Math.sin(Math.PI*retreat),lift);
+  this.root.visible=age>=grasp;
+  if(!this.root.visible)return;
+  this.pickup.glass.visible=false;
+  this.dome.visible=true;
+  if(age<=release){
+   this.dome.scale.setScalar(T.MathUtils.lerp(small,.39,T.MathUtils.smoothstep(age,.49,release)));
+   this.dome.position.copy(this.gripPoint);
+   this.dome.position.y-=handleHeight*this.dome.scale.y;
+  }else{
+   const f=T.MathUtils.clamp((age-release)/(land-release),0,1);
+   const travel=T.MathUtils.smoothstep(f,0,.87);
+   const rise=Math.sin(Math.PI*f)*2.34;
+   this.dome.scale.setScalar(.39).lerp(this.fullScale,travel);
+   this.dome.position.set(T.MathUtils.lerp(this.gripPoint.x,this.centerX,travel),
+    T.MathUtils.lerp(this.gripPoint.y,display.y+handleHeight*this.fullScale.y,f)+rise-handleHeight*this.dome.scale.y,
+    T.MathUtils.lerp(this.gripPoint.z,this.exitZ+display.z,travel));
+  }
+  if(!this.landed&&age>=land){
+   this.landed=true;
+   this.coveredIds=sources.filter(s=>s.state!=='smoking'&&this.contains(s.actor.root.position)).map(s=>s.id);
+  }
+  this.updateSmoke(age,reduced,this.camera);
+ }
+
+ poseCrowd(age,reducedMotion){
+  // These are the same passengers at the end of the running route. Each takes
+  // at most one step in their own space, then settles by the glass.
+  this.crowd.forEach(({actor,place,turn},i)=>{
+   const move=T.MathUtils.smoothstep(age,.13+i*.044,.88+i*.03);
+   const walking=move<1?Math.sin(move*Math.PI):0;
+   const t=age-DOME_TIMING.land-DOME_TIMING.cheer-place.delay;
+   const duration=place.gesture==='clap'?.94:place.gesture==='hop'?.67:.82;
+   const pulse=T.MathUtils.smoothstep(t,0,.16)*(1-T.MathUtils.smoothstep(t,duration-.19,duration));
+   const wave=Math.sin(t*(place.gesture==='clap'?25+i*.66:12+i));
+   const toward=Math.atan2(this.heroFinish.x-place.gather[0]*this.crowdSide,-place.gather[1]);
+   actor.root.position.set(T.MathUtils.lerp(place.wait[0],place.gather[0],move)*this.crowdSide,
+    !reducedMotion&&place.gesture==='hop'?.18*pulse*Math.max(0,Math.sin(t*11)):0,
+    this.exitZ+T.MathUtils.lerp(place.wait[1],place.gather[1],move));
+   actor.root.rotation.y=turn+place.heading+.23*(1-move)+Math.sin(toward-turn)*.20*move;
+   actor.pose(age+i*.43,{run:reducedMotion?0:walking*.42,activity:actor.kind==='chat'?'chat':''});
+   if(pulse===0)return;
+   actor.head.rotation.x-=pulse*(.10+i*.015);
+   actor.body.rotation.z=(i%2?1:-1)*pulse*.066;
+   for(const arm of actor.arms){
+    const side=arm.side;
+    if((actor.kind==='queue'||actor.kind==='phone')&&side>0)continue;
+    if(place.gesture==='clap'){
+     const spread=.052+.22*(.5+.5*wave);
+     this.handTarget.set(side*spread,.46,.48);
+    }else{
+     this.handTarget.set(side*(.42+wave*.055),.93+(i%2)*.06,.20);
+    }
+    this.shoulderPose.copy(arm.shoulder.quaternion);
+    this.elbowPose.copy(arm.elbow.quaternion);
+    this.wristPose.copy(arm.wrist.quaternion);
+    actor.solveArm(arm,this.handTarget);
+    arm.shoulder.quaternion.slerp(this.shoulderPose,1-pulse);
+    arm.elbow.quaternion.slerp(this.elbowPose,1-pulse);
+    arm.wrist.quaternion.slerp(this.wristPose,1-pulse);
+   }
+  });
+ }
+
+ poseConfetti(age,reducedMotion){
   this.confetti.forEach((mesh,i)=>{
-   const phase=(age-i*.025)/.59;
+   const phase=(age-.13-i*.038)/.68;
    mesh.visible=!reducedMotion&&phase>0&&phase<1;
    if(!mesh.visible)return;
-   const anchor=this.spectators[i%this.spectators.length].root.position;
-   const dx=((i%3)-1)*(.18+.34*phase),dz=(i%2-.5)*phase*.34;
-   mesh.position.set(anchor.x+dx,.72+1.28*phase-.78*phase**2,anchor.z+dz);
+   const anchor=this.crowd[i%this.crowd.length].actor.root.position;
+   const dx=((i%3)-1)*(.20+.38*phase),dz=(i%2-.5)*phase*.32;
+   mesh.position.set(anchor.x+dx,2.12+.96*phase-.49*phase**2,anchor.z+dz);
    mesh.quaternion.copy(this.camera.quaternion);
    mesh.rotateZ(i*.92+phase*(i%2?2.1:-1.8));
-   mesh.scale.setScalar((.082+(i%3)*.025)*Math.sin(Math.PI*Math.min(1,phase+.13)));
-   mesh.material.opacity=Math.min(1,(1-phase)*1.85);
+   mesh.scale.setScalar((.102+(i%3)*.020)*Math.sin(Math.PI*Math.min(1,phase+.13)));
+   mesh.material.opacity=Math.min(.91,(1-phase)*1.9);
   });
  }
 
  updateSmoke(age,reducedMotion,camera){
-  this.smoke.visible=this.landed&&this.ids.length>0;
+  this.smoke.visible=this.landed&&this.coveredIds.length>0;
   if(!this.smoke.visible)return;
   const elapsed=Math.max(0,age-DOME_TIMING.land);
   const uniforms=this.smoke.material.uniforms;

@@ -1,7 +1,7 @@
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'12.0-score-diorama',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
+ version:'12.1-platform-turn',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
  simulationStep:1/120,previewDistance:54,retainBehind:13,
  quick:{prepare:.013,impact:.048,duration:.113},
  heavy:{prepare:.027,impact:.066,duration:.124},
@@ -72,17 +72,29 @@ export function course(short=false,seed=1){
  const rand=rng(seed), pick=n=>Math.floor(rand()*n), jitter=span=>(rand()-.5)*span;
  const raw=[[0,5.2],[1.8,12.5],[-1.5,18.3],[2.6,24.8]].map(([x,d])=>({x,d,section:'entry',motion:0}));
  const choices=[...ENCOUNTERS], families=[];
+ const smokeGroups=[];
  for(let index=0;index<4;index++){
   const [pattern]=choices.splice(pick(choices.length),1);
   const mirror=rand()<.5?-1:1, start=32+index*59.4+jitter(1.5);
   families.push(pattern.name);
   const rhythm=pattern.rhythms[Math.floor(rhythmRand()*pattern.rhythms.length)];
+  const besideBin=pattern.name==='staggered-pockets';
+  if(besideBin){
+   // Left canopy posts repeat every twelve metres. Avoid hiding the bin behind one
+   // from the approach camera; shifting the prop leaves the hit windows intact.
+   let d=start+rhythm[5]-.24;
+   const afterPost=(d-6)%12;
+   if(mirror<0&&afterPost>.55&&afterPost<3.95)d+=afterPost<2.49?-.62-afterPost:4.22-afterPost;
+   smokeGroups.push({id:'platform-bin',x:mirror*6.87,d});
+  }
   for(const [i,d] of rhythm.entries()){
    const hard=i===pattern.edge;
    const tight=(i>0&&d-rhythm[i-1]<3)||(i<rhythm.length-1&&rhythm[i+1]-d<3);
    const variation=hard?jitter(.25):jitter(tight?.16:.62);
-   raw.push({x:mirror*(pattern.x[i]+variation),d:start+d+jitter(tight?.09:.38),
-    section:pattern.name,hard,motion:hard&&index%2===1?TUNING.generation.motion:0});
+   const group=besideBin&&i>=4&&i<=6?{smokeGroup:'platform-bin',gaze:mirror*[.35,.08,-.30][i-4]}:{};
+   const nearBin=group.smokeGroup?[.88,.52,.86][i-4]:0;
+   raw.push({x:mirror*(pattern.x[i]+variation+nearBin),d:start+d+jitter(tight?.09:.38),
+    section:pattern.name,...group,hard,motion:hard&&index%2===1?TUNING.generation.motion:0});
   }
 
  }
@@ -105,5 +117,5 @@ export function course(short=false,seed=1){
  const issues=layoutIssues(targets);
  if(issues.length)throw new Error('Unsafe generated course '+seed+': '+issues.join(','));
  const length=short?LEVEL.shortLength:LEVEL.length;
- return {id:LEVEL.id+(short?'-slice':''),seed,length,families,targets:targets.filter(t=>t.d<length-1)};
+ return {id:LEVEL.id+(short?'-slice':''),seed,length,families,smokeGroups:smokeGroups.filter(g=>g.d<length-1),targets:targets.filter(t=>t.d<length-1)};
 }

@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=12.0.0';
-import {TUNING,LEVEL} from './pace-config.js?v=12.0.0';
+import {Actor} from './actors.js?v=12.1.0';
+import {TUNING,LEVEL} from './pace-config.js?v=12.1.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -9,7 +9,7 @@ export function box(parent,x,y,z,sx,sy,sz,color){const m=new T.Mesh(boxGeo,mat(c
 export function ball(parent,x,y,z,sx,sy,sz,color){const m=new T.Mesh(ballGeo,mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
 function cylinder(parent,x,y,z,r,h,color){const m=new T.Mesh(cylGeo,mat(color));m.position.set(x,y,z);m.scale.set(r,h,r);parent.add(m);return m;}
 // Bake transform + color into a single shared-material draw, rather than one per limb/color.
-function mergeColored(root,recursive=true){
+export function mergeColored(root,recursive=true){
  root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),parts=[],sources=[];
  const collect=m=>{if(!m.isMesh||m.material.map)return;const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,m.matrixWorld));parts.push({g,c:m.material.color});sources.push(m);};
  if(recursive)root.traverse(collect);else root.children.forEach(collect);if(!parts.length)return;
@@ -24,7 +24,7 @@ export class World{
   this.scene=new T.Scene();this.scene.background=new T.Color('#aebfcb');this.scene.fog=new T.Fog('#acbdc9',43,100);
   this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.3:1.5));this.renderer.setSize(innerWidth,innerHeight);this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.0;container.append(this.renderer.domElement);
   this.camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,100);this.scene.add(new T.HemisphereLight('#eaf1f5','#485f72',1.5));const sun=new T.DirectionalLight('#fff3db',1.85);sun.position.set(-8,18,10);this.scene.add(sun);
-  this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.widenPlatform();this.addWaitingBenches();this.actors=[];this.props=[];
+  this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.widenPlatform();this.addWaitingBenches();this.actors=[];this.props=[];this.bin=this.buildBin();
   this.hero=new Actor('hero');this.hero.root.rotation.y=Math.PI;this.scene.add(this.hero.root);
   this.dummy=new T.Object3D();this.zero=new T.Matrix4().makeScale(0,0,0);
   this.smokePool=Array.from({length:TUNING.limits.smoke},()=>({life:0,id:'',pos:new T.Vector3(),velocity:new T.Vector3()}));
@@ -40,6 +40,9 @@ export class World{
    return {mesh,life:0,side:1};
   });
   this.cameraKick=0;
+  this.actorFrustum=new T.Frustum();
+  this.viewProjection=new T.Matrix4();
+  this.actorBounds=new T.Sphere(new T.Vector3(),2.28);
   this.frames=0;
   this.slowFrames=0;
   this.updateEffects(0);
@@ -86,9 +89,36 @@ export class World{
   for(let i=0;i<8;i++){const s=signs.clone(true);s.position.z=-i*48;this.stage.add(s);}
   const boost=new T.Group();for(const z of [-261.4,-265.8,-270.2])for(const side of [-1,1]){const a=box(boost,side*.55,.055,z,.10,.025,1.35,'#36b8b0');a.rotation.y=side*.85;}mergeColored(boost);this.stage.add(boost);
   this.finishSign=this.sign(this.stage,'清风东站','QINGFENG EAST',4.5,.9,0,5.1,-155,'#31565a','#f0f4f2',78);
+  this.lookBackSign=this.sign(this.stage,'清风东站','QINGFENG EAST',4.1,.82,0,3.7,-155,'#31565a','#f0f4f2',82);
+  this.lookBackSign.rotation.y=Math.PI;
+  this.lookBackSign.material.side=T.FrontSide;
   const scenery=new T.Group();for(let i=0;i<18;i++){ball(scenery,-17-(i%3)*3,1.6+(i%4)*.5,-i*12,3,2.8,4,'#819b9c');}mergeColored(scenery);this.stage.add(scenery);
  }
  widenPlatform(){const cache=new Map(),wide=x=>Math.abs(x)<=5.6?x*1.5:x+Math.sign(x)*2.8;for(const root of [this.stage,this.roof])root.traverse(m=>{if(!m.isMesh)return;if(m.geometry.attributes.color){if(!cache.has(m.geometry)){const g=m.geometry.clone(),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setX(i,wide(p.getX(i)));p.needsUpdate=true;g.computeBoundingSphere();cache.set(m.geometry,g);}m.geometry=cache.get(m.geometry);}else m.position.x=wide(m.position.x);});}
+ buildBin(){
+  const bin=new T.Group();
+  box(bin,0,.095,0,.75,.13,.58,'#4b5a65');
+  box(bin,0,.48,0,.76,.75,.61,'#8299a2');
+  box(bin,0,.16,.017,.78,.11,.62,'#bac4c9');
+  box(bin,0,.75,0,.78,.34,.62,'#a9bbc0');
+  box(bin,0,.888,0,.78,.091,.63,'#c4cdd0');
+  for(const z of [-.315,.315]){
+   for(const x of [-.187,.187]){
+    box(bin,x,.782,z,.285,.125,.015,'#304751');
+    box(bin,x,.642,z,.109,.045,.012,x<0?'#4d859a':'#688789');
+   }
+  }
+  mergeColored(bin);
+  bin.visible=false;
+  this.stage.add(bin);
+  return bin;
+ }
+ setSmokeGroup(group){
+  this.bin.visible=!!group;
+  if(!group)return;
+  this.bin.position.set(group.x,0,TUNING.startZ-group.d);
+  this.bin.rotation.y=-Math.sign(group.x)*.21;
+ }
  noSmoking(x,z){
   const g=new T.Group();box(g,0,1.05,0,.06,2.1,.06,'#526e68');
   const c=document.createElement('canvas');c.width=256;c.height=300;const x2=c.getContext('2d');x2.fillStyle='#fff9e9';x2.fillRect(0,0,256,300);x2.strokeStyle='#d45e4e';x2.lineWidth=15;x2.beginPath();x2.arc(128,113,83,0,Math.PI*2);x2.stroke();x2.fillStyle='#425852';x2.fillRect(65,121,115,17);x2.fillStyle='#d69d5d';x2.fillRect(177,121,18,17);x2.strokeStyle='#738980';x2.lineWidth=6;for(let i=0;i<2;i++){x2.beginPath();x2.moveTo(173+i*16,108);x2.quadraticCurveTo(155+i*16,86,177+i*16,68);x2.stroke();}x2.strokeStyle='#d45e4e';x2.lineWidth=15;x2.beginPath();x2.moveTo(66,52);x2.lineTo(191,177);x2.stroke();x2.fillStyle='#254840';x2.font='bold 36px sans-serif';x2.textAlign='center';x2.fillText('全站禁烟',128,253);
@@ -125,6 +155,18 @@ export class World{
   effect.mesh.position.set(pos.x+side*.12,pos.y+.10,pos.z+.21);
   effect.mesh.visible=true;
   this.cameraKick=T.MathUtils.clamp(this.cameraKick+side*.087,-.087,.087);
+ }
+ cullActors(){
+  this.camera.updateMatrixWorld();
+  this.viewProjection.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);
+  this.actorFrustum.setFromProjectionMatrix(this.viewProjection);
+  for(const actor of this.actors){
+   // The arm meshes intentionally skip per-skinned-mesh culling. Test the
+   // whole posed actor conservatively so offscreen limbs do not cost draws.
+   this.actorBounds.center.copy(actor.root.position);
+   this.actorBounds.center.y+=.83;
+   actor.root.visible=this.actorFrustum.intersectsSphere(this.actorBounds);
+  }
  }
  updateEffects(dt){
   const d=this.dummy;for(let i=0;i<this.smokePool.length;i++){const s=this.smokePool[i];s.life=Math.max(0,s.life-dt);if(!s.life){this.smokeBatch.setMatrixAt(i,this.zero);continue;}s.pos.addScaledVector(s.velocity,dt);d.position.copy(s.pos);d.quaternion.copy(this.camera.quaternion);const age=1-s.life/s.max;d.scale.setScalar((s.radius||.1)*(1+age*1.1)*Math.min(1,s.life/.14));d.updateMatrix();this.smokeBatch.setMatrixAt(i,d.matrix);}this.smokeBatch.instanceMatrix.needsUpdate=true;

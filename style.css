@@ -32,12 +32,12 @@
 }
 
 #score-wipe{
- position:fixed;inset:-12%;z-index:18;pointer-events:none;opacity:0;
+ position:fixed;top:18%;left:0;width:84%;height:52%;z-index:8;pointer-events:none;opacity:0;
  background:
-  radial-gradient(ellipse 47% 60% at 13% 27%,#e5ecec 4%,transparent 100%),
-  radial-gradient(ellipse 55% 75% at 91% 35%,#dae5e6 10%,transparent 100%),
-  radial-gradient(ellipse 44% 62% at 62% 84%,#e8ecea 5%,transparent 100%),
-  radial-gradient(ellipse 53% 70% at 46% 10%,#a8bec0 3%,transparent 100%),#c2d0d3;
+  radial-gradient(ellipse 56% 19% at 47% 58%,#ecf3f3cc 10%,#c3d2d77a 52%,transparent 91%),
+  radial-gradient(ellipse 47% 28% at 35% 46%,#dae7e8bd 10%,#c1d0d77a 53%,transparent 97%),
+  radial-gradient(ellipse 33% 27% at 65% 63%,#eaf1f3b3 14%,#c5d5dc5c 52%,transparent 95%),
+  radial-gradient(ellipse 25% 24% at 54% 37%,#d9e7e887 16%,transparent 100%);
 }
 #result .score-total{color:#526f7d;font-size:.82em}
 #sound{position:relative}
