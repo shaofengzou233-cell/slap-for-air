@@ -1,10 +1,12 @@
 import * as T from './vendor/three.r170.min.js';
-import {mergeColored} from './world.js?v=12.1.0';
+import {mergeColored} from './world.js?v=12.2.0';
+import {coverShape,capMetric,fitCover,boxMetric,floorTop} from './cover-fit.js?v=12.2.0';
 
 const radius=4.3;
 const domeAspect=.63;
-export const DOME_TIMING=Object.freeze({grasp:.29,release:1.07,turnEnd:1.56,land:1.86,cheer:.14});
-const display={z:4.98,xRadius:3.67,zRadius:6.26,height:2.78,y:.054};
+export const DOME_TIMING=Object.freeze({grasp:.29,release:.96,turnEnd:1.70,land:1.86,cheer:.14});
+const nominalZ=5.1;
+const heldScale=.193;
 const handleHeight=radius*domeAspect+.15;
 const pickupPosts=[-4.8,-1.6,1.6,4.8];
 const pickupDepth=-.94,pickupY=.365,small=.094;
@@ -29,6 +31,41 @@ function disc(parent,radius,height,y,color){
  return mesh;
 }
 
+function roundedCap(){
+ const geometry=new T.BoxGeometry(2,2,2,24,24,30);
+ const position=geometry.attributes.position,normal=geometry.attributes.normal;
+ const source=geometry.index.array,indices=[];
+ for(let i=0;i<source.length;i+=3){
+  if(position.getY(source[i])>=-1e-7&&position.getY(source[i+1])>=-1e-7&&position.getY(source[i+2])>=-1e-7)
+   indices.push(source[i],source[i+1],source[i+2]);
+ }
+ geometry.clearGroups();geometry.setIndex(indices);
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+  const ax=T.MathUtils.clamp(x,coverShape.x-1,1-coverShape.x);
+  const ay=T.MathUtils.clamp(y,coverShape.y-1,1-coverShape.y);
+  const az=T.MathUtils.clamp(z,coverShape.z-1,1-coverShape.z);
+  const dx=(x-ax)/coverShape.x,dy=(y-ay)/coverShape.y,dz=(z-az)/coverShape.z;
+  const length=Math.hypot(dx,dy,dz);
+  position.setXYZ(i,ax+coverShape.x*dx/length,ay+coverShape.y*dy/length,az+coverShape.z*dz/length);
+  const normalLength=Math.hypot(dx/coverShape.x,dy/coverShape.y,dz/coverShape.z);
+  normal.setXYZ(i,dx/coverShape.x/normalLength,dy/coverShape.y/normalLength,dz/coverShape.z/normalLength);
+ }
+ return geometry;
+}
+
+function roundedRim(){
+ const points=[];
+ for(const [sx,sz,first] of [[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]]){
+  for(let i=0;i<=12;i++){
+   const a=(first+i/12)*Math.PI/2;
+   points.push(new T.Vector3(radius*(sx*(1-coverShape.x)+coverShape.x*Math.cos(a)),0,
+    radius*(sz*(1-coverShape.z)+coverShape.z*Math.sin(a))));
+  }
+ }
+ return new T.TubeGeometry(new T.CatmullRomCurve3(points,true,'centripetal'),116,.052,8,true);
+}
+
 function celebrationShape(petal){
  const shape=new T.Shape();
  const points=petal?36:10;
@@ -51,6 +88,10 @@ export class DomeEnding{
   this.heroFinish=new T.Vector3();
   this.look=new T.Vector3();
   this.gripPoint=new T.Vector3();
+  this.graspPoint=new T.Vector3();
+  this.airStart=new T.Vector3();
+  this.otherHand=new T.Vector3();
+  this.startOrbit=new T.Vector3();
   this.grips=[new T.Vector3(),new T.Vector3()];
   this.handTarget=new T.Vector3();
   this.shoulderPose=new T.Quaternion();
@@ -58,7 +99,7 @@ export class DomeEnding{
   this.wristPose=new T.Quaternion();
   this.root=new T.Group();
   world.scene.add(this.root);
-  this.fullScale=new T.Vector3(display.xRadius/radius,display.height/(radius*domeAspect),display.zRadius/radius);
+  this.fullScale=new T.Vector3();
   const shapes=[celebrationShape(true),celebrationShape(false)];
   const colors=['#ffe68b','#f5a5ad','#9ce7d2','#d5b5ef'];
   this.confetti=Array.from({length:8},(_,i)=>{
@@ -91,21 +132,19 @@ export class DomeEnding{
      #include <colorspace_fragment>
     }`,
   });
-  const shell=new T.Mesh(new T.SphereGeometry(radius,48,20,0,2*Math.PI,0,Math.PI/2),glass);
-  shell.scale.y=domeAspect;
+  const cap=roundedCap();
+  const shell=new T.Mesh(cap.clone().scale(radius,radius*domeAspect,radius),glass);
   shell.renderOrder=3;
   this.dome.add(shell);
 
   const rimMaterial=new T.MeshPhongMaterial({color:'#aadaec',shininess:110});
-  const rim=new T.Mesh(new T.TorusGeometry(radius,.058,10,64),rimMaterial);
-  rim.rotation.x=-Math.PI/2;
+  const rim=new T.Mesh(roundedRim(),rimMaterial);
   this.dome.add(rim);
   const reflection=new T.MeshBasicMaterial({color:'#f6ffff',transparent:true,opacity:.69,depthWrite:false});
-  const curve=new T.CatmullRomCurve3(Array.from({length:11},(_,i)=>{
-   const theta=.35+i*.055;
-   const azimuth=-.66+i*.011;
-   return new T.Vector3(radius*Math.sin(theta)*Math.sin(azimuth),
-    radius*.63*Math.cos(theta),radius*Math.sin(theta)*Math.cos(azimuth));
+  const curve=new T.CatmullRomCurve3(Array.from({length:13},(_,i)=>{
+   const a=.20+i*.086;
+   return new T.Vector3(-radius*.46,radius*domeAspect*(1-coverShape.y+coverShape.y*Math.cos(a)),
+    radius*(1-coverShape.z+coverShape.z*Math.sin(a)));
   }));
   const glint=new T.Mesh(new T.TubeGeometry(curve,20,.032,5,false),reflection);
   glint.renderOrder=4;
@@ -118,6 +157,10 @@ export class DomeEnding{
    const station=new T.Group(),glass=new T.Group();
    glass.add(shell.clone(),rim.clone());
    world.scene.add(station);
+   const base=new T.Group();
+   const marker=disc(base,.388,.017,.032,'#718c96');
+   marker.scale.z=.90;
+   world.scene.add(base);
    const foot=disc(station,.34,.065,.084,'#536c76');
    foot.scale.z=.87;
    disc(station,.07,.26,.226,'#7d97a1');
@@ -126,7 +169,7 @@ export class DomeEnding{
    glass.position.y=pickupY;
    glass.scale.setScalar(small);
    station.add(glass);
-   return {x,station,glass};
+   return {x,station,glass,base};
   });
 
   // Shade the volume seen along each ray through the actual upper hemisphere.
@@ -150,14 +193,16 @@ export class DomeEnding{
     uniform float swirl;
     void main(){
      vec3 direction=normalize(entry-eye);
-     float inward=dot(entry,direction);
-     float end=-inward+sqrt(max(0.0,inward*inward+1.0-dot(entry,entry)));
-     if(direction.y<-.0001)end=min(end,entry.y/-direction.y);
-     float stepLength=max(0.0,end)/10.0;
+     vec3 hit=(mix(vec3(-1.0,0.0,-1.0),vec3(1.0),step(0.0,direction))-entry)/
+      (sign(direction)*max(abs(direction),vec3(.0001))+vec3(.000001));
+     float end=max(0.0,min(hit.x,min(hit.y,hit.z)));
+     float stepLength=end/14.0;
      float haze=0.0;
      float softness=0.0;
-     for(int sampleIndex=0;sampleIndex<10;sampleIndex++){
+     for(int sampleIndex=0;sampleIndex<14;sampleIndex++){
       vec3 samplePoint=entry+direction*stepLength*(float(sampleIndex)+.5);
+      vec3 corner=max(vec3(0.0),abs(samplePoint)-vec3(.76,.30,.81))/vec3(.24,.70,.19);
+      if(dot(corner,corner)>1.0)continue;
       float front=smoothstep(samplePoint.y-.24,samplePoint.y+.13,fill*1.17);
       float streak=sin(8.0*samplePoint.x+4.2*samplePoint.y+6.0*samplePoint.z+time*.81);
       float cloud=sin(10.5*samplePoint.z-6.0*samplePoint.y+time*.67+streak*1.4);
@@ -173,7 +218,7 @@ export class DomeEnding{
      #include <colorspace_fragment>
     }`,
   });
-  this.smoke=new T.Mesh(new T.SphereGeometry(1,48,20,0,2*Math.PI,0,Math.PI/2),smokeMaterial);
+  this.smoke=new T.Mesh(cap,smokeMaterial);
   this.smoke.scale.set(radius,radius*domeAspect,radius);
   this.smoke.renderOrder=2;
   this.smoke.visible=false;
@@ -189,10 +234,13 @@ export class DomeEnding{
   this.crowdReady=false;
   this.crowdSettled=false;
   this.coveredIds=[];
+  this.field=null;
+  this.gripGap=0;
+  this.airborne=false;
   this.landed=false;
   this.smoke.visible=false;
   this.smoke.material.uniforms.fill.value=0;
-  for(const {station,glass} of this.pickups){station.visible=false;glass.visible=true;}
+  for(const {station,glass,base} of this.pickups){station.visible=false;glass.visible=true;base.visible=false;}
   for(const mesh of this.confetti)mesh.visible=false;
  }
 
@@ -200,20 +248,23 @@ export class DomeEnding{
   this.exitZ=exitZ;
   this.centerX=T.MathUtils.clamp(centerX,-3.02,3.02);
   this.crowdSide=this.centerX<-.85?1:-1;
-  for(const {x,station} of this.pickups)station.position.set(x,0,exitZ+pickupDepth);
+  for(const {x,station,base} of this.pickups){
+   station.position.set(x,0,exitZ+pickupDepth);
+   base.position.copy(station.position);
+  }
  }
 
  addSpectator(actor){
   const place=crowdPlaces[this.crowd.length];
   actor.root.position.set(place.wait[0]*this.crowdSide,0,this.exitZ+place.wait[1]);
-  const turn=Math.atan2(this.centerX-place.gather[0]*this.crowdSide,display.z-1.8-place.gather[1]);
+  const turn=Math.atan2(this.centerX-place.gather[0]*this.crowdSide,nominalZ-1.8-place.gather[1]);
   actor.root.rotation.y=turn+place.heading+.23;
   actor.pose(0,{activity:actor.kind==='chat'?'chat':''});
   this.crowd.push({actor,place,turn});
  }
 
  showPickups(){
-  for(const {station} of this.pickups)station.visible=true;
+  for(const {station,base} of this.pickups){station.visible=true;base.visible=true;}
  }
 
  fillSpectators(){
@@ -225,61 +276,84 @@ export class DomeEnding{
   }
  }
 
- begin(sources){
+ begin(sources,subjects){
   const hero=this.world.hero;
   this.heroStart.copy(hero.root.position);
   this.cameraStart.copy(this.camera.position);
   this.camera.getWorldDirection(this.lookStart);
   this.lookStart.multiplyScalar((.45-this.cameraStart.y)/this.lookStart.y).add(this.cameraStart);
+  this.startOrbit.copy(this.cameraStart).sub(this.lookStart);
   this.pickup=this.pickups.reduce((best,p)=>Math.abs(p.x-this.heroStart.x)<Math.abs(best.x-this.heroStart.x)?p:best);
-  this.heroFinish.set(T.MathUtils.lerp(this.heroStart.x,this.pickup.x,.65),0,this.exitZ-.28);
-  // A turn toward the glass field always keeps the orbit on the inside of the platform.
+  this.heroFinish.set(T.MathUtils.lerp(this.heroStart.x,this.pickup.x,.68),0,this.exitZ-.31);
   this.turnSide=this.heroStart.x>0?-1:1;
-  this.movingAway=sources.filter(s=>s.state==='smoking'&&this.contains(s.actor.root.position,.60)).map((s,i)=>{
-   const root=s.actor.root,side=root.position.x<this.centerX?-1:1;
-   const z=root.position.z+(i%2?.44:-.35);
-   const x=this.centerX+side*(display.xRadius+.64)*Math.sqrt(Math.max(.09,1-((z-this.exitZ-display.z)/(display.zRadius+.51))**2));
-   return {actor:s.actor,start:root.position.clone(),yaw:root.rotation.y,x:T.MathUtils.clamp(x,-7.45,7.45),z};
+  this.field=fitCover(subjects,this.centerX,this.exitZ);
+  const field=this.field;
+  const nearCrowd=Math.min(...crowdPlaces.map(place=>place.gather[0]));
+  const farCrowd=Math.max(...crowdPlaces.map(place=>place.gather[0]));
+  this.crowdStep=Math.max(0,field.x*this.crowdSide+field.rx+.91-nearCrowd);
+  this.crowdDepthStep=this.crowdStep>7.27-farCrowd
+   ?Math.max(0,field.z+field.rz-this.exitZ+1.06-Math.min(...crowdPlaces.map(place=>place.gather[1]))):0;
+  if(this.crowdDepthStep)this.crowdStep=0;
+  this.fullScale.set(field.rx/radius,field.h/(radius*domeAspect),field.rz/radius);
+  this.retreatZ=Math.min(this.exitZ-1.74,field.z-field.rz-.48);
+  this.movingAway=sources.filter(s=>s.state==='smoking'&&this.contains(s.actor.root.position,.68)).map((s,i)=>{
+   const root=s.actor.root,p=root.position;
+   const laneBias=(i%3-1)*.32;
+   const options=[
+    [p.x+laneBias,field.z-field.rz-1.04], [p.x+laneBias,field.z+field.rz+1.04],
+    [field.x-field.rx-.96,p.z+laneBias], [field.x+field.rx+.96,p.z+laneBias],
+   ].filter(([x,z])=>Math.abs(x)<7.06&&Math.hypot(x-this.heroFinish.x,z-this.retreatZ)>.78);
+   const [x,z]=options.reduce((best,q)=>Math.hypot(q[0]-p.x,q[1]-p.z)<Math.hypot(best[0]-p.x,best[1]-p.z)?q:best);
+   return {actor:s.actor,start:p.clone(),yaw:root.rotation.y,x,z};
   });
  }
 
  contains(p,margin=0){
-  const x=(p.x-this.centerX)/(display.xRadius+margin),z=(p.z-this.exitZ-display.z)/(display.zRadius+margin);
-  return x*x+z*z<=1;
+  if(!this.field)return false;
+  const {x,z,rx,rz}=this.field;
+  return capMetric((p.x-x)/(rx+margin),0,(p.z-z)/(rz+margin))<=1;
+ }
+
+ outside(box){
+  const {x,z,rx,rz}=this.field;
+  const dx=Math.max(box.min.x-x,x-box.max.x,0),dz=Math.max(box.min.z-z,z-box.max.z,0);
+  return capMetric(dx/rx,0,dz/rz)>1;
  }
 
  heroAngle(age){
-  return Math.PI+Math.PI*this.turnSide*T.MathUtils.smootherstep(age,.38,1.21);
+  return Math.PI+Math.PI*this.turnSide*T.MathUtils.smoothstep(age,.31,1.15);
  }
 
  carry(age,out){
   const shift=T.MathUtils.smoothstep(age,0,DOME_TIMING.grasp);
   const lift=T.MathUtils.smoothstep(age,DOME_TIMING.grasp,.67);
   const angle=this.heroAngle(age);
-  const x=T.MathUtils.lerp(this.heroStart.x,this.heroFinish.x,shift)+Math.sin(angle)*.68;
-  const z=T.MathUtils.lerp(this.heroStart.z,this.heroFinish.z,shift)+Math.cos(angle)*.70;
-  const y=T.MathUtils.lerp(pickupY+handleHeight*small,2.04,lift);
+  const x=T.MathUtils.lerp(this.heroStart.x,this.heroFinish.x,shift)+Math.sin(angle)*.62;
+  const z=T.MathUtils.lerp(this.heroStart.z,this.heroFinish.z,shift)+Math.cos(angle)*.64;
+  const y=T.MathUtils.lerp(pickupY+handleHeight*small,1.94,lift);
   out.set(T.MathUtils.lerp(this.pickup.x,x,lift),y,T.MathUtils.lerp(this.exitZ+pickupDepth,z,lift));
   return out;
  }
 
  frame(age,reducedMotion,width,height){
   const wide=width>height;
-  const rotation=T.MathUtils.smoothstep(age,.15,DOME_TIMING.turnEnd);
-  const arch=Math.sin(Math.PI*rotation);
-  const crowdEdge=this.crowdSide*6.94;
-  const left=Math.min(this.centerX-display.xRadius,crowdEdge);
-  const right=Math.max(this.centerX+display.xRadius,crowdEdge);
+  const progress=T.MathUtils.smoothstep(age,.04,DOME_TIMING.turnEnd);
+  const field=this.field;
+  const crowdEdge=this.crowdSide*(6.96+this.crowdStep);
+  const left=Math.min(field.x-field.rx,crowdEdge);
+  const right=Math.max(field.x+field.rx,crowdEdge);
   const midpoint=(left+right)*.5;
-  const endX=midpoint+this.heroFinish.x*.15;
-  const endY=wide?10.8:12.30;
-  const back=wide?8.35:11.50+T.MathUtils.clamp((.58-width/height)*20,0,2.55);
-  const endZ=this.exitZ-back;
-  const endLook=midpoint-(wide?3.35:0);
-  this.camera.position.set(T.MathUtils.lerp(this.cameraStart.x,endX,rotation)+this.turnSide*arch*(reducedMotion?3.9:4.55),
-   T.MathUtils.lerp(this.cameraStart.y,endY,rotation)+arch*.72,T.MathUtils.lerp(this.cameraStart.z,endZ,rotation));
-  this.look.set(T.MathUtils.lerp(this.lookStart.x,endLook,rotation),T.MathUtils.lerp(this.lookStart.y,.30,rotation),
-   T.MathUtils.lerp(this.lookStart.z,this.exitZ+(wide?3.2:height<=720?-.78:.10),rotation));
+  const endLookX=midpoint-(wide?3.06:0);
+  const endLookZ=this.exitZ+(wide?4.45:height<=720?-.7:.88);
+  this.look.set(T.MathUtils.lerp(this.lookStart.x,endLookX,progress),T.MathUtils.lerp(this.lookStart.y,.30,progress),
+   T.MathUtils.lerp(this.lookStart.z,endLookZ,progress));
+  const direction=Math.atan2(this.startOrbit.x,this.startOrbit.z)+this.turnSide*Math.PI*progress;
+  const edgeWidth=right-left;
+  const orbitEnd=wide?14.2:15.2+Math.max(0,edgeWidth-10)*.42+T.MathUtils.clamp((.55-width/height)*19,0,1.9);
+  const radius=T.MathUtils.lerp(Math.hypot(this.startOrbit.x,this.startOrbit.z),orbitEnd,progress)*
+   (1-(reducedMotion?.47:.43)*Math.sin(Math.PI*progress)**2);
+  const heightOffset=T.MathUtils.lerp(this.startOrbit.y,(wide?12:13.15)-.30,progress);
+  this.camera.position.set(this.look.x+Math.sin(direction)*radius,this.look.y+heightOffset,this.look.z+Math.cos(direction)*radius);
   this.camera.lookAt(this.look);
  }
 
@@ -307,15 +381,15 @@ export class DomeEnding{
   const hero=this.world.hero;
   const shift=T.MathUtils.smoothstep(age,0,grasp);
   hero.root.position.lerpVectors(this.heroStart,this.heroFinish,shift);
-  const retreat=T.MathUtils.smoothstep(age,release,land-.07);
-  hero.root.position.z-=1.36*retreat;
+  const retreat=T.MathUtils.smoothstep(age,release,land-.16);
+  hero.root.position.z=T.MathUtils.lerp(hero.root.position.z,this.retreatZ,retreat);
   hero.root.rotation.y=this.heroAngle(age);
   this.carry(Math.min(age,release),this.gripPoint);
-  const grip=T.MathUtils.smoothstep(age,.02,grasp)*(1-T.MathUtils.smoothstep(age,release-.025,release+.19));
-  const lift=T.MathUtils.smoothstep(age,grasp,.67);
+  const grip=T.MathUtils.smoothstep(age,.02,grasp)*(1-T.MathUtils.smoothstep(age,release-.012,release+.15));
+  const lift=T.MathUtils.smoothstep(age,grasp,.63);
   const yaw=hero.root.rotation.y;
   for(const [i,point] of this.grips.entries()){
-   const side=(i===0?1:-1)*.165;
+   const side=(i===0?1:-1)*.135;
    point.copy(this.gripPoint);
    point.x+=Math.cos(yaw)*side;
    point.z-=Math.sin(yaw)*side;
@@ -324,23 +398,44 @@ export class DomeEnding{
   this.root.visible=age>=grasp;
   if(!this.root.visible)return;
   this.pickup.glass.visible=false;
-  this.dome.visible=true;
-  if(age<=release){
-   this.dome.scale.setScalar(T.MathUtils.lerp(small,.39,T.MathUtils.smoothstep(age,.49,release)));
-   this.dome.position.copy(this.gripPoint);
-   this.dome.position.y-=handleHeight*this.dome.scale.y;
-  }else{
-   const f=T.MathUtils.clamp((age-release)/(land-release),0,1);
-   const travel=T.MathUtils.smoothstep(f,0,.87);
-   const rise=Math.sin(Math.PI*f)*2.34;
-   this.dome.scale.setScalar(.39).lerp(this.fullScale,travel);
-   this.dome.position.set(T.MathUtils.lerp(this.gripPoint.x,this.centerX,travel),
-    T.MathUtils.lerp(this.gripPoint.y,display.y+handleHeight*this.fullScale.y,f)+rise-handleHeight*this.dome.scale.y,
-    T.MathUtils.lerp(this.gripPoint.z,this.exitZ+display.z,travel));
+  // Storage holders sink into their floor sockets before the large rim crosses
+  // this strip, so neither an empty dock nor a spare cover clips through it.
+  const stow=T.MathUtils.smoothstep(age,grasp+.09,.93);
+  for(const {station} of this.pickups){
+   station.position.y=-.70*stow;
+   station.visible=stow<1;
   }
-  if(!this.landed&&age>=land){
+  this.dome.visible=true;
+  if(age<=release||!this.airborne){
+   this.dome.scale.setScalar(T.MathUtils.lerp(small,heldScale,T.MathUtils.smoothstep(age,.39,release)));
+   const arms=hero.arms;
+   this.graspPoint.copy(arms[0].wrist.getWorldPosition(this.otherHand));
+   this.graspPoint.lerp(arms[1].wrist.getWorldPosition(this.otherHand),.5);
+   const settleHand=T.MathUtils.smoothstep(age,grasp,grasp+.19);
+   this.graspPoint.lerp(this.gripPoint,1-settleHand);
+   this.gripGap=this.graspPoint.distanceTo(this.gripPoint);
+   this.dome.position.copy(this.graspPoint);
+   this.dome.position.y-=handleHeight*this.dome.scale.y;
+   this.airStart.copy(this.dome.position);
+  }
+  if(age>release){
+   this.airborne=true;
+   const field=this.field;
+   const f=T.MathUtils.clamp((age-release)/(land-release),0,1);
+   const liftOff=T.MathUtils.smoothstep(f,0,.44);
+   const growth=T.MathUtils.smoothstep(f,.27,.74);
+   const slide=T.MathUtils.smoothstep(f,.05,.73);
+   const fall=T.MathUtils.clamp((f-.72)/.28,0,1);
+   const drop=reduced?fall:fall**2.1;
+   const floatHeight=Math.min(3.14,6.02-field.h);
+   const hover=T.MathUtils.lerp(this.airStart.y,floatHeight,liftOff);
+   this.dome.scale.setScalar(heldScale).lerp(this.fullScale,growth);
+   this.dome.position.set(T.MathUtils.lerp(this.airStart.x,field.x,slide),
+    T.MathUtils.lerp(hover,floorTop,drop),T.MathUtils.lerp(this.airStart.z,field.z,slide));
+  }
+  if(age>=land){
    this.landed=true;
-   this.coveredIds=sources.filter(s=>s.state!=='smoking'&&this.contains(s.actor.root.position)).map(s=>s.id);
+   this.coveredIds=sources.filter(s=>s.state!=='smoking'&&boxMetric(s.finalBounds,this.field)<=1).map(s=>s.id);
   }
   this.updateSmoke(age,reduced,this.camera);
  }
@@ -356,9 +451,9 @@ export class DomeEnding{
    const pulse=T.MathUtils.smoothstep(t,0,.16)*(1-T.MathUtils.smoothstep(t,duration-.19,duration));
    const wave=Math.sin(t*(place.gesture==='clap'?25+i*.66:12+i));
    const toward=Math.atan2(this.heroFinish.x-place.gather[0]*this.crowdSide,-place.gather[1]);
-   actor.root.position.set(T.MathUtils.lerp(place.wait[0],place.gather[0],move)*this.crowdSide,
+   actor.root.position.set(T.MathUtils.lerp(place.wait[0],place.gather[0]+this.crowdStep,move)*this.crowdSide,
     !reducedMotion&&place.gesture==='hop'?.18*pulse*Math.max(0,Math.sin(t*11)):0,
-    this.exitZ+T.MathUtils.lerp(place.wait[1],place.gather[1],move));
+    this.exitZ+T.MathUtils.lerp(place.wait[1],place.gather[1]+this.crowdDepthStep,move));
    actor.root.rotation.y=turn+place.heading+.23*(1-move)+Math.sin(toward-turn)*.20*move;
    actor.pose(age+i*.43,{run:reducedMotion?0:walking*.42,activity:actor.kind==='chat'?'chat':''});
    if(pulse===0)return;
