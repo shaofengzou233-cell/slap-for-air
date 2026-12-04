@@ -8,3 +8,17 @@
 :root{--ink:#29495f;color:#294657}html,body{background:#aebfcb}#vignette{background:linear-gradient(90deg,#edf2f4e8,transparent 76%)}.hero-copy em{color:#367f9a}.hero-copy p{color:#405d70}.boarding{background:#f4f7f6f5}.primary{background:#29495f}.help-counter{background:#f4f7f5f0}.help-counter>span{color:#5a7282}.help-counter small{font-weight:400;font-size:17px}.progress i{background:#467e9a}#stage-note{position:absolute;top:128px;left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:20px;color:#294759;background:#eef4f2e8;font-size:14px;white-space:nowrap}#stage-note:empty{display:none}#clear-badge{font-weight:850;font-size:23px;color:#3c8193;margin:15px 0}.clear-score{padding:20px 0;margin-bottom:12px;border-top:1px dashed #c1d0d6;border-bottom:1px dashed #c1d0d6}.clear-score>strong{font-size:72px;color:#29495f;line-height:1}.clear-score>span{font-size:25px;margin-left:8px;color:#78919f}.clear-score p{margin:9px 0 0;font-size:13px}.result-ticket{border-top-color:#6ca4b6}.result-ticket h2{font-size:27px}.result-ticket .eyebrow{color:#78919e}#result-note{font-size:12px}.modal{background:#f3f6f3}.secondary{background:#e0e9e9}.hero-copy h1{font-weight:850}#steer-hint{background:#2b4b60be}.compare-link{color:#3c738b}
 @media(max-width:700px){.help-counter small{font-size:15px}#stage-note{top:117px;font-size:12px}.result-ticket h2{font-size:25px}.clear-score>strong{font-size:64px}.boarding .instruction b{font-size:17px}}
 @media(max-height:500px){.clear-score{padding:10px 0;margin-bottom:6px}.clear-score>strong{font-size:45px}#clear-badge{font-size:20px;margin:9px 0}.result-ticket h2{font-size:23px}}
+
+/* Keep the finished dome visible once the replay controls appear. */
+#result{background:none;backdrop-filter:none;align-items:end;padding:16px 16px max(16px,env(safe-area-inset-bottom));pointer-events:none}
+#result .result-ticket{pointer-events:auto;margin:0;padding:16px 20px;background:#f3f7f7f5}
+#result h2{font-size:24px;margin:4px 0}
+#result h2 strong{font-size:37px;line-height:1.15}
+#result #clear-badge{font-size:16px;margin:3px 0}
+#result-note{margin:6px 0 11px}
+#result .primary,#result .secondary{padding:10px}
+#result .text-button{padding:8px;margin-top:4px}
+@media(orientation:landscape){
+ #result{align-items:center;justify-items:end}
+ #result .result-ticket{width:min(315px,38vw);max-height:100%;overflow:auto}
+}

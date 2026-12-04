@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=7.0.0';
-import {TUNING} from './pace-config.js?v=7.0.0';
+import {Actor} from './actors.js?v=8.0.0';
+import {TUNING,LEVEL} from './pace-config.js?v=8.0.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -24,7 +24,7 @@ export class World{
   this.scene=new T.Scene();this.scene.background=new T.Color('#aebfcb');this.scene.fog=new T.Fog('#acbdc9',43,100);
   this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.3:1.5));this.renderer.setSize(innerWidth,innerHeight);this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.0;container.append(this.renderer.domElement);
   this.camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,100);this.scene.add(new T.HemisphereLight('#eaf1f5','#485f72',1.5));const sun=new T.DirectionalLight('#fff3db',1.85);sun.position.set(-8,18,10);this.scene.add(sun);
-  this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.widenPlatform();this.actors=[];this.props=[];
+  this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.widenPlatform();this.addWaitingBenches();this.actors=[];this.props=[];
   this.hero=new Actor('hero');this.hero.root.rotation.y=Math.PI;this.scene.add(this.hero.root);
   this.dummy=new T.Object3D();this.zero=new T.Matrix4().makeScale(0,0,0);
   this.smokePool=Array.from({length:TUNING.limits.smoke},()=>({life:0,id:'',pos:new T.Vector3(),velocity:new T.Vector3()}));
@@ -84,7 +84,19 @@ export class World{
  addActor(kind,x,z,variant=0){const a=new Actor(kind,variant);a.root.position.set(x,0,z);this.scene.add(a.root);this.actors.push(a);return a;}
  removeActor(a){this.scene.remove(a.root);const i=this.actors.indexOf(a);if(i>=0)this.actors.splice(i,1);for(const arm of a.arms)arm.mesh.skeleton.dispose();}
  clearActors(){for(const a of [...this.actors])this.removeActor(a);for(const p of this.props){this.scene.remove(p);p.traverse(m=>{if(m.isMesh)m.geometry.dispose();});}this.props=[];for(const s of this.smokePool)s.life=0;this.contactLife=0;}
- bench(side,z,n=2){const g=new T.Group(),len=n*.63+.3;box(g,side*4.15,.47,z,.65,.12,len,'#478e82');box(g,side*4.47,.83,z,.10,.64,len,'#488d7e');for(const d of [-1,1])box(g,side*4.16,.23,z+d*(len/2-.16),.5,.43,.11,'#67847d');mergeColored(g);this.scene.add(g);this.props.push(g);return g;}
+ addWaitingBenches(){
+  const bench=new T.Group();
+  box(bench,0,.48,0,.68,.10,2.6,'#638c94');
+  box(bench,.30,.78,0,.095,.59,2.62,'#6c9299');
+  for(const z of [-1.05,1.05])box(bench,0,.235,z,.57,.45,.12,'#657680');
+  mergeColored(bench);
+  for(const passenger of LEVEL.background.filter(p=>p.bench)){
+   const seat=bench.clone(true);
+   seat.position.set(passenger.x,0,TUNING.startZ-passenger.d-.56);
+   seat.rotation.y=passenger.x<0?Math.PI:0;
+   this.stage.add(seat);
+  }
+ }
  queue(z,n=2){const g=new T.Group();for(let i=0;i<n;i++){box(g,3.98,.04,z-i*.65,.6,.015,.05,'#e7bc56');}mergeColored(g);this.scene.add(g);this.props.push(g);return g;}
  emitSmoke(source,unused,dt){
   if(!source.active)return;const points=source.actor.smokePoints(),t=TUNING.smoke;
