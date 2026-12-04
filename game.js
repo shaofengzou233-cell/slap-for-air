@@ -1,14 +1,13 @@
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=12.2.0';
-import {sweptHand} from './contact.js?v=12.2.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=12.2.0';
-import {World,T} from './world.js?v=12.2.0';
-import {TUNING,LEVEL,course,runSpeed,normalizeSeed} from './pace-config.js?v=12.2.0';
-import {CHEER_WAV} from './cheer-sample.js?v=12.2.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=12.2.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=12.3.0';
+import {sweptHand} from './contact.js?v=12.3.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=12.3.0';
+import {World,T} from './world.js?v=12.3.0';
+import {TUNING,LEVEL,course,runSpeed,normalizeSeed} from './pace-config.js?v=12.3.0';
+import {CHEER_WAV} from './cheer-sample.js?v=12.3.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=12.3.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
-const dome=new DomeEnding(world);
-const wipe=$('#score-wipe');
+const dome=new DomeEnding(world,course(false,1).targets.length);
 const exitDepth=.63, finishCrowdPreview=29;
 let exitDistance=0,lastTargetDistance=0,endingCutoff=0,lastFinaleSound=-10;
 const query=new URLSearchParams(location.search);let short=query.get('segment')==='short',variant=query.get('mechanism')==='cut'?'cut':'auto';$('#segment').value=short?'short':'full';$('#mechanism').value=variant;
@@ -99,7 +98,7 @@ function fillRoute(){
  }
  maxActors=Math.max(maxActors,world.actors.length);maxSources=Math.max(maxSources,sources.filter(s=>s.active).length);
 }
-function reset(){stopEndingAudio();setWipe(0);dome.reset();lastFinaleSound=-10;boosted=false;ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=$('#mechanism').value;short=$('#segment').value==='short';layout=course(short,seed);
+function reset(){stopEndingAudio();dome.reset();lastFinaleSound=-10;boosted=false;ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=$('#mechanism').value;short=$('#segment').value==='short';layout=course(short,seed);
 lastTargetDistance=layout.targets.at(-1)?.d??layout.length;
 exitDistance=lastTargetDistance+exitDepth;
 const lastTarget=layout.targets.at(-1);
@@ -116,11 +115,6 @@ function start(){const u=new URL(location.href);u.searchParams.set('seed',seed);
 function home(){reset();round.state='home';uiState();world.camera.fov=54;world.camera.position.set(8,7.2,12);world.camera.lookAt(0,.9,-5);world.camera.updateProjectionMatrix();}
 function pause(){if(!['playing','ending'].includes(round.state))return;fromPause=round.state;round.state='paused';resetInput();uiState();}
 function resume(){if(round.state!=='paused')return;round.state=fromPause;last=performance.now();uiState();}
-function setWipe(opacity,offset=0){
- wipe.style.opacity=opacity;
- wipe.style.transform=offset?'translate3d('+offset+'vw,0,0)':'';
-}
-
 function finish(){
  if(round.state!=='playing')return;
  round.state='ending';
@@ -128,34 +122,29 @@ function finish(){
  swings=[null,null];
  leverage.token=null;
  resetInput();
- dome.showPickups();
+ dome.showJar();
  dome.fillSpectators();
- const subjects=sources.filter(s=>s.state!=='smoking');
- dome.begin(sources,subjects.map(s=>({id:s.id,bounds:s.finalBounds})));
+ const hits=layout.targets.filter(target=>round.cleared.has(target.id));
+ dome.begin(sources,hits);
  events.push({kind:'finish-turn',distance:round.distance,lastTargetDistance,time:round.elapsed,
-  x:player.x,pickup:dome.pickup.x,camera:world.camera.position.toArray()});
+  x:player.x,pickup:0,jar:dome.dome.id,camera:world.camera.position.toArray()});
  uiState();
 }
 
 function animateEnding(dt){
  const previousAge=endAge;
  endAge+=dt;
- const {grasp,release,land,cheer}=DOME_TIMING;
- const driftEnd=1.20;
- if(previousAge<=driftEnd){
-  const drift=clamp((endAge-.38)/(driftEnd-.38),0,1);
-  const opacity=(reduced?.21:.58)*T.MathUtils.smoothstep(drift,0,.29)*(1-T.MathUtils.smoothstep(drift,.59,1));
-  setWipe(opacity,reduced?14:-86+202*drift);
- }
+ const {release,land,cheer}=DOME_TIMING;
+ const grasp=dome.grasp;
  if(endAge<=land)updatePeople(dt);
- dome.update(endAge,time,reduced,innerWidth,innerHeight,sources);
+ dome.update(endAge,time,reduced,innerWidth,innerHeight);
  if(previousAge<grasp&&endAge>=grasp){
   noise(.13,1750,true);
-  events.push({kind:'dome-grasp',time:endAge,x:dome.pickup.x});
+  events.push({kind:'dome-grasp',time:endAge,x:0,jar:dome.dome.id});
  }
  if(previousAge<release&&endAge>=release){
   noise(.16,1450,true,0,.14);
-  events.push({kind:'dome-release',time:endAge});
+  events.push({kind:'dome-release',time:endAge,jar:dome.dome.id});
  }
  if(previousAge<land&&endAge>=land){
   noise(.33,3200,true);
@@ -362,7 +351,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    closePassedTargets();
    if(round.distance>=exitDistance)break;
   }
-  if(round.distance>exitDistance-21)dome.showPickups();
+  if(round.distance>exitDistance-21)dome.showJar();
   if(round.distance>exitDistance-13)dome.fillSpectators();
   world.hero.pose(time,{run,lean:-heroLean,ready,swings});updatePeople(dt);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
  }else if(round.state==='home'){updatePeople(dt);world.hero.pose(time);}else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'){animateEnding(Math.min(elapsed,.05));}
@@ -372,7 +361,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
  world.render();
  if(round.state==='playing')maxDraws=Math.max(maxDraws,world.renderer.info.render.calls);
 }
-addEventListener('resize',()=>{world.resize();if(dome.root.visible)dome.frame(endAge,reduced,innerWidth,innerHeight);if(round.state!=='home'){world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();}});
+addEventListener('resize',()=>{world.resize();if(dome.field)dome.frame(endAge,reduced,innerWidth,innerHeight);if(round.state!=='home'){world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();}});
 function challengeUrl(){const u=new URL(location.href);u.search='';u.searchParams.set('seed',seed);return u.href;}
 $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',text:`清风东站，清除 ${round.hits} / ${layout.targets.length} 个烟源。${round.hits===layout.targets.length?'全场清空！':'再爽一局！'}`,url:challengeUrl()};try{if(navigator.share){await navigator.share(data);return;}await navigator.clipboard.writeText(data.text+'\n'+data.url);toast('战绩与链接已复制');}catch(e){if(e.name!=='AbortError')toast('可保存战绩，或复制浏览器地址分享');}};
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
@@ -380,8 +369,9 @@ for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);
 function smokingSnapshot(s){const p=s.actor.smokePoints(),a=s.actor.cigarette.localToWorld(new T.Vector3(.07,-.13,.045)).project(world.camera),b=s.actor.cigarette.localToWorld(new T.Vector3(.42,-.13,.045)).project(world.camera);return{id:s.id,depth:player.z-s.z,phase:p.phase,exhaling:p.exhaling,tip:p.tip.toArray(),mouth:p.mouth.toArray(),cigarettePixels:Math.hypot((a.x-b.x)*innerWidth/2,(a.y-b.y)*innerHeight/2),smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).map(p=>p.type)};}
 window.airGame={snapshot:()=>({version:TUNING.version,state:round.state,variant,short,seed,boosted,dome:{count:round.state==='result'?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,
  endingPose:{hero:world.hero.root.position.toArray(),yaw:world.hero.root.rotation.y,camera:world.camera.position.toArray(),
-  cameraRotation:world.camera.quaternion.toArray(),wipeOpacity:Number(wipe.style.opacity),wipeOffset:wipe.style.transform,
-  domeY:dome.dome.position.y,pickups:dome.pickups.filter(p=>p.station.visible&&p.glass.visible).length,
+  cameraRotation:world.camera.quaternion.toArray(),
+  domeY:dome.dome.position.y,jar:dome.dome.id,jarScale:dome.dome.scale.x,jarPosition:dome.dome.position.toArray(),
+  shownFigures:dome.figures.group.visible?dome.figures.subjects.length:0,
   spectators:dome.crowd.map(({actor,place})=>({id:actor.root.id,kind:actor.kind,gesture:place.gesture,inside:dome.contains(actor.root.position),
    screen:(()=>{const p=actor.root.position.clone().add(new T.Vector3(0,1.65,0)).project(world.camera);
     return [(1+p.x)*.5,(1-p.y)*.5];})()})),
@@ -398,19 +388,25 @@ if(query.get('debugContact')==='1'){
  });
 }
 if(query.get('auditEnding')==='1'){
- window.airGame.coverAudit=()=>({
-  field:dome.field, rimY:dome.dome.position.y, scale:dome.dome.scale.toArray(),
-  camera:world.camera.position.toArray(), looking:world.camera.quaternion.toArray(),
-  heroOutside:dome.field?dome.outside(posedBounds(world.hero)):null,
-  gripGap:dome.gripGap,
-  subjects:sources.filter(s=>s.state!=='smoking').map(s=>{
-   const bounds=posedBounds(s.actor);
-   return {id:s.id,node:s.actor.root.id,floor:bounds.min.y,
-    metric:dome.field?boxMetric(bounds,dome.field):null};
-  }),
-  unhit:sources.filter(s=>s.state==='smoking').map(s=>({id:s.id,
-   outside:dome.field?dome.outside(posedBounds(s.actor)):null})),
-  crowd:dome.crowd.map(({actor})=>dome.field?dome.outside(posedBounds(actor)):null),
- });
+ window.airGame.coverAudit=()=>{
+  const jars=[];
+  world.scene.traverse(node=>{if(node.userData.endingJar)jars.push(node.id);});
+  const field=dome.field;
+  world.camera.updateMatrixWorld();
+  const projection=new T.Matrix4().multiplyMatrices(world.camera.projectionMatrix,world.camera.matrixWorldInverse);
+  const view=new T.Frustum().setFromProjectionMatrix(projection);
+  return {
+   field,rimY:dome.dome.position.y,scale:dome.dome.scale.toArray(),
+   jars,shownJar:dome.root.visible?dome.dome.id:null,
+   scene:world.scene.id,gripGap:dome.gripGap,
+   preparedAreaInView:dome.figures.subjects.some(({bounds})=>view.intersectsBox(bounds)),
+   heroOutside:field?dome.outside(posedBounds(world.hero)):null,
+   subjects:dome.figures.subjects.map(({id,bounds})=>({id,floor:bounds.min.y,metric:boxMetric(bounds,field)})),
+   renderedHeads:dome.figures.group.visible?dome.figures.batches[0].mesh.count:0,
+   originals:sources.filter(s=>s.state!=='smoking').map(s=>s.id),
+   unhit:sources.filter(s=>s.state==='smoking').map(s=>({id:s.id,outside:field?dome.outside(posedBounds(s.actor)):null})),
+   crowd:dome.crowd.map(({actor})=>field?dome.outside(posedBounds(actor)):null),
+  };
+ };
 }
 home();$('#start').disabled=false;$('#start').textContent='开打';show('#loading-note',false);requestAnimationFrame(frame);

@@ -17,28 +17,19 @@
 #result #clear-badge{font-size:16px;margin:3px 0}
 #result-note{margin:6px 0 11px}
 #result .primary,#result .secondary{padding:10px}
-#result .text-button{padding:8px;margin-top:4px}
+#result .text-button{flex:1;padding:8px;margin:0;min-height:42px}
 @media(orientation:landscape){
  #result{align-items:center;justify-items:end}
  #result .result-ticket{width:min(315px,38vw);max-height:100%;overflow:auto}
 }
-#result .replay-actions{display:grid;gap:8px}
+#result .replay-actions{display:grid;gap:8px;grid-template-columns:1fr 1fr}
 @media(orientation:portrait) and (max-height:720px){
  #result .result-ticket{padding:10px 14px}
- #result .replay-actions{grid-template-columns:1fr 1fr}
  #result h2{line-height:1.2}
  #result h2 strong{font-size:32px}
  #result #result-note{margin:4px 0 8px}
 }
 
-#score-wipe{
- position:fixed;top:18%;left:0;width:84%;height:52%;z-index:8;pointer-events:none;opacity:0;
- background:
-  radial-gradient(ellipse 56% 19% at 47% 58%,#ecf3f3cc 10%,#c3d2d77a 52%,transparent 91%),
-  radial-gradient(ellipse 47% 28% at 35% 46%,#dae7e8bd 10%,#c1d0d77a 53%,transparent 97%),
-  radial-gradient(ellipse 33% 27% at 65% 63%,#eaf1f3b3 14%,#c5d5dc5c 52%,transparent 95%),
-  radial-gradient(ellipse 25% 24% at 54% 37%,#d9e7e887 16%,transparent 100%);
-}
 #result .score-total{color:#526f7d;font-size:.82em}
 #sound{position:relative}
 #sound.muted::after{

@@ -1,30 +1,21 @@
 import * as T from './vendor/three.r170.min.js';
 
-export const coverShape=Object.freeze({x:.24,y:.70,z:.19});
 export const floorTop=.038;
+export const domeAspect=.63;
 
-export function capMetric(x,y,z){
- const axis=(n,r)=>Math.max(0,Math.abs(n)-(1-r))/r;
- return axis(x,coverShape.x)**2+axis(y,coverShape.y)**2+axis(z,coverShape.z)**2;
+function envelopeDistance(box,x,z){
+ const dx=Math.max(Math.abs(box.min.x-x),Math.abs(box.max.x-x));
+ const dz=Math.max(Math.abs(box.min.z-z),Math.abs(box.max.z-z));
+ return Math.hypot(dx,Math.max(0,box.max.y-floorTop)/domeAspect,dz);
 }
 
 export function boxMetric(box,field){
- return capMetric(
-  Math.max(Math.abs(box.min.x-field.x),Math.abs(box.max.x-field.x))/field.rx,
-  Math.max(0,box.max.y-floorTop)/field.h,
-  Math.max(Math.abs(box.min.z-field.z),Math.abs(box.max.z-field.z))/field.rz,
- );
+ return (envelopeDistance(box,field.x,field.z)/field.r)**2;
 }
 
-export function fitCover(subjects,x,exitZ){
- // The bay stays recognizable on partial and zero-hit runs. Expand it using
- // the actual settled bounds, including caps, hands and shoes.
- const area=new T.Box3(new T.Vector3(x-1.38,floorTop,exitZ+.37),new T.Vector3(x+1.38,1.4,exitZ+9.35));
- for(const {bounds} of subjects)area.union(bounds);
- const center=area.getCenter(new T.Vector3());
- const size=area.getSize(new T.Vector3());
- const field={x:center.x,z:center.z,rx:(size.x*.5+.23)/.91,rz:(size.z*.5+.32)/.92,h:Math.max(2.73,(area.max.y-floorTop)/.54)};
- return field;
+export function fitCircle(subjects,x,z){
+ const r=Math.max(2.03,...subjects.map(({bounds})=>envelopeDistance(bounds,x,z)+.31));
+ return {x,z,r,h:r*domeAspect};
 }
 
 const vertex=new T.Vector3(),piece=new T.Box3(),armBounds=new T.Box3();
