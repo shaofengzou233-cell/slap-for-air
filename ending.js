@@ -1,19 +1,65 @@
 import * as T from './vendor/three.r170.min.js';
 
 const radius=4.3;
-const floor=.062;
 const domeAspect=.63;
-export const DOME_TIMING=Object.freeze({liftStart:.52,land:1.23,duration:2.36,stageDepth:7.7,gripRadius:4.69,stagedX:.58});
+export const DOME_TIMING=Object.freeze({cut:.22,uncover:.48,drop:.50,land:.93,cheer:.15});
 const skin='#ebbc90';
 const shirts=['#e1a247','#c46c58','#cf8a51'];
 const slots=[];
-for(let row=-4;row<=4;row++){
- for(let col=-4;col<=4;col++){
-  const x=col*.9+(Math.abs(row)%2)*.45, z=row*.81;
-  if(x*x+z*z<3.63**2)slots.push({x,z});
+for(let row=-5;row<=5;row++){
+ for(let col=0;col<=9;col++){
+  const x=-1.63+col*.55+(Math.abs(row)%2)*.20, z=row*.62;
+  if(x*x+z*z<3.50**2)slots.push({x,z});
  }
 }
-slots.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));
+slots.sort((a,b)=>Math.hypot(a.x-.38,a.z)-Math.hypot(b.x-.38,b.z));
+
+const boxGeometry=new T.BoxGeometry(1,1,1);
+const materials=new Map();
+function material(color){
+ if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.64}));
+ return materials.get(color);
+}
+function box(parent,x,y,z,sx,sy,sz,color){
+ const mesh=new T.Mesh(boxGeometry,material(color));
+ mesh.position.set(x,y,z);
+ mesh.scale.set(sx,sy,sz);
+ parent.add(mesh);
+ return mesh;
+}
+function disc(parent,radius,height,y,color){
+ const mesh=new T.Mesh(new T.CylinderGeometry(radius,radius,height,80),material(color));
+ mesh.position.y=y;
+ parent.add(mesh);
+ return mesh;
+}
+
+function makePlatform(parent){
+ disc(parent,5.15,.53,-.36,'#274c57');
+ disc(parent,5.18,.10,-.49,'#497780');
+ disc(parent,5.09,.12,-.085,'#91b5b4');
+ disc(parent,5.07,.042,-.039,'#65959a');
+ disc(parent,4.98,.044,-.025,'#a8c8c3');
+ disc(parent,4.37,.032,-.014,'#b8c4c3');
+
+ // Scale clues drawn into the small station model: rail, platform edge and car.
+ box(parent,-2.89,.012,0,1.25,.028,5.64,'#62747b');
+ for(const x of [-3.17,-2.64])box(parent,x,.039,0,.043,.034,5.55,'#b6ced0');
+ box(parent,-2.20,.057,0,.115,.060,5.12,'#ebc57a');
+ box(parent,-2.95,.29,.04,.91,.43,4.52,'#d8e9ed');
+ box(parent,-2.95,.53,.04,.80,.15,4.39,'#b6d2d8');
+ box(parent,-2.47,.27,.03,.020,.078,4.46,'#5198a4');
+ for(let i=0;i<7;i++)box(parent,-2.455,.405,-1.83+i*.61,.026,.125,.43,'#3d6878');
+ for(const z of [-1.70,1.83])box(parent,-1.98,.27,z,.058,.40,.07,'#6c9193');
+ box(parent,-1.97,.49,-1.70,.07,.21,.51,'#43808e');
+ for(const z of [-2.16,0,2.16])box(parent,1.38,.016,z,4.13,.018,.024,'#8fabae');
+
+ const halo=new T.Mesh(new T.RingGeometry(4.27,4.31,72),
+  new T.MeshBasicMaterial({color:'#f0d294',side:T.DoubleSide}));
+ halo.rotation.x=-Math.PI/2;
+ halo.position.y=.009;
+ parent.add(halo);
+}
 
 // Four shared batches represent the little rubber figures even on a full clear.
 const parts=[
@@ -23,22 +69,122 @@ const parts=[
  {y:.134,sx:.063,sy:.132,sz:.072,shirt:false,spread:.076,paired:true,pants:true},
 ];
 
+function roundPart(parent,geometry,color,x,y,z,sx,sy,sz){
+ const mesh=new T.Mesh(geometry,material(color));
+ mesh.position.set(x,y,z);
+ mesh.scale.set(sx,sy,sz);
+ parent.add(mesh);
+ return mesh;
+}
+
+const shadowGeometry=new T.PlaneGeometry(1,1);
+const shadowMaterial=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ uniforms:{opacity:{value:.29}},
+ vertexShader:`
+  varying vec2 point;
+  void main(){point=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
+ `,
+ fragmentShader:`
+  varying vec2 point;
+  uniform float opacity;
+  void main(){gl_FragColor=vec4(.09,.21,.24,opacity*(1.0-smoothstep(.16,1.0,length(point))));}
+ `,
+});
+function shadow(parent,x,y,z,width,depth,opacity){
+ const mat=shadowMaterial.clone();
+ mat.uniforms.opacity.value=opacity;
+ const mesh=new T.Mesh(shadowGeometry,mat);
+ mesh.position.set(x,y,z);
+ mesh.rotation.x=-Math.PI/2;
+ mesh.scale.set(width,depth,1);
+ parent.add(mesh);
+}
+
+function makeSpectators(parent,geometry){
+ const positions=[[-4.61,.28],[-3.93,-2.48],[-1.86,4.22],[2.10,4.12],[4.61,-.57]];
+ return positions.map(([x,z],i)=>{
+  const root=new T.Group();
+  root.position.set(x,0,z);
+  root.rotation.y=Math.atan2(-x,-z)*.42;
+  parent.add(root);
+  shadow(parent,x,.004,z,.67,.57,.38);
+  const shirt=['#85a7c2','#b7a1c4','#86b8ba','#9daacb','#b2a4bb'][i];
+  for(const side of [-1,1])roundPart(root,geometry,'#465f72',side*.075,.127,0,.064,.132,.074);
+  roundPart(root,geometry,shirt,0,.36,0,.157,.178,.119);
+  roundPart(root,geometry,'#edbe9a',0,.60,0,.153,.163,.14);
+  const arms=[-1,1].map(side=>{
+   const arm=new T.Group();
+   arm.position.set(side*.139,.439,0);
+   root.add(arm);
+   roundPart(arm,geometry,shirt,0,-.092,0,.05,.108,.056);
+   roundPart(arm,geometry,'#edbe9a',0,-.197,.012,.043,.06,.046);
+   return arm;
+  });
+  if(i===0||i===4){
+   const luggageSide=Math.sign(x);
+   box(parent,x+luggageSide*.27,.15,z+.27,.18,.29,.25,'#657e97');
+   box(parent,x+luggageSide*.27,.37,z+.27,.039,.18,.125,'#5b7c86');
+  }
+  return {root,arms};
+ });
+}
+
+function celebrationShape(petal){
+ const shape=new T.Shape();
+ const points=petal?36:10;
+ for(let i=0;i<points;i++){
+  const a=i/points*Math.PI*2+Math.PI/2;
+  const r=petal?.70+.18*Math.cos(a*5):i%2===0?1:.43;
+  shape[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r);
+ }
+ shape.closePath();
+ return new T.ShapeGeometry(shape);
+}
+
 export class DomeEnding{
- constructor(scene){
+ constructor(heroHand){
+  this.scene=new T.Scene();
+  this.scene.background=new T.Color('#9abcbc');
+  this.scene.fog=new T.Fog('#a4c5c5',24,44);
+  this.camera=new T.PerspectiveCamera(43,1,.10,65);
+  this.scene.add(new T.HemisphereLight('#f9fbf7','#688a92',2.4));
+  const key=new T.DirectionalLight('#fff3db',2.1);
+  key.position.set(-4,13,5);
+  this.scene.add(key);
+  const surface=new T.Mesh(new T.PlaneGeometry(140,140),
+   new T.MeshStandardMaterial({color:'#91b6b8',roughness:.89}));
+  surface.rotation.x=-Math.PI/2;
+  surface.position.y=-.65;
+  this.scene.add(surface);
+  shadow(this.scene,.39,-.639,.18,15.0,13.3,.42);
+  // A separate presentation set. Real on-track actors stay in their original scene.
   this.root=new T.Group();
   this.root.visible=false;
-  scene.add(this.root);
+  this.scene.add(this.root);
+  this.platform=new T.Group();
+  this.root.add(this.platform);
+  makePlatform(this.platform);
   this.ids=[];
   this.dummy=new T.Object3D();
   const sphere=new T.SphereGeometry(1,12,9);
-  const figureMaterial=new T.MeshLambertMaterial({color:'#ffffff'});
-  const batch=(part)=>new T.InstancedMesh(sphere,figureMaterial,slots.length*(part.paired?2:1));
-  this.figures=parts.map(part=>({part,mesh:batch(part)}));
+  const figureMaterial=new T.MeshStandardMaterial({color:'#ffffff',roughness:.54});
+  this.figures=parts.map(part=>({part,mesh:new T.InstancedMesh(sphere,figureMaterial,slots.length*(part.paired?2:1))}));
   for(const {mesh} of this.figures){
    mesh.frustumCulled=false;
-   this.root.add(mesh);
+   this.platform.add(mesh);
   }
 
+  this.spectators=makeSpectators(this.platform,sphere);
+  const shapes=[celebrationShape(true),celebrationShape(false)];
+  const colors=['#ffe68b','#f5a5ad','#9ce7d2','#d5b5ef'];
+  this.confetti=Array.from({length:11},(_,i)=>{
+   const mesh=new T.Mesh(shapes[i%2],new T.MeshBasicMaterial({
+    color:colors[i%colors.length],transparent:true,depthWrite:false,side:T.DoubleSide,
+   }));
+   this.root.add(mesh);
+   return mesh;
+  });
   this.dome=new T.Group();
   this.root.add(this.dome);
   const glass=new T.ShaderMaterial({
@@ -81,14 +227,19 @@ export class DomeEnding{
   const glint=new T.Mesh(new T.TubeGeometry(curve,20,.032,5,false),reflection);
   glint.renderOrder=4;
   this.dome.add(glint);
-  this.handles=[-.55,.55].map(x=>{
-   const handle=new T.Mesh(new T.CapsuleGeometry(.09,.23,5,10),rimMaterial);
-   handle.rotation.z=Math.PI/2;
-   handle.position.set(x,.65,radius-.12);
-   this.dome.add(handle);
-   return handle;
-  });
-  this.grips=this.handles.map(()=>new T.Vector3());
+  this.handRig=new T.Group();
+  this.handRig.position.set(-.12,radius*domeAspect+.16,-.66);
+  this.dome.add(this.handRig);
+  const hand=heroHand.clone(true);
+  hand.position.set(0,0,0);
+  hand.rotation.set(-Math.PI/2,0,.13);
+  hand.scale.setScalar(5.75);
+  this.handRig.add(hand);
+  const sleeve=new T.Mesh(new T.CapsuleGeometry(.31,3.65,6,12),material('#46b9a8'));
+  const from=new T.Vector3(0,.04,-.06),to=new T.Vector3(.37,3.5,-1.35);
+  sleeve.position.copy(from).lerp(to,.5);
+  sleeve.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),to.clone().sub(from).normalize());
+  this.handRig.add(sleeve);
 
   // Shade the volume seen along each ray through the actual upper hemisphere.
   // The floor and the transparent shell bound every sample, even at peak density.
@@ -127,7 +278,7 @@ export class DomeEnding{
       haze+=max(.02,layer)*stepLength;
       softness+=(.5+.5*cloud)*stepLength;
      }
-     float alpha=min(.874,1.0-exp(-haze*3.1))*smoothstep(0.0,.23,fill);
+     float alpha=min(.83,1.0-exp(-haze*3.1))*smoothstep(0.0,.23,fill);
      float tone=clamp(softness/max(.01,end),0.0,1.0);
      vec3 fog=mix(vec3(.56,.62,.65),vec3(.88,.90,.91),tone);
      gl_FragColor=vec4(fog,alpha);
@@ -140,126 +291,137 @@ export class DomeEnding{
   this.smoke.visible=false;
   this.dome.add(this.smoke);
 
-  this.preview=new T.Group();
-  this.preview.add(shell.clone(),rim.clone(),glint.clone(),...this.handles.map(handle=>handle.clone()));
-  this.preview.visible=false;
-  scene.add(this.preview);
-  this.marker=new T.Mesh(new T.RingGeometry(radius-.12,radius-.025,64),new T.MeshBasicMaterial({
-   color:'#74ccd0',transparent:true,opacity:.60,depthWrite:false,
-  }));
-  this.marker.rotation.x=-Math.PI/2;
-  this.marker.visible=false;
-  scene.add(this.marker);
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=64;
-  const context=canvas.getContext('2d');
-  const haze=context.createRadialGradient(28,30,1,32,32,31);
-  haze.addColorStop(0,'rgba(222,233,238,.92)');
-  haze.addColorStop(.53,'rgba(210,221,226,.61)');
-  haze.addColorStop(1,'rgba(192,207,216,0)');
-  context.fillStyle=haze;
-  context.fillRect(0,0,64,64);
-  const vapor=new T.CanvasTexture(canvas);
-  vapor.colorSpace=T.SRGBColorSpace;
-  this.vortex=Array.from({length:14},()=>{
-   const curl=new T.Sprite(new T.SpriteMaterial({map:vapor,transparent:true,opacity:0,depthWrite:false}));
-   curl.visible=false;
-   curl.renderOrder=1;
-   this.root.add(curl);
-   return curl;
-  });
+  this.frameWidth=0;
+  this.frameHeight=0;
+  this.reset();
  }
 
  reset(){
   this.root.visible=false;
-  this.preview.visible=false;
-  this.marker.visible=false;
-  for(const curl of this.vortex)curl.visible=false;
   this.ids=[];
   this.landed=false;
+  this.figuresSettled=false;
+  this.dome.visible=false;
+  this.handRig.visible=false;
   this.smoke.visible=false;
   this.smoke.material.uniforms.fill.value=0;
- }
- stage(z,visible){
-  this.preview.position.set(DOME_TIMING.stagedX,floor,z);
-  this.marker.position.set(0,.059,z);
-  this.preview.visible=visible;
-  this.marker.visible=visible;
+  this.platform.position.y=0;
+  this.platform.rotation.set(0,0,0);
+  for(const {mesh} of this.figures){mesh.count=0;mesh.visible=false;}
+  this.poseCheers(-1,true);
  }
 
- begin(ids,z,gripYaw){
-  this.preview.visible=false;
-  this.marker.visible=true;
-  this.marker.position.z=z;
-  this.gripYaw=gripYaw;
+ begin(ids,direction){
+  this.reset();
   this.ids=[...ids];
-  this.landed=false;
-  this.root.position.set(0,floor,z);
-  this.root.visible=true;
+  this.direction=direction;
   for(const {part,mesh} of this.figures){
-   mesh.count=this.ids.length*(part.paired?2:1);
+   const copies=part.paired?2:1;
+   mesh.count=this.ids.length*copies;
+   mesh.visible=true;
    this.ids.forEach((id,i)=>{
     const tone=(Number(id.slice(1))||i)%shirts.length;
     const color=new T.Color(part.shirt?shirts[tone]:part.pants?'#566377':skin);
-    for(let leg=0;leg<(part.paired?2:1);leg++)mesh.setColorAt(part.paired?i*2+leg:i,color);
+    for(let j=0;j<copies;j++)mesh.setColorAt(i*copies+j,color);
    });
    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   }
+  this.poseFigures(0,true);
  }
 
- update(age,reducedMotion,camera){
-  const {liftStart,land}=DOME_TIMING;
-  const wind=T.MathUtils.smoothstep(age,liftStart,land-.24);
-  const drop=T.MathUtils.smoothstep(age,land-.26,land);
-  const landedAge=Math.max(0,age-land);
-  const pop=(height,speed,decay)=>reducedMotion?0:height*Math.abs(Math.sin(landedAge*speed))*Math.exp(-landedAge*decay);
-  this.landed=age>=land;
-  this.dome.visible=true;
-  const turn=T.MathUtils.smoothstep(age,0,liftStart);
-  this.dome.position.set((DOME_TIMING.stagedX+Math.sin(this.gripYaw)*.26*wind)*(1-drop),
-   1.37*wind*(1-drop)+pop(.12,18,7),0);
-  this.dome.rotation.set(-.16*wind*(1-drop),this.gripYaw*turn,.20*wind*(1-drop),'YXZ');
-  this.dome.updateWorldMatrix(true,true);
-  this.handles.forEach((handle,i)=>handle.getWorldPosition(this.grips[i]));
+ frame(width,height){
+  if(width===this.frameWidth&&height===this.frameHeight)return;
+  this.frameWidth=width;
+  this.frameHeight=height;
+  const aspect=width/height, landscape=aspect>1;
+  this.camera.aspect=aspect;
+  this.camera.position.set(landscape?1.8:0,12.3,13.2);
+  if(landscape){
+   this.camera.fov=T.MathUtils.lerp(48,38,T.MathUtils.smoothstep(aspect,1.1,2.05));
+   this.camera.lookAt(T.MathUtils.lerp(2.6,3.6,T.MathUtils.smoothstep(aspect,1,2)),0,1.75);
+  }else{
+   // Fit the full tray above the mobile replay card, including on narrower phones.
+   this.camera.fov=Math.max(43,T.MathUtils.radToDeg(2*Math.atan(.321/aspect)));
+   this.camera.lookAt(0,0,height<=720?4.55:3.55);
+  }
+  this.camera.updateProjectionMatrix();
+ }
 
-  const gather=T.MathUtils.smoothstep(age,.15,.94);
-  const appear=T.MathUtils.smoothstep(age,.13,.50);
+ poseFigures(landedAge,reducedMotion){
+  // Positions and poses are set before the wipe reveals the miniature.
+  const bounce=reducedMotion?0:Math.sin(Math.min(1,landedAge/.28)*Math.PI)*.17;
   for(const {mesh,part} of this.figures){
-   mesh.visible=appear>0;
    for(let i=0;i<this.ids.length;i++){
-    const slot=slots[i], wobble=reducedMotion?0:Math.sin(landedAge*22+i*.66)*landedAge*Math.exp(-landedAge*6);
-    const hop=pop(.28,15,3.9)*(.6+(i%5)*.085);
-    const settle=1-Math.min(.12,landedAge*.33);
-    const orbit=Math.atan2(slot.z,slot.x)+(1-gather)*(reducedMotion?.15:1.25);
-    const spread=T.MathUtils.lerp(3.55+Math.hypot(slot.x,slot.z)*.12,Math.hypot(slot.x,slot.z)*settle,gather);
-    const gatheredX=Math.cos(orbit)*spread;
-    const gatheredZ=Math.sin(orbit)*spread;
-    const bodyScale=T.MathUtils.lerp(.38,1,appear);
-    const tilt=wobble*1.8;
+    const slot=slots[i], size=.77+(i%4)*.028;
+    const laid=i%7===3;
+    const lean=laid?(i%2?1:-1)*1.1:i%5===2?.35:-.1;
+    const hop=bounce*(.58+(i%5)*.06);
     const sides=part.paired?[-1,1]:[0];
     for(const [j,side] of sides.entries()){
      const d=this.dummy;
-     d.position.set(gatheredX+Math.sin(i*4.2)*.10+tilt*part.y+side*part.spread*bodyScale,part.y*bodyScale+hop,gatheredZ+Math.cos(i*2.6)*.10+wobble*.45);
-     d.rotation.set(0,(i%7)*.15,tilt+(part.y<.42?side*.18:0));
-     d.scale.set(part.sx*bodyScale,part.sy*bodyScale,part.sz*bodyScale);
+     const upright=part.y*size;
+     d.position.set(slot.x+Math.sin(lean)*upright+side*part.spread*size,
+      upright*Math.cos(lean)+hop+(laid?.09:0),slot.z+Math.sin(i*2.6)*.069);
+     d.rotation.set(.08,(i%7)*.25,-lean+(part.y<.42?side*.20:0));
+     d.scale.set(part.sx*size,part.sy*size,part.sz*size);
      d.updateMatrix();
      mesh.setMatrixAt(part.paired?i*2+j:i,d.matrix);
     }
    }
    mesh.instanceMatrix.needsUpdate=true;
   }
-  const swirl=T.MathUtils.smoothstep(age,.12,.33)*(1-T.MathUtils.smoothstep(age,.75,1.06));
-  for(const [i,curl] of this.vortex.entries()){
-   curl.visible=this.ids.length>0&&!reducedMotion&&swirl>.01;
-   const theta=i*.36-age*5.6;
-   const reach=3.77-(i%3)*.33-gather*.64;
-   curl.position.set(Math.cos(theta)*reach,.16+i*.044+gather*.56,Math.sin(theta)*reach);
-   const size=.72+(i%4)*.23+gather*.24;
-   curl.scale.set(size*1.25,size*.79,1);
-   curl.material.rotation=theta*.51;
-   curl.material.opacity=swirl*(.35+(i%4)*.085);
+ }
+
+ update(age,reducedMotion,width,height){
+  const {cut,drop,land}=DOME_TIMING;
+  this.root.visible=age>=cut;
+  if(!this.root.visible)return;
+  this.frame(width,height);
+  const t=T.MathUtils.clamp((age-drop)/(land-drop),0,1);
+  const fall=reducedMotion?t:Math.pow(t,2.6);
+  const landedAge=Math.max(0,age-land);
+  this.landed=age>=land;
+  this.dome.visible=age>=drop;
+  const withdraw=T.MathUtils.smoothstep(landedAge,.015,.28);
+  this.handRig.visible=this.dome.visible&&withdraw<1;
+  this.dome.position.set(this.direction*.95*(1-fall),8.5*(1-fall),-.6*(1-fall));
+  this.dome.rotation.z=this.direction*.13*(1-fall);
+  this.handRig.position.set(-.12+this.direction*withdraw*.7,radius*domeAspect+.16+8.6*withdraw,-.66-withdraw);
+  const shake=reducedMotion?0:.046*Math.sin(landedAge*48)*Math.exp(-landedAge*17);
+  this.platform.position.y=shake;
+  this.platform.rotation.z=shake*.16;
+  if(this.landed&&(!this.figuresSettled||landedAge<=.28)){
+   this.poseFigures(landedAge,reducedMotion);
+   this.figuresSettled=landedAge>=.28;
   }
-  this.updateSmoke(age,reducedMotion,camera);
+  this.poseCheers(age-land-DOME_TIMING.cheer,reducedMotion);
+  this.updateSmoke(age,reducedMotion,this.camera);
+ }
+
+ poseCheers(age,reducedMotion){
+  this.spectators.forEach(({root,arms},i)=>{
+   const t=age-i*.033;
+   const clap=t<0?0:Math.sin(Math.PI*T.MathUtils.clamp(t/.57,0,1));
+   const wave=reducedMotion?0:Math.sin(t*21)*clap;
+   root.position.y=reducedMotion?0:Math.max(0,clap)*(.08+i%2*.08);
+   root.rotation.z=wave*.084;
+   arms.forEach((arm,k)=>{
+    const side=k===0?-1:1;
+    arm.rotation.set(-.30*clap+wave*.19,0,side*(.14+clap*2.32+wave*.18));
+   });
+  });
+  this.confetti.forEach((mesh,i)=>{
+   const phase=(age-i*.025)/.59;
+   mesh.visible=!reducedMotion&&phase>0&&phase<1;
+   if(!mesh.visible)return;
+   const anchor=this.spectators[i%this.spectators.length].root.position;
+   const dx=((i%3)-1)*(.18+.34*phase),dz=(i%2-.5)*phase*.34;
+   mesh.position.set(anchor.x+dx,.72+1.28*phase-.78*phase**2,anchor.z+dz);
+   mesh.quaternion.copy(this.camera.quaternion);
+   mesh.rotateZ(i*.92+phase*(i%2?2.1:-1.8));
+   mesh.scale.setScalar((.082+(i%3)*.025)*Math.sin(Math.PI*Math.min(1,phase+.13)));
+   mesh.material.opacity=Math.min(1,(1-phase)*1.85);
+  });
  }
 
  updateSmoke(age,reducedMotion,camera){

@@ -30,3 +30,18 @@
  #result h2 strong{font-size:32px}
  #result #result-note{margin:4px 0 8px}
 }
+
+#score-wipe{
+ position:fixed;inset:-12%;z-index:18;pointer-events:none;opacity:0;
+ background:
+  radial-gradient(ellipse 47% 60% at 13% 27%,#e5ecec 4%,transparent 100%),
+  radial-gradient(ellipse 55% 75% at 91% 35%,#dae5e6 10%,transparent 100%),
+  radial-gradient(ellipse 44% 62% at 62% 84%,#e8ecea 5%,transparent 100%),
+  radial-gradient(ellipse 53% 70% at 46% 10%,#a8bec0 3%,transparent 100%),#c2d0d3;
+}
+#result .score-total{color:#526f7d;font-size:.82em}
+#sound{position:relative}
+#sound.muted::after{
+ content:'';position:absolute;left:25%;right:25%;top:50%;height:1.5px;
+ background:currentColor;transform:rotate(-40deg);border-radius:1px;
+}

@@ -1,7 +1,7 @@
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'11.0-contact-sweep',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
+ version:'12.0-score-diorama',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
  simulationStep:1/120,previewDistance:54,retainBehind:13,
  quick:{prepare:.013,impact:.048,duration:.113},
  heavy:{prepare:.027,impact:.066,duration:.124},
@@ -11,7 +11,7 @@ export const TUNING=freeze({
  camera:{height:11,back:6.5,lookAhead:3,lookHeight:.45,portraitFov:72,landscapeFov:53,lateralFollow:.30},
  smoke:{cycle:3.5,tipSize:.26,puffSize:.52,tipInterval:.17,tipLife:.95,puffInterval:.16,puffLife:.90},
  generation:{motion:.16,motionRate:.85,maxTargetX:6.0,attackReserve:.119,minGapSeconds:.120},
- limits:{sources:18,people:28,smoke:120},
+ limits:{sources:23,people:34,smoke:120},
 });
 const waitingGroups=[
  {side:-1,d:25,types:['bench','bench','phone']},
@@ -90,7 +90,7 @@ export function course(short=false,seed=1){
  // True paired rows and staggered rows interleave. Keep groups far enough apart to steer.
  const centres=[-3.1,.42,3.1];
  const entries=[276.6,295.9,317.1];
- const schedules=[[0,0,4.12,5.6,9.0,13.45],[0,.48,4.1,6.4,10.1,13.6],[0,0,3.7,6.1,9.7,13.25]];
+ const schedules=[[0,0,2.8,4.55,6.10,7.8,10.4,13.45],[0,.48,2.62,4.36,6.1,8.15,10.91,13.6],[0,0,2.55,4.18,5.85,7.56,10.22,13.25]];
  for(let group=0;group<3;group++){
   const [centre]=centres.splice(pick(centres.length),1);
   const corridorX=centre+jitter(.18), startSide=rand()<.5?-1:1;
