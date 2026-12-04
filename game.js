@@ -1,10 +1,10 @@
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=12.3.0';
-import {sweptHand} from './contact.js?v=12.3.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=12.3.0';
-import {World,T} from './world.js?v=12.3.0';
-import {TUNING,LEVEL,course,runSpeed,normalizeSeed} from './pace-config.js?v=12.3.0';
-import {CHEER_WAV} from './cheer-sample.js?v=12.3.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=12.3.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=12.3.1';
+import {sweptHand} from './contact.js?v=12.3.1';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=12.3.1';
+import {World,T} from './world.js?v=12.3.1';
+import {TUNING,LEVEL,course,runSpeed,normalizeSeed} from './pace-config.js?v=12.3.1';
+import {CHEER_WAV} from './cheer-sample.js?v=12.3.1';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=12.3.1';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 const dome=new DomeEnding(world,course(false,1).targets.length);

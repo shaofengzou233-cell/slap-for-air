@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {mergeColored} from './world.js?v=12.3.0';
-import {domeAspect,boxMetric,posedBounds,floorTop} from './cover-fit.js?v=12.3.0';
-import {ResultFigures} from './result-figures.js?v=12.3.0';
+import {mergeColored} from './world.js?v=12.3.1';
+import {domeAspect,boxMetric,posedBounds,floorTop} from './cover-fit.js?v=12.3.1';
+import {ResultFigures} from './result-figures.js?v=12.3.1';
 
 const radius=4.3;
 export const DOME_TIMING=Object.freeze({release:1.11,turnEnd:1.72,land:1.98,cheer:.14});
@@ -188,6 +188,7 @@ export class DomeEnding{
   // instanced figures are reused through every restart.
   for(const original of this.retiring??[])this.releaseOriginal(original);
   this.retiring=[];
+  this.originals=null;
   this.root.visible=false;
   this.dome.visible=false;
   this.dock.visible=false;
@@ -341,13 +342,16 @@ export class DomeEnding{
   const {release,land,cheer}=DOME_TIMING;
   const grasp=this.grasp;
   this.frame(age,reduced,width,height);
-  if(age>=originalsEnd){
-   for(const original of this.retiring)this.releaseOriginal(original);
-   this.retiring.length=0;
-   this.figures.group.visible=true;
-  }else{
-   const opacity=1-T.MathUtils.smoothstep(age,.055,originalsEnd);
-   for(const {materials} of this.retiring)for(const material of materials)material.opacity=opacity;
+  if(!this.figures.group.visible){
+   if(age>=originalsEnd){
+    for(const original of this.retiring)this.releaseOriginal(original);
+    this.retiring.length=0;
+    this.originals=null;
+    this.figures.group.visible=true;
+   }else{
+    const opacity=1-T.MathUtils.smoothstep(age,.055,originalsEnd);
+    for(const {materials} of this.retiring)for(const material of materials)material.opacity=opacity;
+   }
   }
   if(!this.crowdSettled){
    this.poseCrowd(age,reduced);

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.r170.min.js';
-import {floorTop,fitCircle} from './cover-fit.js?v=12.3.0';
+import {floorTop,fitCircle} from './cover-fit.js?v=12.3.1';
 
 const step=.81;
 const slots=[];
