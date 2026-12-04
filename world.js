@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=8.0.0';
-import {TUNING,LEVEL} from './pace-config.js?v=8.0.0';
+import {Actor} from './actors.js?v=9.0.0';
+import {TUNING,LEVEL} from './pace-config.js?v=9.0.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -30,7 +30,20 @@ export class World{
   this.smokePool=Array.from({length:TUNING.limits.smoke},()=>({life:0,id:'',pos:new T.Vector3(),velocity:new T.Vector3()}));
   this.smokeBatch=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:radialTexture(),transparent:true,opacity:.92,depthWrite:false}),TUNING.limits.smoke);this.smokeBatch.frustumCulled=false;this.smokeBatch.instanceMatrix.setUsage(T.DynamicDrawUsage);this.scene.add(this.smokeBatch);
   this.shadows=new T.InstancedMesh(new T.CircleGeometry(.40,16),new T.MeshBasicMaterial({color:'#243a4a',transparent:true,opacity:.28,depthWrite:false}),48);this.shadows.instanceMatrix.setUsage(T.DynamicDrawUsage);this.shadows.frustumCulled=false;this.scene.add(this.shadows);
-  this.contact=new T.Mesh(new T.RingGeometry(.06,.085,24),new T.MeshBasicMaterial({color:'#fff2c5',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));this.scene.add(this.contact);this.contactLife=0;this.frames=0;this.slowFrames=0;this.updateEffects(0);
+  const arc=new T.RingGeometry(.20,.29,18,1,-1.05,2.1);
+  this.impacts=Array.from({length:4},()=>{
+   const mesh=new T.Mesh(arc,new T.MeshBasicMaterial({color:'#fff0ba',transparent:true,opacity:0,
+    depthWrite:false,depthTest:false,side:T.DoubleSide}));
+   mesh.visible=false;
+   mesh.renderOrder=1;
+   this.scene.add(mesh);
+   return {mesh,life:0,side:1};
+  });
+  this.cameraKick=0;
+  this.frames=0;
+  this.slowFrames=0;
+  this.updateEffects(0);
+
  }
  sign(parent,text,sub,w,h,x,y,z,bg='#173f3c',fg='#f2f6dc',size=72){
   const c=document.createElement('canvas');c.width=768;c.height=Math.round(768*h/w);const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`700 ${size}px "PingFang SC",sans-serif`;ctx.fillText(text,384,c.height*(sub?.4:.5));if(sub){ctx.font=`400 ${size*.27}px sans-serif`;ctx.fillText(sub,384,c.height*.77);}
@@ -83,7 +96,7 @@ export class World{
  }
  addActor(kind,x,z,variant=0){const a=new Actor(kind,variant);a.root.position.set(x,0,z);this.scene.add(a.root);this.actors.push(a);return a;}
  removeActor(a){this.scene.remove(a.root);const i=this.actors.indexOf(a);if(i>=0)this.actors.splice(i,1);for(const arm of a.arms)arm.mesh.skeleton.dispose();}
- clearActors(){for(const a of [...this.actors])this.removeActor(a);for(const p of this.props){this.scene.remove(p);p.traverse(m=>{if(m.isMesh)m.geometry.dispose();});}this.props=[];for(const s of this.smokePool)s.life=0;this.contactLife=0;}
+ clearActors(){for(const a of [...this.actors])this.removeActor(a);for(const p of this.props){this.scene.remove(p);p.traverse(m=>{if(m.isMesh)m.geometry.dispose();});}this.props=[];for(const s of this.smokePool)s.life=0;for(const impact of this.impacts){impact.life=0;impact.mesh.visible=false;}this.cameraKick=0;}
  addWaitingBenches(){
   const bench=new T.Group();
   box(bench,0,.48,0,.68,.10,2.6,'#638c94');
@@ -106,11 +119,28 @@ export class World{
   if(points.exhaling&&source.puffAt<=0){source.puffAt=t.puffInterval;emit('mouth',points.mouth,t.puffLife,t.puffSize);}
  }
  clearSmoke(id){for(const s of this.smokePool)if(s.id===id)s.life=Math.min(s.life,.12);}
- impact(pos,heavy){this.contact.position.copy(pos);this.contact.quaternion.copy(this.camera.quaternion);this.contactLife=heavy?.12:.075;this.contact.scale.setScalar(heavy?2:1.2);this.contact.material.opacity=.8;}
+ impact(pos,heavy,side){
+  const effect=this.impacts.find(effect=>effect.life<=0)??this.impacts.reduce((a,b)=>a.life<b.life?a:b);
+  Object.assign(effect,{life:.11,side,weight:heavy?1.25:1});
+  effect.mesh.position.set(pos.x+side*.12,pos.y+.10,pos.z+.21);
+  effect.mesh.visible=true;
+  this.cameraKick=T.MathUtils.clamp(this.cameraKick+side*.087,-.087,.087);
+ }
  updateEffects(dt){
   const d=this.dummy;for(let i=0;i<this.smokePool.length;i++){const s=this.smokePool[i];s.life=Math.max(0,s.life-dt);if(!s.life){this.smokeBatch.setMatrixAt(i,this.zero);continue;}s.pos.addScaledVector(s.velocity,dt);d.position.copy(s.pos);d.quaternion.copy(this.camera.quaternion);const age=1-s.life/s.max;d.scale.setScalar((s.radius||.1)*(1+age*1.1)*Math.min(1,s.life/.14));d.updateMatrix();this.smokeBatch.setMatrixAt(i,d.matrix);}this.smokeBatch.instanceMatrix.needsUpdate=true;
   const visible=[this.hero,...this.actors].filter(a=>a.root.visible);for(let i=0;i<this.shadows.count;i++){const a=visible[i];if(!a){this.shadows.setMatrixAt(i,this.zero);continue;}d.position.set(a.root.position.x,.04,a.root.position.z);d.rotation.set(-Math.PI/2,0,0);d.scale.setScalar(Math.max(.25,1-a.root.position.y*.2)*(a.kind==='heavy'?1.3:1));d.updateMatrix();this.shadows.setMatrixAt(i,d.matrix);}this.shadows.instanceMatrix.needsUpdate=true;
-  this.contactLife=Math.max(0,this.contactLife-dt);this.contact.visible=this.contactLife>0;this.contact.material.opacity=Math.min(.8,this.contactLife*8);
+  this.cameraKick*=Math.exp(-dt*36);
+  for(const effect of this.impacts){
+   effect.life=Math.max(0,effect.life-dt);
+   effect.mesh.visible=effect.life>0;
+   if(!effect.mesh.visible)continue;
+   const fade=effect.life/.11;
+   effect.mesh.quaternion.copy(this.camera.quaternion);
+   if(effect.side<0)effect.mesh.rotateZ(Math.PI);
+   effect.mesh.scale.setScalar(effect.weight*(1+(1-fade)*1.9));
+   effect.mesh.material.opacity=.98*Math.min(1,fade*1.45);
+  }
+
  }
  cutaway(z){
   for(const g of this.roof.children){const high=g.position.z,low=high-24;g.visible=high<z-18||low>z+14;}

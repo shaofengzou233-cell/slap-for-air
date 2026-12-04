@@ -1,7 +1,7 @@
-import {DomeEnding,DOME_TIMING} from './ending.js?v=8.0.0';
-import {World,T} from './world.js?v=8.0.0';
-import {TUNING,LEVEL,course,runSpeed,normalizeSeed} from './pace-config.js?v=8.0.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=8.0.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=9.0.0';
+import {World,T} from './world.js?v=9.0.0';
+import {TUNING,LEVEL,course,runSpeed,normalizeSeed} from './pace-config.js?v=9.0.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=9.0.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 const dome=new DomeEnding(world.scene);
@@ -9,8 +9,8 @@ const endingCamera=new T.Vector3(),endingLook=new T.Vector3(),endingHero=new T.V
 const query=new URLSearchParams(location.search);let short=query.get('segment')==='short',variant=query.get('mechanism')==='cut'?'cut':'auto';$('#segment').value=short?'short':'full';$('#mechanism').value=variant;
 function freshSeed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
 let seed=query.has('seed')?normalizeSeed(query.get('seed')):freshSeed();
-const round=new Round(),leverage=new Leverage();let layout=course(short,seed),player={x:0,z:TUNING.startZ},steerX=0,sources=[],background=[],routeIndex=0,backgroundIndex=0,attack=null,drag=null,keys=new Set(),lastInput=-10;
-let time=0,last=performance.now(),endAge=0,fromPause='playing',heroLean=0,firstHit=null,events=[],frameTimes=[],maxActors=0,maxDraws=0,maxSources=0,strikeSide=1,boosted=false;
+const round=new Round(),leverage=new Leverage();let layout=course(short,seed),player={x:0,z:TUNING.startZ},steerX=0,sources=[],background=[],routeIndex=0,backgroundIndex=0,swings=[null,null],drag=null,keys=new Set(),lastInput=-10;
+let time=0,last=performance.now(),endAge=0,resultSmokeAge=0,fromPause='playing',heroLean=0,firstHit=null,events=[],frameTimes=[],maxActors=0,maxDraws=0,maxSources=0,strikeSide=1,boosted=false,ready=0;
 const fallPivot=new T.Vector3();
 let muted=store.get('air-muted')==='1',audio=null,noiseBuffer=null,toastTimer=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,14 +22,14 @@ function smack(a){noise(a.heavy?.49:a.target.finale?.38:.30,a.heavy?4300:6400);t
 function toast(s){clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),1400);}
 function resetInput(){drag=null;keys.clear();}
 function uiState(){for(const id of ['home','hud','steer-hint','pause-screen','result','pause'])show('#'+id,false);if(round.state==='home')show('#home');if(round.state==='playing'||round.state==='ending'){show('#hud',round.state==='playing');show('#pause');show('#steer-hint',round.state==='playing');}if(round.state==='paused')show('#pause-screen');if(round.state==='result')show('#result');document.body.classList.toggle('playing',round.state!=='home');document.body.classList.toggle('result-open',round.state==='result');}
-function point(s){return new T.Vector3(s.actor.root.position.x,1.29,s.actor.root.position.z+.12);}
+function point(s){return new T.Vector3(s.actor.root.position.x,1.57,s.actor.root.position.z+.10);}
 function fillRoute(){
  while(routeIndex<layout.targets.length&&layout.targets[routeIndex].d<round.distance+TUNING.previewDistance){const r=layout.targets[routeIndex++],actor=world.addActor('normal',r.x,r.z,r.pose);actor.root.rotation.y=(r.pose-1)*.13;sources.push({...r,baseX:r.x,actor,active:true,state:'smoking',age:0,smokeAt:0,puffAt:0,heavy:false,side:1});}
  while(backgroundIndex<LEVEL.background.length&&LEVEL.background[backgroundIndex].d<Math.min(layout.length,round.distance+TUNING.previewDistance)){const r=LEVEL.background[backgroundIndex++],actor=world.addActor(r.type,r.x,TUNING.startZ-r.d);const inward=r.x>0?-1:1;
   actor.root.rotation.y=r.type==='chat'?inward*(backgroundIndex%2?.67:2.45):inward*Math.PI*.5;background.push({...r,actor,id:'b'+backgroundIndex});}
  maxActors=Math.max(maxActors,world.actors.length);maxSources=Math.max(maxSources,sources.filter(s=>s.active).length);
 }
-function reset(){dome.reset();boosted=false;world.clearActors();round.reset();leverage.reset();variant=$('#mechanism').value;short=$('#segment').value==='short';layout=course(short,seed);player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];attack=null;endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;heroLean=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-layout.length-6;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
+function reset(){dome.reset();boosted=false;ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=$('#mechanism').value;short=$('#segment').value==='short';layout=course(short,seed);player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];endAge=0;resultSmokeAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;heroLean=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-layout.length-6;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
 function start(){const u=new URL(location.href);u.searchParams.set('seed',seed);try{history.replaceState(null,'',u)}catch{}unlockAudio();reset();round.state='playing';uiState();updateHUD();}
 function home(){reset();round.state='home';uiState();world.camera.fov=54;world.camera.position.set(8,7.2,12);world.camera.lookAt(0,.9,-5);world.camera.updateProjectionMatrix();}
 function pause(){if(!['playing','ending'].includes(round.state))return;fromPause=round.state;round.state='paused';resetInput();uiState();}
@@ -37,14 +37,14 @@ function resume(){if(round.state!=='paused')return;round.state=fromPause;last=pe
 function finish(){
  round.state='ending';
  endAge=0;
- attack=null;
+ swings=[null,null];
  leverage.token=null;
  resetInput();
  endingCamera.copy(world.camera.position);
  endingLook.set(endingCamera.x,TUNING.camera.lookHeight,player.z-TUNING.camera.lookAhead);
  endingHero.copy(world.hero.root.position);
  dome.begin(round.cleared,player.z-7.2);
- dome.update(0,reduced);
+ dome.update(0,reduced,world.camera);
  uiState();
 }
 function animateEnding(dt){
@@ -58,7 +58,7 @@ function animateEnding(dt){
  world.camera.position.lerpVectors(endingCamera,cameraGoal,reveal);
  world.camera.lookAt(endingLook.clone().lerp(lookGoal,reveal));
 
- dome.update(endAge,reduced);
+ dome.update(endAge,reduced,world.camera);
  const heroGoal=new T.Vector3(-.37,0,centre+5.03);
  world.hero.root.position.lerpVectors(endingHero,heroGoal,reveal);
  const release=T.MathUtils.smoothstep(endAge,DOME_TIMING.land,DOME_TIMING.land+.20);
@@ -82,19 +82,68 @@ surface.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){steerX=cla
 for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(name,e=>{if(drag?.id===e.pointerId){drag=null;lastInput=time;}});
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){if(round.state==='playing')e.preventDefault();keys.add(e.code);lastInput=time;}if(e.code==='Escape')round.state==='paused'?resume():pause();});addEventListener('keyup',e=>keys.delete(e.code));document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});addEventListener('blur',()=>{resetInput();pause();});
 function targets(){return sources.map(s=>({id:s.id,x:s.x,z:s.z,active:s.active}));}
-function nearest(){return sources.filter(s=>canReach(player,{active:s.active,x:s.x,z:s.z})).sort((a,b)=>b.z-a.z||Math.abs(a.x-player.x)-Math.abs(b.x-player.x))[0];}
-function hit(s,a){
- const contact=point(s),gap=world.hero.palmPosition(a.armSide).distanceTo(contact);
- if(gap>TUNING.combat.palmTolerance){events.push({kind:'contact-rejected',target:s.id,gap,time:round.elapsed});return;}
- if(!round.hit(s.id,a.heavy))return;
- firstHit??=round.elapsed;s.active=false;s.state='falling';s.age=0;s.side=a.side;s.heavy=a.heavy;s.startX=s.x;s.startZ=s.z;a.contact=contact;s.actor.cigarette.visible=false;world.clearSmoke(s.id);world.impact(contact,a.heavy);smack(a);if(a.heavy)leverage.consume(s.id,player.z);
- events.push({kind:a.heavy?'heavy-hit':'quick-hit',target:s.id,side:a.side,hand:a.armSide===1?'left':'right',throwSide:s.side,time:round.elapsed,palmGap:gap,finale:s.finale,smokingBeforeHit:true});
+function targetSide(source){
+ const offset=source.x-player.x;
+ return Math.abs(offset)>.018?Math.sign(offset):strikeSide;
 }
-function attackStep(dt){
- if(!attack){const s=nearest();if(s){const heavy=!s.finale&&variant==='cut'&&leverage.token?.id===s.id,delta=s.x-player.x,side=Math.abs(delta)>.06?Math.sign(delta):Math.sign(s.x-player.x)||(strikeSide*=-1);attack={...TUNING[heavy?'heavy':s.finale?'finale':'quick'],age:0,holdLeft:0,hit:false,heavy,side,armSide:-side,target:s};events.push({kind:'attack-start',target:s.id,time:round.elapsed,heavy});}}
- if(!attack)return;const a=attack;if(a.holdLeft>0){a.holdLeft=Math.max(0,a.holdLeft-dt);return;}const next=a.age+dt;
- if(!a.hit&&next>=a.impact){a.age=a.impact;a.hit=true;world.hero.pose(time,{run:1,lean:-heroLean,attack:a,target:point(a.target)});const s=a.target;if(s.active&&canReach(player,{active:true,x:s.x,z:s.z})){hit(s,a);a.holdLeft=a.hold;}}
- else a.age=next;if(a.age>=a.duration)attack=null;
+function findTarget(side){
+ let best=null;
+ for(const source of sources){
+  if(targetSide(source)!==side||!canReach(player,source))continue;
+  if(!best||source.z>best.z)best=source;
+ }
+ return best;
+}
+function hit(source,attack){
+ const contact=point(source), gap=world.hero.palmPosition(attack.armSide).distanceTo(contact);
+ if(gap>TUNING.combat.palmTolerance){
+  events.push({kind:'contact-rejected',target:source.id,gap,time:round.elapsed});
+  return;
+ }
+ if(!round.hit(source.id,attack.heavy))return;
+ firstHit??=round.elapsed;
+ Object.assign(source,{active:false,state:'falling',age:0,side:attack.side,heavy:attack.heavy,startX:source.x,startZ:source.z});
+ attack.contact=contact;
+ source.actor.cigarette.visible=false;
+ world.clearSmoke(source.id);
+ world.impact(contact,attack.heavy,attack.side);
+ smack(attack);
+ if(attack.heavy)leverage.consume(source.id,player.z);
+ const palms=world.hero.palmPose();
+ events.push({kind:attack.heavy?'heavy-hit':'quick-hit',target:source.id,side:attack.side,
+  hand:attack.armSide===1?'left':'right',throwSide:source.side,time:round.elapsed,palmGap:gap,
+  palms,playerX:player.x,finale:source.finale,smokingBeforeHit:true});
+}
+function attackStep(dt,run){
+ const contacts=[];
+ for(const [i,side] of [-1,1].entries()){
+  let attack=swings[i];
+  if(attack&&((!attack.target.active&&!attack.contact)||attack.age>=attack.duration)){
+   swings[i]=attack=null;
+  }
+  if(!attack){
+   const target=findTarget(side);
+   if(!target||swings.some(other=>other?.target===target))continue;
+   const heavy=!target.finale&&variant==='cut'&&leverage.token?.id===target.id;
+   attack=swings[i]={...TUNING[heavy?'heavy':target.finale?'finale':'quick'],age:0,heavy,side,armSide:-side,target};
+   if(Math.abs(target.x-player.x)<=.018)strikeSide=-side;
+  }
+
+  if(!attack.contact)attack.targetPoint=point(attack.target);
+  const next=attack.age+dt;
+  if(!attack.contact&&next>=attack.impact){
+   // An early sideways exit cancels just this hand. The other stays available.
+   if(!canReach(player,attack.target)){swings[i]=null;continue;}
+   attack.age=attack.impact;
+   contacts.push(attack);
+  }else attack.age=next;
+ }
+ if(!contacts.length)return;
+ world.hero.pose(time,{run,lean:-heroLean,ready,swings});
+ for(const attack of contacts){
+  hit(attack.target,attack);
+  if(!attack.contact)swings[attack.side<0?0:1]=null;
+ }
 }
 function updatePeople(dt){
  for(const s of [...sources]){
@@ -134,7 +183,7 @@ function followCamera(){
  const c=TUNING.camera;
  const edgeFollow=Math.sign(player.x)*Math.max(0,Math.abs(player.x)-3)*.40;
  const cameraX=player.x*c.lateralFollow+edgeFollow;
- world.camera.position.set(cameraX,c.height,player.z+c.back);
+ world.camera.position.set(cameraX+(reduced?0:world.cameraKick),c.height,player.z+c.back);
  world.camera.lookAt(cameraX,c.lookHeight,player.z-c.lookAhead);
 }
 function updateHUD(){$('#cleared').textContent=round.hits;$('#total').textContent=layout.targets.length;$('#route-fill').style.width=round.distance/layout.length*100+'%';$('#stage-note').textContent=!short&&round.distance>LEVEL.finaleStart-18&&round.distance<LEVEL.finaleStart+18?round.distance<LEVEL.finaleStart?'前方双排 · 对准两排中间':'对准夹道 · 左右连掌':'';$('#steer-hint').style.opacity=round.elapsed<4?'1':'0';}
@@ -142,14 +191,22 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
  if(round.state==='playing'){
   const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');if(left||right){steerX=clamp(steerX+((right?1:0)-(left?1:0))*TUNING.keyboardSpeed*dt,-TUNING.laneLimit,TUNING.laneLimit);lastInput=time;}
   const isBoost=!short&&round.distance>=LEVEL.finaleStart;if(isBoost&&!boosted){boosted=true;events.push({kind:'boost-start',time:round.elapsed,distance:round.distance});tone(260,.22,.055,620);}
+  const run=isBoost?1.22:1;
   const steps=Math.max(1,Math.ceil(dt/TUNING.simulationStep)),step=dt/steps;
   for(let i=0;i<steps;i++){
    const before=player.x;player=movementStep(player,step,steerX,runSpeed(round.distance,short));round.elapsed+=step;round.distance=Math.min(layout.length,TUNING.startZ-player.z);heroLean=step?(player.x-before)/TUNING.lateralSpeed/step:0;
    for(const s of sources)if(s.active&&s.motion){s.x=s.baseX+Math.sin(round.elapsed*TUNING.generation.motionRate+s.phase)*s.motion;s.actor.root.position.x=s.x;}
-   leverage.update(player,targets(),round.elapsed,variant==='cut'&&round.distance<LEVEL.finaleStart);fillRoute();world.hero.root.position.set(player.x,0,player.z);world.hero.root.rotation.y=Math.PI;attackStep(step);
+   leverage.update(player,targets(),round.elapsed,variant==='cut'&&round.distance<LEVEL.finaleStart);fillRoute();world.hero.root.position.set(player.x,0,player.z);world.hero.root.rotation.y=Math.PI;
+   const approaching=sources.some(s=>s.active&&player.z-s.z>TUNING.combat.minDepth
+    &&player.z-s.z<TUNING.combat.readyDepth&&Math.abs(s.x-player.x)<1.7);
+   ready=T.MathUtils.damp(ready,approaching?1:0,approaching?26:15,step);
+   attackStep(step,run);
   }
-  world.hero.pose(time,{run:isBoost?1.22:1,lean:-heroLean,prepared:leverage.token?1:0,prepSide:-(leverage.token?.side||1),attack,target:attack?(attack.contact??point(attack.target)):null});updatePeople(dt);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=layout.length)finish();
- }else if(round.state==='home'){updatePeople(dt);world.hero.pose(time);}else if(round.state==='ending'){animateEnding(dt);}
+  world.hero.pose(time,{run,lean:-heroLean,ready,swings});updatePeople(dt);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=layout.length)finish();
+ }else if(round.state==='home'){updatePeople(dt);world.hero.pose(time);}else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'){
+  resultSmokeAge+=Math.min(elapsed,.05);
+  dome.updateSmoke(endAge+resultSmokeAge,reduced,world.camera);
+ }
  world.cutaway(dome.root.visible?dome.root.position.z:player.z);world.updateEffects(dt);world.render();if(round.state==='playing')maxDraws=Math.max(maxDraws,world.renderer.info.render.calls);
 }
 addEventListener('resize',()=>{world.resize();if(round.state!=='home'){world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();}});
@@ -158,5 +215,5 @@ $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',te
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
 for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);
 function smokingSnapshot(s){const p=s.actor.smokePoints(),a=s.actor.cigarette.localToWorld(new T.Vector3(.07,-.13,.045)).project(world.camera),b=s.actor.cigarette.localToWorld(new T.Vector3(.42,-.13,.045)).project(world.camera);return{id:s.id,depth:player.z-s.z,phase:p.phase,exhaling:p.exhaling,tip:p.tip.toArray(),mouth:p.mouth.toArray(),cigarettePixels:Math.hypot((a.x-b.x)*innerWidth/2,(a.y-b.y)*innerHeight/2),smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).map(p=>p.type)};}
-window.airGame={snapshot:()=>({version:TUNING.version,state:round.state,variant,short,seed,boosted,dome:{count:dome.ids.length,ids:[...dome.ids],visible:dome.root.visible,landed:!!dome.landed,age:endAge,heads:dome.root.visible?dome.figures[0].mesh.count:0},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:layout.length,settings:TUNING,elapsed:round.elapsed,distance:round.distance,player:{...player,screenX:(()=>{const v=new T.Vector3(player.x,1,player.z).project(world.camera);return (v.x+1)/2;})()},steerX,dragging:!!drag,hits:round.hits,total:layout.targets.length,clearedIds:[...round.cleared],heavyHits:round.heavyHits,missed:round.missed,firstHitSeconds:firstHit,leverage:leverage.token?{...leverage.token}:null,attack:attack?{target:attack.target.id,heavy:attack.heavy,side:attack.side,age:attack.age,impact:attack.impact}:null,events:[...events],actors:world.actors.length,maxActors,maxSources,maxDraws,drawCalls:world.renderer.info.render.calls,triangles:world.renderer.info.render.triangles,geometryCount:world.renderer.info.memory.geometries,textureCount:world.renderer.info.memory.textures,frameMs:frameTimes.slice(-500),hero:{screenHeight:(()=>{world.hero.root.updateMatrixWorld(true);const top=world.hero.root.localToWorld(new T.Vector3(0,2.22,0)).project(world.camera),bottom=world.hero.root.localToWorld(new T.Vector3(0,0,0)).project(world.camera);return Math.abs(top.y-bottom.y)/2;})(),skinnedArms:world.hero.arms.every(a=>a.mesh.isSkinnedMesh)},targets:sources.filter(s=>s.active).map(s=>({id:s.id,worldX:s.x,worldZ:s.z,onScreen:(()=>{const p=new T.Vector3(s.x,1.4,s.z).project(world.camera);return Math.abs(p.x)<.95&&Math.abs(p.y)<.91;})(),depth:player.z-s.z,finale:s.finale,hard:s.hard,motion:s.motion,corridorX:s.corridorX,group:s.group,row:s.row})),background:background.map(b=>({id:b.id,kind:b.type,smoking:!!b.actor.cigarette})),smokers:sources.filter(s=>s.active).map(smokingSnapshot),responses:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,fall:s.fall,side:s.side,displacement:s.actor.root.position.x-s.startX,tilt:s.actor.root.rotation.z,heavy:s.heavy,age:s.age,y:s.actor.root.position.y,state:s.state,cigaretteVisible:s.actor.cigarette.visible,smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).length}))})};
+window.airGame={snapshot:()=>({version:TUNING.version,state:round.state,variant,short,seed,boosted,dome:{count:dome.ids.length,ids:[...dome.ids],visible:dome.root.visible,landed:!!dome.landed,age:endAge,smoke:dome.smoke.count,smokeContained:dome.smokeContained,heads:dome.root.visible?dome.figures[0].mesh.count:0},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:layout.length,settings:TUNING,elapsed:round.elapsed,distance:round.distance,player:{...player,screenX:(()=>{const v=new T.Vector3(player.x,1,player.z).project(world.camera);return (v.x+1)/2;})()},steerX,dragging:!!drag,hits:round.hits,total:layout.targets.length,clearedIds:[...round.cleared],heavyHits:round.heavyHits,missed:round.missed,firstHitSeconds:firstHit,leverage:leverage.token?{...leverage.token}:null,attack:swings.some(Boolean),ready,swings:swings.map(a=>a?{side:a.side,age:a.age,impact:a.impact}:null),palms:world.hero.palmPose(),events:[...events],actors:world.actors.length,maxActors,maxSources,maxDraws,drawCalls:world.renderer.info.render.calls,triangles:world.renderer.info.render.triangles,geometryCount:world.renderer.info.memory.geometries,textureCount:world.renderer.info.memory.textures,frameMs:frameTimes.slice(-500),hero:{screenHeight:(()=>{world.hero.root.updateMatrixWorld(true);const top=world.hero.root.localToWorld(new T.Vector3(0,2.22,0)).project(world.camera),bottom=world.hero.root.localToWorld(new T.Vector3(0,0,0)).project(world.camera);return Math.abs(top.y-bottom.y)/2;})(),skinnedArms:world.hero.arms.every(a=>a.mesh.isSkinnedMesh)},targets:sources.filter(s=>s.active).map(s=>({id:s.id,worldX:s.x,worldZ:s.z,onScreen:(()=>{const p=new T.Vector3(s.x,1.4,s.z).project(world.camera);return Math.abs(p.x)<.95&&Math.abs(p.y)<.91;})(),depth:player.z-s.z,finale:s.finale,hard:s.hard,motion:s.motion,corridorX:s.corridorX,group:s.group,row:s.row})),background:background.map(b=>({id:b.id,kind:b.type,smoking:!!b.actor.cigarette})),smokers:sources.filter(s=>s.active).map(smokingSnapshot),responses:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,fall:s.fall,side:s.side,displacement:s.actor.root.position.x-s.startX,tilt:s.actor.root.rotation.z,heavy:s.heavy,age:s.age,y:s.actor.root.position.y,state:s.state,cigaretteVisible:s.actor.cigarette.visible,smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).length}))})};
 home();$('#start').disabled=false;$('#start').textContent='开打';show('#loading-note',false);requestAnimationFrame(frame);

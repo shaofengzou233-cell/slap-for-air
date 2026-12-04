@@ -89,20 +89,50 @@ export class DomeEnding{
   });
   this.grips=this.handles.map(()=>new T.Vector3());
 
-  this.puffs=[-1,1].map(side=>{
-   const puff=new T.Mesh(new T.TorusGeometry(.20,.052,6,20),new T.MeshBasicMaterial({
-    color:'#eef8fb',transparent:true,opacity:0,depthWrite:false,
-   }));
-   puff.renderOrder=2;
-   this.root.add(puff);
-   return {puff,side};
+  const smokeGeometry=new T.PlaneGeometry(1,1);
+  this.smokeOpacity=new T.InstancedBufferAttribute(new Float32Array(24),1);
+  smokeGeometry.setAttribute('puffOpacity',this.smokeOpacity);
+  const smokeMaterial=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,
+   vertexShader:`
+    attribute float puffOpacity;
+    varying vec2 plumeUV;
+    varying float opacity;
+    void main(){
+     plumeUV=uv;
+     opacity=puffOpacity;
+     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);
+    }`,
+   fragmentShader:`
+    varying vec2 plumeUV;
+    varying float opacity;
+    float lobe(vec2 point,vec2 centre,float size){
+     return 1.0-smoothstep(size*.12,size,length(point-centre));
+    }
+    void main(){
+     float cloud=max(lobe(plumeUV,vec2(.42,.47),.42),lobe(plumeUV,vec2(.62,.56),.34));
+     cloud=max(cloud,lobe(plumeUV,vec2(.47,.66),.31));
+     vec3 ash=mix(vec3(.34,.40,.43),vec3(.89,.93,.94),cloud);
+     gl_FragColor=vec4(ash,cloud*opacity);
+     #include <colorspace_fragment>
+    }`,
   });
+  this.smoke=new T.InstancedMesh(smokeGeometry,smokeMaterial,24);
+  this.smoke.count=0;
+  this.smoke.renderOrder=2;
+  this.smoke.frustumCulled=false;
+  this.dome.add(this.smoke);
+  this.smokeContained=true;
+  this.smokeRotation=new T.Quaternion();
+
  }
 
  reset(){
   this.root.visible=false;
   this.ids=[];
   this.landed=false;
+  this.smoke.count=0;
+  this.smokeContained=true;
  }
  begin(ids,z){
   this.ids=[...ids];
@@ -120,7 +150,7 @@ export class DomeEnding{
   }
  }
 
- update(age,reducedMotion){
+ update(age,reducedMotion,camera){
   const {liftStart,land}=DOME_TIMING;
   const wind=T.MathUtils.smoothstep(age,liftStart,land-.24);
   const drop=T.MathUtils.smoothstep(age,land-.26,land);
@@ -151,12 +181,60 @@ export class DomeEnding{
    }
    mesh.instanceMatrix.needsUpdate=true;
   }
-  for(const {puff,side} of this.puffs){
-   const drift=Math.min(1,landedAge*2.2);
-   puff.position.set(side*(2.86+drift*1.05),.70+drift*.31,-.45);
-   puff.rotation.set(.27,side*.40,0);
-   puff.scale.setScalar(1+drift*.55);
-   puff.material.opacity=this.landed&&this.ids.length&&!reducedMotion?.52*(1-drift):0;
+  this.updateSmoke(age,reducedMotion,camera);
+ }
+
+ updateSmoke(age,reducedMotion,camera){
+  const visible=this.landed&&this.ids.length>0;
+  this.smoke.count=0;
+  if(!visible)return;
+  const descentAge=Math.max(0,age-DOME_TIMING.land);
+  const t=reducedMotion?.95:descentAge;
+  const motion=reducedMotion?0:1;
+  const curtain=T.MathUtils.smoothstep(descentAge,0,.44);
+  this.dome.getWorldQuaternion(this.smokeRotation).invert().multiply(camera.quaternion);
+  this.smokeContained=true;
+  const emit=(x,y,z,size,opacity)=>{
+   // Leave a margin for all four billboard corners inside the curved shell.
+   const pad=size*Math.SQRT1_2, height=radius*.63;
+   const ceiling=height*Math.sqrt(1-(pad/radius)**2)-pad;
+   y=Math.max(pad,Math.min(ceiling,y));
+   const horizontal=Math.hypot(x,z);
+   const limit=radius*Math.sqrt(Math.max(0,1-((y+pad)/height)**2))-pad;
+   if(horizontal>Math.max(0,limit)){
+    const scale=Math.max(0,limit)/horizontal;
+    x*=scale;
+    z*=scale;
+   }
+   this.smokeContained&&=Math.hypot((Math.hypot(x,z)+pad)/radius,(y+pad)/height)<=1.002&&y>=pad;
+   const d=this.dummy;
+   d.position.set(x,y,z);
+   d.quaternion.copy(this.smokeRotation);
+   d.scale.setScalar(size);
+   d.updateMatrix();
+   const i=this.smoke.count++;
+   this.smoke.setMatrixAt(i,d.matrix);
+   this.smokeOpacity.setX(i,opacity*curtain);
+  };
+  const sources=Math.min(4,this.ids.length);
+  for(let i=0;i<sources;i++){
+   const index=Math.min(this.ids.length-1,i*3);
+   const slot=slots[index];
+   for(let j=0;j<3;j++){
+    const phase=(.28+t*.61+j/3+i*.23)%1;
+    const sway=Math.sin(phase*6+i)*phase*.23*motion;
+    emit(slot.x*.88+.12+sway,.65+phase*1.06,slot.z*.88-.1-phase*.50,.20+phase*.43,.72*Math.sin(Math.PI*phase));
+   }
   }
+
+  // Separate lobes at the top leave the front row legible through the glass.
+  const swirl=motion*Math.sin(t*12)*Math.exp(-t*3.3);
+  for(let i=0;i<7;i++){
+   const x=(i-3)*.52+.14*Math.sin(t*2+i)*motion+swirl*.38;
+   const z=-1.16+Math.sin(i*1.7)*.40+swirl*.24;
+   emit(x,1.81+Math.sin(i*1.6)*.17,z,.80+(i%3)*.12,.46+(i%3)*.04);
+  }
+  this.smoke.instanceMatrix.needsUpdate=true;
+  this.smokeOpacity.needsUpdate=true;
  }
 }

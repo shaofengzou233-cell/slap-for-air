@@ -1,17 +1,17 @@
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'8.0-formation-sweep',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
+ version:'9.0-rhythm-palms',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
  simulationStep:1/120,previewDistance:54,retainBehind:13,
- quick:{prepare:.010,impact:.045,duration:.155,hold:.012},
- heavy:{prepare:.035,impact:.085,duration:.215,hold:.018},
- finale:{prepare:.008,impact:.036,duration:.125,hold:.010},
- combat:{reach:1.48,width:1.1,minDepth:-.55,maxPlanar:1.99,palmTolerance:.33,takeoff:.075},
+ quick:{prepare:.013,impact:.048,duration:.113},
+ heavy:{prepare:.027,impact:.066,duration:.124},
+ finale:{prepare:.012,impact:.045,duration:.113},
+ combat:{reach:1.42,width:1.18,minDepth:-.50,maxPlanar:1.91,palmTolerance:.25,readyDepth:5.6,corridorDrift:.22,takeoff:.075},
  leverage:{distance:1.65,approachGain:1.35,window:.85,forward:.65,maxDepth:8.1,minDepth:2.4,align:.8,validSeconds:1.35,cooldownDistance:2.2},
  camera:{height:11,back:6.5,lookAhead:3,lookHeight:.45,portraitFov:72,landscapeFov:53,lateralFollow:.30},
  smoke:{cycle:3.5,tipSize:.26,puffSize:.52,tipInterval:.17,tipLife:.95,puffInterval:.16,puffLife:.90},
- generation:{motion:.16,motionRate:.85,maxTargetX:6.0,attackReserve:.23,minGapSeconds:.23},
- limits:{sources:16,people:26,smoke:120},
+ generation:{motion:.16,motionRate:.85,maxTargetX:6.0,attackReserve:.119,minGapSeconds:.120},
+ limits:{sources:18,people:28,smoke:120},
 });
 const waitingGroups=[
  {side:-1,d:25,types:['bench','bench','phone']},
@@ -31,10 +31,11 @@ const background=waitingGroups.flatMap(({side,d,types},group)=>types.map((type,i
 export const LEVEL=freeze({id:'qingfeng-seeded-one',length:342.76,shortLength:123.2,finaleStart:272.8,background});
 // Entries are [lateral position, distance within the encounter] in world units.
 export const ENCOUNTERS=freeze([
- {name:'wide-scatter', edge:3, points:[[-3.4,0],[.1,5.2],[2.7,11.3],[5.55,17.6],[3.1,24.7],[-1.8,31.5],[-4.3,39.4],[.55,48.1]]},
- {name:'diagonal-ranks', edge:3, points:[[-4.5,0],[-2.7,4.8],[-.9,10.3],[5.55,17.1],[3.8,23.7],[2.2,29.1],[.6,36.6],[-2.9,47.6]]},
- {name:'staggered-pockets', edge:2, points:[[-3.2,0],[-3.9,4.4],[-5.55,10.1],[-3.35,16.6],[2.9,24.7],[4.15,30.2],[3.15,37.3],[1.6,48.3]]},
- {name:'central-pack', edge:5, points:[[.5,0],[-.6,4.1],[1.1,9.4],[.35,14.2],[-2.6,22.8],[-5.55,30.6],[-3.7,36.7],[-.7,47.7]]},
+ {name:'wide-scatter', edge:5, burst:[1,4], points:[[-3.4,0],[.10,8.5],[.25,10.3],[.50,12.1],[.67,14.0],[5.55,22.3],[2.2,35],[-3.9,47.8]]},
+ {name:'diagonal-ranks', edge:1, burst:[3,6], points:[[-2.7,0],[5.55,9.3],[3.7,17.3],[-1.4,27.7],[-1.02,29.6],[-.66,31.4],[-.32,33.2],[2.9,46.9]]},
+ {name:'staggered-pockets', edge:2, burst:[4,6], points:[[-2.9,0],[-3.7,7.3],[-5.55,15.6],[.3,24.3],[3.1,33.0],[3.2,34.9],[3.06,36.7],[-2.4,48.4]]},
+ {name:'central-pack', edge:6, burst:[1,3], points:[[2.8,0],[.40,8.7],[.24,10.5],[-.1,12.4],[-2.4,20.4],[-3.3,29.0],[-5.55,38.3],[-.70,48.2]]},
+
 ]);
 export function normalizeSeed(seed){const n=Number(seed);return Number.isFinite(n)?(n>>>0):1;}
 export function rng(seed){let a=normalizeSeed(seed);return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -46,10 +47,14 @@ export function layoutIssues(targets){
   const target=targets[i], previous=targets[i-1];
   const approachX=target.corridorX??target.x;
   if(Math.abs(target.x)+target.motion>g.maxTargetX||Math.abs(approachX)>TUNING.laneLimit)issues.push(target.id+':boundary');
-  if(target.finale&&Math.abs(target.x-approachX)>=TUNING.combat.width)issues.push(target.id+':lane reach');
+  if(target.finale&&Math.abs(target.x-approachX)+TUNING.combat.corridorDrift>=TUNING.combat.width)issues.push(target.id+':lane reach');
   if(TUNING.previewDistance/runSpeed(target.d)<3.5)issues.push(target.id+':preview');
   if(!previous)continue;
-  const seconds=(target.d-previous.d)/Math.max(runSpeed(target.d),runSpeed(previous.d));
+  // Opposite palms can connect in the same simulation step inside one corridor.
+  const oppositePair=target.finale&&previous.finale&&target.group===previous.group&&target.row!==previous.row;
+  const previousSameHand=target.finale?targets.slice(0,i).reverse().find(t=>t.group===target.group&&t.row===target.row):null;
+  if(oppositePair&&!previousSameHand)continue;
+  const seconds=(target.d-(previousSameHand??previous).d)/Math.max(runSpeed(target.d),runSpeed(previous.d));
   const lateralDistance=Math.abs(approachX-(previous.corridorX??previous.x))+target.motion+previous.motion;
   if(seconds<g.minGapSeconds||seconds<lateralDistance/TUNING.lateralSpeed+g.attackReserve)issues.push(target.id+':window');
  }
@@ -63,32 +68,29 @@ export function course(short=false,seed=1){
  const choices=[...ENCOUNTERS], families=[];
  for(let index=0;index<4;index++){
   const [pattern]=choices.splice(pick(choices.length),1);
-  const mirror=rand()<.5?-1:1, start=33+index*59.4+jitter(2.4);
+  const mirror=rand()<.5?-1:1, start=32+index*59.4+jitter(1.5);
   families.push(pattern.name);
   for(const [i,[x,d]] of pattern.points.entries()){
    const hard=i===pattern.edge;
-   const variation=hard?jitter(.25):jitter(.7);
-   raw.push({x:mirror*(x+variation),d:start+d+jitter(.66),section:pattern.name,hard,
+   const burst=i>=pattern.burst[0]&&i<=pattern.burst[1];
+   const variation=hard?jitter(.25):jitter(burst?.21:.7);
+   raw.push({x:mirror*(x+variation),d:start+d+jitter(burst?.11:.40),section:pattern.name,hard,burst:burst?index:null,
     motion:hard&&index%2===1?TUNING.generation.motion:0});
   }
  }
 
- // Alternating rows inside a group, but the three group centres appear in shuffled order.
- // Each entrance is separated from the previous group to allow active steering.
+ // True paired rows and staggered rows interleave. Keep groups far enough apart to steer.
  const centres=[-3.1,.42,3.1];
- 
- const longGroup=pick(3);
- let nextStart=276.2;
+ const entries=[276.6,295.9,317.1];
+ const schedules=[[0,0,4.12,5.6,9.0,13.45],[0,.48,4.1,6.4,10.1,13.6],[0,0,3.7,6.1,9.7,13.25]];
  for(let group=0;group<3;group++){
   const [centre]=centres.splice(pick(centres.length),1);
-  const corridorX=centre+jitter(.16), count=group===longGroup?6:4;
-  const startSide=rand()<.5?-1:1, halfWidth=.89+jitter(.065);
-  for(let i=0;i<count;i++){
+  const corridorX=centre+jitter(.18), startSide=rand()<.5?-1:1;
+  const width=.79+jitter(.05), start=entries[group]+jitter(.7);
+  for(const [i,gap] of schedules[group].entries()){
    const row=i%2===0?startSide:-startSide;
-   raw.push({x:corridorX+row*halfWidth,d:nextStart+i*3.55+jitter(.08),
-    motion:0,section:'finale',finale:true,group,corridorX,row});
+   raw.push({x:corridorX+row*width,d:start+gap,motion:0,section:'finale',finale:true,group,corridorX,row});
   }
-  nextStart+=count*3.55+3.25+jitter(.8);
  }
  const targets=raw.map((target,i)=>({...target,id:'s'+String(i+1).padStart(2,'0'),z:TUNING.startZ-target.d,
   type:'normal',phase:rand()*TUNING.smoke.cycle,pose:pick(3),fall:pick(3),finale:!!target.finale}));

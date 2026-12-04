@@ -1,5 +1,5 @@
 import * as T from './vendor/three.r170.min.js';
-import {TUNING} from './pace-config.js?v=8.0.0';
+import {TUNING} from './pace-config.js?v=9.0.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -106,7 +106,7 @@ export class Actor{
   arm.shoulder.quaternion.setFromUnitVectors(down,elbow.clone().normalize());
   const lowerDir=wrist.sub(elbow).normalize().applyQuaternion(arm.shoulder.quaternion.clone().invert());arm.elbow.quaternion.setFromUnitVectors(down,lowerDir);arm.wrist.rotation.set(.1,0,0);
  }
- pose(time,{run=0,lean=0,prepared=0,prepSide=1,attack=null,target=null,affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
+ pose(time,{run=0,lean=0,ready=0,swings=[],affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
   const phase=time*(run>1.1?17:14),walk=Math.sin(phase)*Math.min(1,run);
   this.body.scale.set(1,1,1);
   this.rig.position.set(0,run*Math.abs(Math.sin(phase))*.059,0);this.rig.rotation.set(0,0,-lean*.075);this.body.rotation.set(run>1.1?.19:run*.115,0,0);this.body.position.y=this.hero?1.03:.85;this.head.rotation.set(0,0,0);
@@ -127,8 +127,7 @@ export class Actor{
    if(sit>0){this.body.position.y-=.33*sit;for(const leg of this.legs){leg.hip.position.y=.85-.33*sit;leg.hip.rotation.x=-Math.PI/2*sit;leg.knee.rotation.x=Math.PI/2*sit;}}
   }
   if(staff){this.arms[0].shoulder.rotation.set(-.7,0,.75);this.arms[0].elbow.rotation.x=-.5;this.arms[1].shoulder.rotation.set(-1.15,0,-.25);this.arms[1].elbow.rotation.x=-.5;this.head.rotation.x=.05*Math.sin(time*2);}
-  if(prepared&&!attack){const arm=this.arms[prepSide>0?1:0];this.body.rotation.y=-prepSide*.33*prepared;arm.shoulder.rotation.set(.5*prepared,0,-prepSide*.85*prepared);arm.elbow.rotation.x=-.9;this.head.rotation.y=prepSide*.2*prepared;}
-  if(attack&&target)this.sweepPalm(attack,target);
+  if(this.hero&&(ready>0||swings.some(Boolean)))this.posePalms(ready,swings);
   if(hitAge>=0){const k=hitAge<.07?Math.sin(hitAge/.07*Math.PI/2):Math.exp(-(hitAge-.07)*3.3),bodyK=T.MathUtils.smoothstep(hitAge,0,.11)*k;this.body.scale.set(1+bodyK*.10,1-bodyK*.10,1);this.head.rotation.z=-hitSide*k*(heavy?.47:.26);this.head.rotation.y=hitSide*k*.28;this.body.rotation.z=-hitSide*bodyK*(heavy?.38:.19);this.body.rotation.x=-bodyK*.13;for(const arm of this.arms){arm.shoulder.rotation.z=arm.side*(.2+bodyK*.8);arm.elbow.rotation.x=-.4;}for(const leg of this.legs){leg.hip.rotation.x=hitAge>.105?Math.sin(hitAge*9)*.35:0;}}
  }
  gripDome(time,grips,weight){
@@ -141,36 +140,58 @@ export class Actor{
    arm.wrist.rotation.x=-.62;
   }
  }
- sweepPalm(attack,target){
-  const {age,impact,duration,prepare,heavy,side,armSide}=attack;
-  const arm=this.arms[armSide>0?1:0];
-  const sweep=T.MathUtils.smoothstep(age,prepare,impact);
-  const back=T.MathUtils.smoothstep(age,impact,impact+(duration-impact)*.42);
-  const recover=T.MathUtils.smoothstep(age,impact+(duration-impact)*.29,duration);
+ posePalms(ready,swings){
   this.root.updateMatrixWorld(true);
-  const relaxed=arm.wrist.getWorldPosition(new T.Vector3());
-  const relaxedRotation=arm.wrist.getWorldQuaternion(new T.Quaternion());
-  this.body.rotation.y=side*(.25-.52*sweep)*(1-recover)*(heavy?1.4:1);
+  const relaxed=this.arms.map(arm=>({
+   position:arm.wrist.getWorldPosition(new T.Vector3()),
+   rotation:arm.wrist.getWorldQuaternion(new T.Quaternion()),
+  }));
+  const twists=swings.reduce((turn,attack)=>turn+(attack
+   ?attack.side*Math.sin(Math.PI*attack.age/attack.duration)*.27:0),0);
+  this.body.rotation.y+=twists;
   this.root.updateMatrixWorld(true);
-
-  // Hand face points out along the sweep. Its fingers stay forward and slightly up.
-  const face=new T.Vector3(side*.88,.19,-.38).normalize();
-  const up=new T.Vector3(0,-.46,.89);
-  up.addScaledVector(face,-up.dot(face)).normalize();
-  const across=new T.Vector3().crossVectors(up,face);
-  const orientation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(across,up,face));
-  const palmOffset=new T.Vector3(0,-.18,.04).multiplyScalar(arm.hand.scale.y*this.root.scale.x).applyQuaternion(orientation);
-  const contact=target.clone();
-  const wind=contact.clone();
-  wind.x=this.root.position.x-side*.36;
-  wind.z=this.root.position.z-.22;
-  const palm=wind.lerp(contact,sweep);
-  palm.x+=side*.57*back;
-  const wrist=palm.sub(palmOffset).lerp(relaxed,recover);
-  this.solveArm(arm,this.body.worldToLocal(wrist));
-  arm.elbow.updateWorldMatrix(true,false);
-  arm.wrist.quaternion.copy(arm.elbow.getWorldQuaternion(new T.Quaternion()).invert()
-   .multiply(orientation.slerp(relaxedRotation,recover)));
+  const {x,y,z}=this.root.position;
+  for(const [index,arm] of this.arms.entries()){
+   // The hero faces -Z. Model-right is world-left after the root turns.
+   const side=-arm.side, attack=swings[side<0?0:1];
+   const angle=attack?T.MathUtils.smoothstep(attack.age,attack.prepare,attack.impact):0;
+   const normalX=side*T.MathUtils.lerp(.62,.86,angle);
+   const normalZ=T.MathUtils.lerp(.78,-.40,angle);
+   const orientation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
+    new T.Vector3(-normalZ,0,normalX).normalize(),
+    new T.Vector3(0,-1,0),
+    new T.Vector3(normalX,0,normalZ).normalize(),
+   ));
+   const readyPalm=new T.Vector3(x+side*.71,y+1.57,z-.23);
+   const desired=readyPalm.clone();
+   let blend=ready;
+   if(attack){
+    const target=attack.contact??attack.targetPoint;
+    const tuck=T.MathUtils.smoothstep(attack.age,0,attack.prepare);
+    const recover=T.MathUtils.smoothstep(attack.age,attack.impact+.016,attack.duration);
+    const follow=T.MathUtils.smoothstep(attack.age,attack.impact,attack.impact+.026);
+    const wind=new T.Vector3(target.x-side*.50,target.y,z-.33);
+    desired.lerp(wind,tuck).lerp(target,angle);
+    desired.x+=side*.28*follow*(1-recover);
+    desired.lerp(readyPalm,recover);
+    blend=1-(1-ready)*recover;
+   }
+   const palmOffset=new T.Vector3(0,-.18,.04)
+    .multiplyScalar(arm.hand.scale.y*this.root.scale.x).applyQuaternion(orientation);
+   const wrist=relaxed[index].position.clone().lerp(desired.sub(palmOffset),blend);
+   this.solveArm(arm,this.body.worldToLocal(wrist));
+   arm.elbow.updateWorldMatrix(true,false);
+   orientation.slerp(relaxed[index].rotation,1-blend);
+   arm.wrist.quaternion.copy(arm.elbow.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation));
+  }
+ }
+ palmPose(){
+  this.root.updateMatrixWorld(true);
+  return this.arms.map(arm=>{
+   const palm=arm.hand.localToWorld(new T.Vector3(0,-.18,.04));
+   const tip=arm.hand.localToWorld(new T.Vector3(0,-.43,.04));
+   return {side:-arm.side,palm:palm.toArray(),fingerUp:tip.sub(palm).normalize().y};
+  });
  }
  smokingPose(time,phase=0,style=0){
   const cycle=((time+phase)%TUNING.smoke.cycle)/TUNING.smoke.cycle;this.smokePhase=cycle;
