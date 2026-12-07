@@ -1,11 +1,12 @@
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'12.3-single-jar',speed:12.5,finaleSpeed:15,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
+ version:'12.4-finale-boost',speed:12.5,finaleSpeed:18.5,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
  simulationStep:1/120,previewDistance:54,retainBehind:13,
  quick:{prepare:.013,impact:.048,duration:.113},
  heavy:{prepare:.027,impact:.066,duration:.124},
- finale:{prepare:.012,impact:.045,duration:.113},
+ finale:{prepare:.010,impact:.038,duration:.095},
+ boost:{rampDistance:3.35,runEffort:.29,cadence:19.3,cueTime:.29},
  combat:{reach:1.51,width:1.18,minDepth:-.50,maxPlanar:1.91,palmTolerance:.25,readyDepth:5.6,corridorDrift:.22,takeoff:.075},
  leverage:{distance:1.65,approachGain:1.35,window:.85,forward:.65,maxDepth:8.1,minDepth:2.4,align:.8,validSeconds:1.35,cooldownDistance:2.2},
  camera:{height:11,back:6.5,lookAhead:3,lookHeight:.45,portraitFov:72,landscapeFov:53,lateralFollow:.30},
@@ -43,7 +44,14 @@ export const ENCOUNTERS=freeze([
 ]);
 export function normalizeSeed(seed){const n=Number(seed);return Number.isFinite(n)?(n>>>0):1;}
 export function rng(seed){let a=normalizeSeed(seed);return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-export function runSpeed(distance,short=false){return !short&&distance>=LEVEL.finaleStart?TUNING.finaleSpeed:TUNING.speed;}
+export function boostProgress(distance,short=false){
+ if(short)return 0;
+ const t=Math.max(0,Math.min(1,(distance-LEVEL.finaleStart)/TUNING.boost.rampDistance));
+ return t*t*(3-2*t);
+}
+export function runSpeed(distance,short=false){
+ return TUNING.speed+(TUNING.finaleSpeed-TUNING.speed)*boostProgress(distance,short);
+}
 
 export function layoutIssues(targets){
  const issues=[], g=TUNING.generation;
@@ -52,7 +60,7 @@ export function layoutIssues(targets){
   const approachX=target.corridorX??target.x;
   if(Math.abs(target.x)+target.motion>g.maxTargetX||Math.abs(approachX)>TUNING.laneLimit)issues.push(target.id+':boundary');
   if(target.finale&&Math.abs(target.x-approachX)+TUNING.combat.corridorDrift>=TUNING.combat.width)issues.push(target.id+':lane reach');
-  if(TUNING.previewDistance/runSpeed(target.d)<3.5)issues.push(target.id+':preview');
+  if(TUNING.previewDistance/runSpeed(target.d)<(target.finale?2.8:3.5))issues.push(target.id+':preview');
   if(!previous)continue;
   // Opposite palms can connect in the same simulation step inside one corridor.
   const oppositePair=target.finale&&previous.finale&&target.group===previous.group&&target.row!==previous.row;
@@ -61,7 +69,8 @@ export function layoutIssues(targets){
   const seconds=(target.d-(previousSameHand??previous).d)/Math.max(runSpeed(target.d),runSpeed(previous.d));
   const lateralDistance=Math.abs(approachX-(previous.corridorX??previous.x))+target.motion+previous.motion;
   const steeringReserve=!target.finale&&lateralDistance>3.8?.06:0;
-  if(seconds<g.minGapSeconds||seconds<lateralDistance/TUNING.lateralSpeed+g.attackReserve+steeringReserve)issues.push(target.id+':window');
+  const recoveryReserve=target.finale?TUNING.finale.duration+.015:g.attackReserve;
+  if(seconds<g.minGapSeconds||seconds<lateralDistance/TUNING.lateralSpeed+recoveryReserve+steeringReserve)issues.push(target.id+':window');
  }
  return issues;
 }

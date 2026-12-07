@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=12.3.1';
-import {TUNING,LEVEL} from './pace-config.js?v=12.3.1';
+import {Actor} from './actors.js?v=12.4.0';
+import {TUNING,LEVEL} from './pace-config.js?v=12.4.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -119,7 +119,18 @@ export class World{
   this.sign(signs,'3','站台',.80,.88,1.2,5.05,-12,'#525eaa','#f4f5f5',180);
   this.sign(signs,'G060   清风东 — 晴川','08车     请按蓝色地标候车',4.2,.75,-.9,5.0,-31,'#25343f','#d5e6c6',67);
   for(let i=0;i<8;i++){const s=signs.clone(true);s.position.z=-i*48;this.stage.add(s);}
-  const boost=new T.Group();for(const z of [-261.4,-265.8,-270.2])for(const side of [-1,1]){const a=box(boost,side*.55,.055,z,.10,.025,1.35,'#36b8b0');a.rotation.y=side*.85;}mergeColored(boost);this.stage.add(boost);
+  const boost=new T.Group();
+  boost.position.z=TUNING.startZ-LEVEL.finaleStart;
+  box(boost,0,.052,0,8.24,.017,.082,'#38a6aa');
+  for(const x of [-3,-1.5,0,1.5,3]){
+   for(const side of [-1,1]){
+    const arrow=box(boost,x+side*.24,.061,.34,.139,.015,.68,'#51c8bd');
+    arrow.rotation.y=side*.72;
+   }
+  }
+  this.boostMarker=mergeColored(boost);
+  this.boostMarker.material=new T.MeshBasicMaterial({vertexColors:true,color:'#edf8f6'});
+  this.stage.add(boost);
   this.finishSign=this.sign(this.stage,'清风东站','QINGFENG EAST',4.5,.9,0,5.1,-155,'#31565a','#f0f4f2',78);
   this.lookBackSign=this.sign(this.stage,'清风东站','QINGFENG EAST',4.1,.82,0,3.7,-155,'#31565a','#f0f4f2',82);
   this.lookBackSign.rotation.y=Math.PI;
@@ -226,6 +237,10 @@ export class World{
   effect.mesh.visible=true;
   this.cameraKick=T.MathUtils.clamp(this.cameraKick+side*.087,-.087,.087);
  }
+ lightBoost(strength){
+  this.boostMarker.material.color.setRGB(.85+.36*strength,.94+.29*strength,.92+.33*strength);
+ }
+
  cullActors(){
   this.camera.updateMatrixWorld();
   this.viewProjection.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);

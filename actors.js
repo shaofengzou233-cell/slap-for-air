@@ -1,6 +1,6 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=12.3.1';
-import {TUNING} from './pace-config.js?v=12.3.1';
+import {makeHeroSurface} from './hero-surface.js?v=12.4.0';
+import {TUNING} from './pace-config.js?v=12.4.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -155,10 +155,12 @@ export class Actor{
   arm.shoulder.quaternion.setFromUnitVectors(down,elbow.clone().normalize());
   const lowerDir=wrist.sub(elbow).normalize().applyQuaternion(arm.shoulder.quaternion.clone().invert());arm.elbow.quaternion.setFromUnitVectors(down,lowerDir);arm.wrist.rotation.set(.1,0,0);
  }
- pose(time,{run=0,lean=0,ready=0,swings=[],affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
-  const phase=time*(run>1.1?17:14),walk=Math.sin(phase)*Math.min(1,run);
+ pose(time,{run=0,stridePhase,lean=0,ready=0,swings=[],affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
+  const phase=stridePhase??time*(run>1.1?17:14);
+  const walk=Math.sin(phase)*Math.min(1,run);
+  const pitch=stridePhase===undefined?(run>1.1?.19:run*.115):.115+.075*(run-1)/TUNING.boost.runEffort;
   this.body.scale.set(1,1,1);
-  this.rig.position.set(0,run*Math.abs(Math.sin(phase))*.059,0);this.rig.rotation.set(0,0,-lean*.075);this.body.rotation.set(run>1.1?.19:run*.115,0,0);this.body.position.y=this.hero?1.03:.85;this.head.rotation.set(0,0,0);
+  this.rig.position.set(0,run*Math.abs(Math.sin(phase))*.059,0);this.rig.rotation.set(0,0,-lean*.075);this.body.rotation.set(pitch,0,0);this.body.position.y=this.hero?1.03:.85;this.head.rotation.set(0,0,0);
   for(const leg of this.legs){leg.hip.rotation.set(walk*.52*leg.side,0,0);leg.knee.rotation.x=Math.max(0,-walk*leg.side)*.62;}
   for(const arm of this.arms){arm.shoulder.rotation.set(-walk*.57*arm.side,0,arm.side*(this.hero?.41:.08));arm.elbow.rotation.set(this.hero?-.38-Math.max(0,walk*arm.side)*.30:-.28,0,0);arm.wrist.rotation.set(this.hero?.55:0,this.hero?arm.side*.25:0,0);}
   if(this.cigarette?.visible){this.smokingPose(time,0);}
