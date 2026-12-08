@@ -1,14 +1,14 @@
-import {segmentedFinale} from './finale-patterns.js?v=13.12.0';
-import {TUNING, LEVEL, rng} from './pace-config.js?v=13.12.0';
-import {thirdCourse,walkingPosition} from './third-course.js?v=13.12.0';
-import {seatIsland} from './obstacles.js?v=13.12.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.12.0';
+import {segmentedFinale} from './finale-patterns.js?v=13.12.1';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=13.12.1';
+import {thirdCourse,walkingPosition} from './third-course.js?v=13.12.1';
+import {seatIsland} from './obstacles.js?v=13.12.1';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.12.1';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
-  3:{name:'第三关', title:'迎面交汇', description:'赶上前面步行的队伍，再切到横穿人群前方。', hint:'朝队伍将要到的位置切入', gates:[4700,7600,10800], boost:LEVEL.finaleStart},
-  4:{name:'第四关', title:'坡道接力', description:'顺着缓坡上行，出坡前选好下一掌的位置。', hint:'坡道可直接跑过，提前选出坡方向', gates:[4100,6700,8200], boost:191},
-  5:{name:'第五关', title:'连续机会', description:'绕椅、接移动小群，再接一轮双排。', hint:'边缘目标可以放过，留出下一次走位', gates:[4300,6500,7900], boost:208},
+  3:{name:'第三关', title:'迎面交汇', description:'赶上前面步行的队伍，再切到横穿人群前方。', hint:'朝队伍将要到的位置切入', gates:[4700,9400,11500], boost:LEVEL.finaleStart},
+  4:{name:'第四关', title:'坡道接力', description:'顺着缓坡上行，出坡前选好下一掌的位置。', hint:'坡道可直接跑过，提前选出坡方向', gates:[4100,7500,8500], boost:191},
+  5:{name:'第五关', title:'连续机会', description:'绕椅、接移动小群，再接一轮双排。', hint:'边缘目标可以放过，留出下一次走位', gates:[4300,7300,8200], boost:208},
 });
 
 export const RAMP = Object.freeze({ start:29, up:10.8, deck:16.2, down:10.8, height:1.02 });

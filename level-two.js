@@ -1,6 +1,6 @@
-import {segmentedFinale} from './finale-patterns.js?v=13.12.0';
-import {TUNING,LEVEL,rng} from './pace-config.js?v=13.12.0';
-import {binObstacle,seatIsland} from './obstacles.js?v=13.12.0';
+import {segmentedFinale} from './finale-patterns.js?v=13.12.1';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=13.12.1';
+import {binObstacle,seatIsland} from './obstacles.js?v=13.12.1';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
 export const LEVEL_TWO_RECORD = 'air-level-two-short-bench-v4';
@@ -8,7 +8,7 @@ export const LEVEL_TWO_BOOST = Object.freeze({maxSpeed:22.4,rampDistance:2.85,ru
 export const LEVEL_TWO_BURST = Object.freeze({prepare:.008,impact:.033,duration:.080});
 export const POINTS_PER_HIT = 100;
 // Set from live touch routes with pursuit and room to use the environmental escapes.
-export const STAR_THRESHOLDS = Object.freeze([6200,8600,9700]);
+export const STAR_THRESHOLDS = Object.freeze([6200,9000,10100]);
 export const SLICE_LENGTH = 140;
 
 export function levelTwoResult(hits) {
