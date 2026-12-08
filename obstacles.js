@@ -6,7 +6,11 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function binObstacle(id, x, d, startZ) {
  const {halfX,halfZ,corner,scale}=BIN;
- return {id,x,d,z:startZ-d,halfX:halfX*scale,halfZ:halfZ*scale,corner:corner*scale,scale};
+ return {id,kind:'bin',x,d,z:startZ-d,halfX:halfX*scale,halfZ:halfZ*scale,corner:corner*scale,scale};
+}
+
+export function seatIsland(id,d,startZ,halfZ) {
+ return {id,kind:'seat',x:0,d,z:startZ-d,halfX:1.04,halfZ,corner:.16};
 }
 
 function rectangleEntry(x,z,dx,dz,hx,hz) {

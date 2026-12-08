@@ -1,12 +1,12 @@
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.1.0';
-import {sweptHand} from './contact.js?v=13.1.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=13.1.0';
-import {World,T} from './world.js?v=13.1.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.1.0';
-import {CHEER_WAV} from './cheer-sample.js?v=13.1.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.1.0';
-import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.1.0';
-import {levelTwoCourse,levelTwoResult,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,STAR_THRESHOLDS} from './level-two.js?v=13.1.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.2.0';
+import {sweptHand} from './contact.js?v=13.2.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=13.2.0';
+import {World,T} from './world.js?v=13.2.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.2.0';
+import {CHEER_WAV} from './cheer-sample.js?v=13.2.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.2.0';
+import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.2.0';
+import {levelTwoCourse,levelTwoResult,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,STAR_THRESHOLDS} from './level-two.js?v=13.2.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 const dome=new DomeEnding(world,Math.max(course(false,1).targets.length,levelTwoCourse().targets.length));
@@ -143,19 +143,19 @@ function updateLevelUI(){
  const label='清风东站 · '+(second?'第二关':'第一关');
  $('#home-level-label').textContent=label;
  $('#result-level-label').textContent=label;
- $('#home-description').innerHTML=second?'先看人群，再挑路线。<br><strong>绕开垃圾桶，攒分拿星。</strong>':'左右走位，一路扇过去。<br><strong>直臂横扇 · 对准双排。</strong>';
+ $('#home-description').innerHTML=second?'观察座椅两侧的人群。<br><strong>选一侧通过，再汇回站台。</strong>':'左右走位，一路扇过去。<br><strong>直臂横扇 · 对准双排。</strong>';
  $('#home-instruction').innerHTML=second
   ?'<b>绕过障碍，击打得分。</b><br>'+STAR_THRESHOLDS[0]+' 分即可通关 · 每个烟源 100 分'
   :'<b>靠近抽烟的人，自动挥掌。</b><br>左右拖动 · 不用点选目标';
  $('#start').textContent=second?'开始第二关':'开打';
- $('#steer-hint').textContent=second?'左右拖动，从桶的两侧绕行':'左右拖动 · 靠近自动挥掌';
+ $('#steer-hint').textContent=second?'左右拖动，绕开座椅和垃圾桶':'左右拖动 · 靠近自动挥掌';
  $('#again').textContent=second?'重试本关':'再试这局';
  $('#new-round').textContent=second?'换个布局':'换个队形';
  $('#back-home').textContent=second?'返回选关':'返回入口';
  $('#quit').textContent=second?'返回选关':'返回入口';
  show('#next-level',false);
  for(const id of ['#score-counter','#result-two'])show(id,second);
- for(const id of ['#dev-settings','#hit-counter','#route-progress','#result-one','#clear-badge','#share','#save-card'])show(id,!second);
+ for(const id of ['#dev-settings','#hit-counter','#route-progress','#result-one','#clear-badge','#share','#save-card','#result-note'])show(id,!second);
 }
 function setLevel(selected){
  seeds[level]=seed;
@@ -232,9 +232,7 @@ function result(){
  $('#final-stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
  $('#star-heading').textContent=stars?starNames[stars-1]+'通关':'未通关';
  $('#star-gap').textContent=next?`距离${starNames[stars]}还差 ${next} 分`:'';
- $('#record-line').textContent=record?`最高纪录 ${record.score} 分 · ${record.hits} 个烟源`:'';
- show('#record-line',stars===3&&!!record);
- $('#result-note').textContent=`${round.elapsed.toFixed(1)} 秒 · 布局 ${layout.number}（${seed}）`+(bestCombo>1?` · ${bestCombo} 连击`:'');
+
 }
 $('#next-level').onclick=()=>{
  if(round.state!=='result'||level!==1||short)return;
@@ -470,14 +468,15 @@ function moveRunner(step){
   const clearance=bin.halfX+RUNNER_RADIUS+.07;
   const onChosenSide=(steerX-bin.x)*side>clearance;
   const newDirection=Math.abs(steerX-detour.originalGoal)>.3&&player.z>bin.z+bin.halfZ+RUNNER_RADIUS-.02;
-  if(player.z<bin.z-bin.halfZ-RUNNER_RADIUS||onChosenSide||newDirection)detour=null;
+  const pastSeatFront=bin.kind==='seat'&&player.z<bin.z+bin.halfZ-.03;
+  if(player.z<bin.z-bin.halfZ-RUNNER_RADIUS||pastSeatFront||onChosenSide||newDirection)detour=null;
   else next.x=player.x+clamp(bin.x+side*clearance-player.x,-7.5*step,7.5*step);
  }
  const {position,touched}=slidePastBins(player,next,layout.obstacles);
  if(touched&&blockedLast!==touched){
-  events.push({kind:'bin-contact',bin:touched.id,time:round.elapsed,distance:round.distance});
+  events.push({kind:touched.kind==='seat'?'seat-contact':'bin-contact',bin:touched.id,time:round.elapsed,distance:round.distance});
   const aim=steerX-touched.x;
-  if(!detour){
+  if(!detour&&(touched.kind!=='seat'||player.z>=touched.z+touched.halfZ-.03)){
    const offset=position.x-touched.x;
    const side=Math.abs(offset)>touched.halfX-touched.corner?Math.sign(offset):Math.sign(aim)||Math.sign(offset)||1;
    detour={bin:touched,side,originalGoal:steerX};
@@ -546,7 +545,7 @@ window.airGame={snapshot:()=>({version:TUNING.version,state:round.state,variant,
  bestCombo,record:level===2?readLevelTwoRecord(store.get(LEVEL_TWO_RECORD)):null,
  smokeGroups:[],station:world.stage.id,visibleHitActors:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,node:s.actor.root.id,position:s.actor.root.position.toArray()})),
  onscreenSmokeGroups:world.bins.filter(bin=>bin.visible).map(bin=>{const v=bin.position.clone().add(new T.Vector3(0,.8,0)).project(world.camera);return {x:(1+v.x)*.5,y:(1-v.y)*.5};}),
- settings:TUNING,elapsed:round.elapsed,distance:round.distance,player:{...player,screenX:(()=>{const v=new T.Vector3(player.x,1,player.z).project(world.camera);return (v.x+1)/2;})()},steerX,dragging:!!drag,hits:round.hits,total:layout.targets.length,clearedIds:[...round.cleared],heavyHits:round.heavyHits,missed:round.missed,firstHitSeconds:firstHit,leverage:leverage.token?{...leverage.token}:null,attack:swings.some(Boolean),ready,swings:swings.map(a=>a?{side:a.side,age:a.age,impact:a.impact}:null),palms:world.hero.palmPose(),events:[...events],actors:world.actors.length,maxActors,maxSources,maxDraws,drawCalls:world.renderer.info.render.calls,triangles:world.renderer.info.render.triangles,geometryCount:world.renderer.info.memory.geometries,textureCount:world.renderer.info.memory.textures,frameMs:frameTimes.slice(-500),hero:{screenHeight:(()=>{world.hero.root.updateMatrixWorld(true);const top=world.hero.root.localToWorld(new T.Vector3(0,2.22,0)).project(world.camera),bottom=world.hero.root.localToWorld(new T.Vector3(0,0,0)).project(world.camera);return Math.abs(top.y-bottom.y)/2;})(),skinnedArms:world.hero.surface.isSkinnedMesh},targets:sources.filter(s=>s.active).map(s=>({id:s.id,worldX:s.x,worldZ:s.z,onScreen:(()=>{const p=new T.Vector3(s.x,1.4,s.z).project(world.camera);return Math.abs(p.x)<.95&&Math.abs(p.y)<.91;})(),depth:player.z-s.z,finale:s.finale,hard:s.hard,motion:s.motion,corridorX:s.corridorX,slope:s.slope,group:s.group,row:s.row})),background:background.map(b=>({id:b.id,kind:b.type,smoking:!!b.actor.cigarette})),smokers:sources.filter(s=>s.active).map(smokingSnapshot),responses:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,fall:s.fall,side:s.side,displacement:s.actor.root.position.x-s.startX,tilt:s.actor.root.rotation.z,heavy:s.heavy,age:s.age,y:s.actor.root.position.y,state:s.state,cigaretteVisible:s.actor.cigarette.visible,smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).length}))})};
+ settings:TUNING,elapsed:round.elapsed,distance:round.distance,player:{...player,screenX:(()=>{const v=new T.Vector3(player.x,1,player.z).project(world.camera);return (v.x+1)/2;})()},steerX,dragging:!!drag,hits:round.hits,total:layout.targets.length,clearedIds:[...round.cleared],heavyHits:round.heavyHits,missed:round.missed,firstHitSeconds:firstHit,leverage:leverage.token?{...leverage.token}:null,attack:swings.some(Boolean),ready,swings:swings.map(a=>a?{side:a.side,age:a.age,impact:a.impact}:null),palms:world.hero.palmPose(),events:[...events],actors:world.actors.length,maxActors,maxSources,maxDraws,drawCalls:world.renderer.info.render.calls,triangles:world.renderer.info.render.triangles,geometryCount:world.renderer.info.memory.geometries,textureCount:world.renderer.info.memory.textures,frameMs:frameTimes.slice(-500),hero:{screenHeight:(()=>{world.hero.root.updateMatrixWorld(true);const top=world.hero.root.localToWorld(new T.Vector3(0,2.22,0)).project(world.camera),bottom=world.hero.root.localToWorld(new T.Vector3(0,0,0)).project(world.camera);return Math.abs(top.y-bottom.y)/2;})(),skinnedArms:world.hero.surface.isSkinnedMesh},targets:sources.filter(s=>s.active).map(s=>({id:s.id,worldX:s.x,worldZ:s.z,onScreen:(()=>{const p=new T.Vector3(s.x,1.4,s.z).project(world.camera);return Math.abs(p.x)<.95&&Math.abs(p.y)<.91;})(),depth:player.z-s.z,finale:s.finale,hard:s.hard,motion:s.motion,corridorX:s.corridorX,slope:s.slope,group:s.group,row:s.row,section:s.section,branch:s.branch})),background:background.map(b=>({id:b.id,kind:b.type,smoking:!!b.actor.cigarette})),smokers:sources.filter(s=>s.active).map(smokingSnapshot),responses:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,fall:s.fall,side:s.side,displacement:s.actor.root.position.x-s.startX,tilt:s.actor.root.rotation.z,heavy:s.heavy,age:s.age,y:s.actor.root.position.y,state:s.state,cigaretteVisible:s.actor.cigarette.visible,smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).length}))})};
 if(query.get('debugContact')==='1'){
  const pack=volumes=>volumes?.map(({name,a,b,r})=>({name,a:a.toArray(),b:b.toArray(),r}))??[];
  window.airGame.contactTrace=()=>({

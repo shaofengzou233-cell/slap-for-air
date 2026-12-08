@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=13.1.0';
-import {TUNING,LEVEL} from './pace-config.js?v=13.1.0';
+import {Actor} from './actors.js?v=13.2.0';
+import {TUNING,LEVEL} from './pace-config.js?v=13.2.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -43,7 +43,7 @@ export class World{
   this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.3:1.5));this.renderer.setSize(innerWidth,innerHeight);this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.0;container.append(this.renderer.domElement);
   this.camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,100);this.scene.add(new T.HemisphereLight('#eaf1f5','#485f72',1.5));const sun=new T.DirectionalLight('#fff3db',1.85);sun.position.set(-8,18,10);this.scene.add(sun);
   this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.widenPlatform();this.addWaitingBenches();this.actors=[];this.props=[];
-  this.bins=[];
+  this.bins=[];this.seatIslands=new Map();
   this.hero=new Actor('hero');this.hero.root.rotation.y=Math.PI;this.scene.add(this.hero.root);
   this.dummy=new T.Object3D();this.zero=new T.Matrix4().makeScale(0,0,0);
   this.smokePool=Array.from({length:TUNING.limits.smoke},()=>({life:0,id:'',pos:new T.Vector3(),velocity:new T.Vector3()}));
@@ -189,19 +189,63 @@ export class World{
   return bin;
  }
 
+ buildSeatIsland({halfX,halfZ,corner}){
+  const island=new T.Group();
+  // The platform plinth follows the same rounded rectangle as its collision.
+  const shape=new T.Shape();
+  shape.moveTo(-halfX+corner,-halfZ);
+  shape.lineTo(halfX-corner,-halfZ);
+  shape.absarc(halfX-corner,-halfZ+corner,corner,-Math.PI*.5,0,false);
+  shape.lineTo(halfX,halfZ-corner);
+  shape.absarc(halfX-corner,halfZ-corner,corner,0,Math.PI*.5,false);
+  shape.lineTo(-halfX+corner,halfZ);
+  shape.absarc(-halfX+corner,halfZ-corner,corner,Math.PI*.5,Math.PI,false);
+  shape.lineTo(-halfX,-halfZ+corner);
+  shape.absarc(-halfX+corner,-halfZ+corner,corner,Math.PI,Math.PI*1.5,false);
+  const base=new T.ExtrudeGeometry(shape,{depth:.16,bevelEnabled:false,curveSegments:4});
+  base.rotateX(-Math.PI*.5);
+  island.add(new T.Mesh(base,mat('#74868f')));
+  const length=2*halfZ-.42;
+  const seats=Math.round(length/1.46),pitch=length/seats;
+  box(island,0,.57,0,.29,1.12,length,'#a0b0b7');
+  for(const side of [-1,1]){
+   box(island,side*.53,.29,0,.75,.29,length,'#758891');
+   for(let i=0;i<seats;i++){
+    const z=-length/2+(i+.5)*pitch;
+    box(island,side*.54,.52,z,.84,.19,pitch-.06,'#678dad');
+    box(island,side*.19,.82,z,.12,.54,pitch-.06,'#7398b5');
+   }
+  }
+  mergeColored(island);
+  return island;
+ }
+
  setObstacles(obstacles){
-  while(this.bins.length<obstacles.length){
+  const bins=obstacles.filter(obstacle=>obstacle.kind==='bin');
+  while(this.bins.length<bins.length){
    const mesh=this.bins.length?this.bins[0].clone(true):this.buildBin();
    this.bins.push(mesh);
    this.stage.add(mesh);
   }
   this.bins.forEach((mesh,i)=>{
-   const obstacle=obstacles[i];
+   const obstacle=bins[i];
    mesh.visible=!!obstacle;
    if(!obstacle)return;
    mesh.position.set(obstacle.x,.032,obstacle.z);
    mesh.scale.setScalar(obstacle.scale);
   });
+  for(const mesh of this.seatIslands.values())mesh.visible=false;
+  for(const obstacle of obstacles){
+   if(obstacle.kind!=='seat')continue;
+   if(!this.seatIslands.has(obstacle.id)){
+    const mesh=this.buildSeatIsland(obstacle);
+    this.seatIslands.set(obstacle.id,mesh);
+    this.stage.add(mesh);
+   }
+   const mesh=this.seatIslands.get(obstacle.id);
+   mesh.visible=true;
+   mesh.position.set(obstacle.x,.032,obstacle.z);
+  }
  }
 
  noSmoking(x,z){

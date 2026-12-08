@@ -1,11 +1,11 @@
-import {TUNING,LEVEL,rng} from './pace-config.js?v=13.1.0';
-import {binObstacle} from './obstacles.js?v=13.1.0';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=13.2.0';
+import {binObstacle,seatIsland} from './obstacles.js?v=13.2.0';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
-export const LEVEL_TWO_RECORD = 'air-level-two-best-v1';
+export const LEVEL_TWO_RECORD = 'air-level-two-seat-forks-v2';
 export const POINTS_PER_HIT = 100;
-// One-side and late-chase touch runs scored 3600 and 6300. Planned routes scored 7800.
-export const STAR_THRESHOLDS = Object.freeze([4000,4800,6500]);
+// Real touch runs scored 4200 on one side, 6400 on a late chase, and 7600–7900 with either planned route.
+export const STAR_THRESHOLDS = Object.freeze([4500,5900,7000]);
 export const SLICE_LENGTH = 140;
 
 export function levelTwoResult(hits) {
@@ -34,35 +34,47 @@ export function levelTwoCourse(seed=17,slice=false) {
    targets.push({d:d+shift,x:side*x,section,pattern,hard});
   }
  };
- const bin=(d,x)=>obstacles.push(binObstacle('bin-'+(obstacles.length+1),x,d,TUNING.startZ));
+ const bin=(d,x)=>obstacles.push(binObstacle('bin-'+obstacles.length,x,d,TUNING.startZ));
  const rest=(section,side,points)=>group(section,'straight',side,points);
  const sweep=(section,side,points)=>group(section,'sweep',side,points);
- const link=(section,side,points)=>group(section,'link',side,points);
  const bypass=(section,side,points)=>group(section,'bypass',side,points);
+ function fork(id,d,halfLength,crowdedSide,crowded,easy){
+  obstacles.push(seatIsland(id,d,TUNING.startZ,halfLength));
+  for(const [side,points] of [[crowdedSide,crowded],[-crowdedSide,easy]]){
+   const start=targets.length;
+   group(id,'fork',side,points);
+   for(const target of targets.slice(start))target.branch=side;
+  }
+ }
 
- // Three on one side of the barrel, then a cross immediately behind it.
  bin(14,0);
- bypass('opening',mirror,[[8.2,1.95],[13.4,2.15],[16.7,2.10],[21.3,-2.12]]);
+ bypass('opening',mirror,[[8.2,1.95],[13.4,2.15],[16.7,2.10],[20.8,-2.12]]);
  rest('settle-in',-mirror,[[26.0,1.91],[30.4,2.07]]);
- sweep('first-sweep',mirror,[[38.6,-3.6],[41.3,-2.49],[44.1,-1.38],[47.15,-.16],[50.0,1.17]]);
- rest('outer-plank',mirror,[[55.7,5.21,true],[60.1,4.43]]);
+ sweep('first-sweep',mirror,[[37.2,-3.45],[40.0,-2.37],[42.9,-1.17],[45.45,.28]]);
 
- // Enter the first pocket on its inner edge to leave room to line up the second.
- link('first-link',mirror,[[66,3.35],[68.30,2.69],[70.60,1.89],
-  [74.8,-.80],[77.17,-1.64],[80.39,-1.98]]);
- rest('platform-rest',-mirror,[[87.6,1.92],[93.8,1.76]]);
- sweep('shallow-arc',mirror*choice,[[101.1,.48],[103.7,1.78],[106.4,2.95],[110.0,3.41],[113.7,3.12]]);
- link('side-pockets',mirror*choice,[[123.4,4.85,true],[126.2,4.37],[128.88,3.52],
-  [133.9,.81],[136.1,.21],[139.2,-.56]]);
+ const firstRich=mirror*choice;
+ fork('seat-a',59,11,firstRich,
+  [[51.3,2.73],[54.1,3.45],[57.0,4.70],[60.0,5.12,true],[63.25,3.77],[66.55,3.35]],
+  [[51.6,2.43],[55.9,2.57],[61.0,2.29],[65.55,2.55]]);
+ rest('join-a',-firstRich,[[71.9,3.12],[75.15,2.83],[79.0,2.62]]);
+ rest('platform-rest',-mirror,[[86.1,1.91],[91.6,1.77]]);
+ sweep('shallow-arc',mirror*choice,[[98.25,.66],[101.15,1.81],[104.2,3.04],[108.2,3.34]]);
 
- // A second bypass has the barrel offset and the follow-up angled toward the aisle.
+ const secondRich=-firstRich;
+ fork('seat-b',123,11.4,secondRich,
+  [[115.2,2.71],[118.1,3.90],[120.9,5.22,true],[123.78,4.23],[126.68,3.03],[130.75,2.75]],
+  [[115.7,2.48],[120.05,2.37],[124.45,2.51],[130.14,2.60]]);
+ rest('join-b',-secondRich,[[136.22,3.18],[139.13,2.75],[145.93,1.81]]);
+
  bin(160,-mirror*.72);
- bypass('offset-bin',-mirror,[[152.9,2.94],[156.1,2.80],[162.62,2.61],[167.5,-1.59]]);
- rest('long-platform',mirror,[[174.6,1.80],[180.8,4.95,true]]);
- sweep('return-sweep',mirror,[[189.1,3.8],[192.4,2.61],[196.5,1.23],[200.2,.18],[203.2,-.96]]);
- link('late-link',-mirror*choice,[[211.5,2.1],[214.5,3.16],[217.82,3.58],
-  [222.85,1.89],[225.3,1.40],[228.6,.82]]);
- rest('to-boost',mirror*choice,[[238.24,1.02],[243.0,2.61],[250.6,5.15,true],[256.4,3.09],[263.6,2.27]]);
+ bypass('offset-bin',-mirror,[[152.9,2.94],[156.1,2.80],[162.62,2.61],[166.05,-1.59]]);
+ rest('long-platform',mirror,[[173.6,1.80],[179.8,4.95,true]]);
+ sweep('return-sweep',mirror,[[188.2,3.8],[191.7,2.61],[195.3,1.23],[199.4,.18],[202.3,-.96]]);
+
+ bin(214.7,mirror*.36);
+ bypass('late-bin',-mirror,[[207.4,2.1],[211.3,2.48],[216.9,2.58],[220.28,-1.89]]);
+ rest('late-link',mirror,[[225.2,1.88],[228.8,1.42],[233.85,.88]]);
+ rest('to-boost',mirror*choice,[[240.24,1.02],[245.0,2.61],[251.4,5.15,true],[257.1,3.09],[263.6,2.27]]);
 
  const ordinary=targets.sort((a,b)=>a.d-b.d).map((target,i)=>({
   ...target,id:'l2-'+(i+1),z:TUNING.startZ-target.d,type:'normal',motion:0,finale:false,
