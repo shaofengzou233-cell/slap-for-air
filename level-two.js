@@ -1,11 +1,11 @@
-import {TUNING,LEVEL,course,rng} from './pace-config.js?v=13.0.0';
-import {binObstacle} from './obstacles.js?v=13.0.0';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=13.1.0';
+import {binObstacle} from './obstacles.js?v=13.1.0';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
 export const LEVEL_TWO_RECORD = 'air-level-two-best-v1';
 export const POINTS_PER_HIT = 100;
-// The gates leave room below the practiced routes and above an untouched opening plus a full finale.
-export const STAR_THRESHOLDS = Object.freeze([4000,4800,5500]);
+// One-side and late-chase touch runs scored 3600 and 6300. Planned routes scored 7800.
+export const STAR_THRESHOLDS = Object.freeze([4000,4800,6500]);
 export const SLICE_LENGTH = 140;
 
 export function levelTwoResult(hits) {
@@ -19,7 +19,8 @@ export function readLevelTwoRecord(raw) {
  try{saved=JSON.parse(raw);}catch{return null;}
  if(!Number.isSafeInteger(saved?.hits)||saved.hits<0)return null;
  const {score,stars,hits}=levelTwoResult(saved.hits);
- return {score,stars,hits};
+ const earned=Number.isInteger(saved.stars)&&saved.stars>=0&&saved.stars<=3?saved.stars:stars;
+ return {score,stars:earned,hits};
 }
 
 export function levelTwoCourse(seed=17,slice=false) {
@@ -27,40 +28,76 @@ export function levelTwoCourse(seed=17,slice=false) {
  if(variant<0)return levelTwoCourse(LEVEL_TWO_SEEDS[0],slice);
  const random=rng(seed^0x7780a2b3),mirror=variant===1?-1:1,choice=variant===2?-1:1;
  const targets=[],obstacles=[];
- const group=(section,side,points)=>{
+ const group=(section,pattern,side,points)=>{
   for(const [d,x,hard=false] of points){
-   const shift=section==='opening'?0:(random()-.5)*.22;
-   targets.push({d:d+shift,x:side*x,section,hard});
+   const shift=section==='opening'?0:(random()-.5)*.16;
+   targets.push({d:d+shift,x:side*x,section,pattern,hard});
   }
  };
  const bin=(d,x)=>obstacles.push(binObstacle('bin-'+(obstacles.length+1),x,d,TUNING.startZ));
+ const rest=(section,side,points)=>group(section,'straight',side,points);
+ const sweep=(section,side,points)=>group(section,'sweep',side,points);
+ const link=(section,side,points)=>group(section,'link',side,points);
+ const bypass=(section,side,points)=>group(section,'bypass',side,points);
 
+ // Three on one side of the barrel, then a cross immediately behind it.
  bin(14,0);
- group('opening',mirror,[[8.2,1.95],[13.4,2.15],[17.2,2.15],[21.3,1.95]]);
- group('opening',-mirror,[[29.5,2.85],[34.1,3.04]]);
- bin(46,mirror*.85);
- group('edge',mirror,[[42,2.65],[45.2,2.96],[48.9,3.02],[56,5.18,true],[60.6,4.72]]);
- bin(75,mirror*2.3);
- group('gather',-mirror,[[69.2,.66],[73.1,1.08],[77.6,1.18],[82,1.7],[87.8,1.53]]);
- bin(104,mirror*.26);
- group('fork-a',choice*mirror,[[97.1,3.17],[100.8,3.52],[104.4,3.68],[107.9,3.57]]);
- group('fork-a',-choice*mirror,[[98.1,3.81],[103.8,3.92],[109.1,4.03]]);
- group('exit-a',-mirror,[[118.2,5.2,true],[125,2.95],[129.3,2.84],[135.6,1.9]]);
- bin(153,-mirror*1.07);
- group('fork-b',-choice*mirror,[[145.4,3.22],[149.1,3.4],[153.8,3.77],[158.7,3.47]]);
- group('fork-b',choice*mirror,[[147.6,4.08],[152.9,4.02],[158.5,3.98]]);
- group('straight',mirror,[[170.2,2.32],[173.6,2.73],[177.9,2.96],[190.6,5.01,true]]);
- group('straight',-mirror,[[201.5,2.62],[205.6,2.76],[209.6,2.77]]);
- bin(227,mirror*1.54);
- group('last-bin',-mirror,[[219.5,1.17],[224.5,1.36],[230.7,1.48],[235.5,1.57]]);
- group('approach',mirror,[[246.3,2.35],[249.7,2.58],[254.1,2.75],[263.5,4.81,true]]);
+ bypass('opening',mirror,[[8.2,1.95],[13.4,2.15],[16.7,2.10],[21.3,-2.12]]);
+ rest('settle-in',-mirror,[[26.0,1.91],[30.4,2.07]]);
+ sweep('first-sweep',mirror,[[38.6,-3.6],[41.3,-2.49],[44.1,-1.38],[47.15,-.16],[50.0,1.17]]);
+ rest('outer-plank',mirror,[[55.7,5.21,true],[60.1,4.43]]);
+
+ // Enter the first pocket on its inner edge to leave room to line up the second.
+ link('first-link',mirror,[[66,3.35],[68.30,2.69],[70.60,1.89],
+  [74.8,-.80],[77.17,-1.64],[80.39,-1.98]]);
+ rest('platform-rest',-mirror,[[87.6,1.92],[93.8,1.76]]);
+ sweep('shallow-arc',mirror*choice,[[101.1,.48],[103.7,1.78],[106.4,2.95],[110.0,3.41],[113.7,3.12]]);
+ link('side-pockets',mirror*choice,[[123.4,4.85,true],[126.2,4.37],[128.88,3.52],
+  [133.9,.81],[136.1,.21],[139.2,-.56]]);
+
+ // A second bypass has the barrel offset and the follow-up angled toward the aisle.
+ bin(160,-mirror*.72);
+ bypass('offset-bin',-mirror,[[152.9,2.94],[156.1,2.80],[162.62,2.61],[167.5,-1.59]]);
+ rest('long-platform',mirror,[[174.6,1.80],[180.8,4.95,true]]);
+ sweep('return-sweep',mirror,[[189.1,3.8],[192.4,2.61],[196.5,1.23],[200.2,.18],[203.2,-.96]]);
+ link('late-link',-mirror*choice,[[211.5,2.1],[214.5,3.16],[217.82,3.58],
+  [222.85,1.89],[225.3,1.40],[228.6,.82]]);
+ rest('to-boost',mirror*choice,[[238.24,1.02],[243.0,2.61],[250.6,5.15,true],[256.4,3.09],[263.6,2.27]]);
 
  const ordinary=targets.sort((a,b)=>a.d-b.d).map((target,i)=>({
   ...target,id:'l2-'+(i+1),z:TUNING.startZ-target.d,type:'normal',motion:0,finale:false,
   pose:Math.floor(random()*3),phase:random()*TUNING.smoke.cycle,fall:Math.floor(random()*3),
  }));
- const finale=course(false,seed).targets.filter(target=>target.finale);
+ const finale=levelTwoFinale(seed);
  const length=slice?SLICE_LENGTH:LEVEL.length;
  return {id:'qingfeng-two-'+(variant+1)+(slice?'-slice':''),number:variant+1,seed,length,
   obstacles:obstacles.filter(bin=>bin.d<length),targets:slice?ordinary.filter(target=>target.d<length):[...ordinary,...finale]};
+}
+
+function levelTwoFinale(seed){
+ const variant=LEVEL_TWO_SEEDS.indexOf(seed);
+ const dir=variant===1?-1:1,shift=variant===2?.32:0;
+ const random=rng(seed^0x1cef4de5);
+ const laneStart=dir*(-2.78+shift);
+ const laneEnd=dir*(.55+shift);
+ const diagonalOffsets=[0,4.31,8.58,12.81];
+ const sections=[
+  {d:276.6,x:dir*(-3.62+shift),offsets:[0,3.78,7.7],slope:0,label:'double-straight'},
+  {d:290.78,x:laneStart,offsets:diagonalOffsets,slope:(laneEnd-laneStart)/diagonalOffsets.at(-1),label:'double-diagonal'},
+  {d:309.3,x:laneEnd+dir*.75,offsets:[0,2.49,4.95,7.36,9.83],slope:0,label:'double-dense'},
+ ];
+ const targets=[];
+ for(const [group,{d:start,x,offsets,slope,label}] of sections.entries()){
+  for(const offset of offsets){
+   const d=start+offset,corridorX=x+offset*slope;
+   for(const row of [-1,1]){
+    targets.push({
+     id:'l2-f'+(targets.length+1),d,z:TUNING.startZ-d,x:corridorX+row*.76,
+     corridorX,slope,row,group,section:label,finale:true,hard:false,motion:0,type:'normal',
+     pose:Math.floor(random()*3),phase:random()*TUNING.smoke.cycle,fall:Math.floor(random()*3),
+    });
+   }
+  }
+ }
+ return targets;
 }

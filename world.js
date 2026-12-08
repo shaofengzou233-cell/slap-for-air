@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=13.0.0';
-import {TUNING,LEVEL} from './pace-config.js?v=13.0.0';
+import {Actor} from './actors.js?v=13.1.0';
+import {TUNING,LEVEL} from './pace-config.js?v=13.1.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -190,10 +190,10 @@ export class World{
  }
 
  setObstacles(obstacles){
-  if(obstacles.length&&!this.bins.length){
-   const original=this.buildBin();
-   this.bins=Array.from({length:obstacles.length},(_,i)=>i===0?original:original.clone(true));
-   this.stage.add(...this.bins);
+  while(this.bins.length<obstacles.length){
+   const mesh=this.bins.length?this.bins[0].clone(true):this.buildBin();
+   this.bins.push(mesh);
+   this.stage.add(mesh);
   }
   this.bins.forEach((mesh,i)=>{
    const obstacle=obstacles[i];

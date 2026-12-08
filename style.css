@@ -58,3 +58,5 @@ body.level-two #result #back-home{width:100%}
 @media(max-width:700px){#score-counter>div>strong{font-size:28px}}
 @media(max-width:700px) and (max-height:780px){.hero-copy{top:12%}}
 body.level-two #stage-note{width:max-content;max-width:calc(100vw - 34px);white-space:normal;text-align:center}
+
+#next-level{margin-bottom:8px}
