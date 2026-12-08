@@ -1,6 +1,6 @@
-import {TUNING, LEVEL, rng} from './pace-config.js?v=13.6.0';
-import {seatIsland} from './obstacles.js?v=13.6.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.6.0';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=13.7.0';
+import {seatIsland} from './obstacles.js?v=13.7.0';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.7.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，借水渍和清扫刷脱身。', hint:'横移躲开追赶，跑到终点', gates:STAR_THRESHOLDS},

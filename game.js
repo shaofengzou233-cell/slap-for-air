@@ -1,16 +1,16 @@
-import {Chase} from './chase.js?v=13.6.0';
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.6.0';
-import {sweptHand} from './contact.js?v=13.6.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=13.6.0';
-import {World,T} from './world.js?v=13.6.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.6.0';
-import {CHEER_WAV} from './cheer-sample.js?v=13.6.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.6.0';
-import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.6.0';
-import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=13.6.0';
-import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,stageHint} from './chapter.js?v=13.6.0';
-import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=13.6.0';
-import {setChapterTerrain} from './chapter-terrain.js?v=13.6.0';
+import {Chase} from './chase.js?v=13.7.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.7.0';
+import {sweptHand} from './contact.js?v=13.7.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=13.7.0';
+import {World,T} from './world.js?v=13.7.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.7.0';
+import {CHEER_WAV} from './cheer-sample.js?v=13.7.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.7.0';
+import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.7.0';
+import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=13.7.0';
+import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,stageHint} from './chapter.js?v=13.7.0';
+import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=13.7.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=13.7.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 const dome=new DomeEnding(world,Math.max(course(false,1).targets.length,...LEVEL_TWO_SEEDS.map(seed=>levelTwoCourse(seed).targets.length)));
@@ -555,14 +555,14 @@ function closePassedTargets(){
  }
 }
 
-function fallDuration(s){return TUNING.combat.takeoff+(s.heavy?.47:.36)+.30;}
+function fallDuration(s){return TUNING.combat.takeoff+(s.heavy?.47:.36)+(s.pursuer?.21:.30);}
 
 function poseFall(s,age){
  const airborne=s.heavy?.47:.36;
  const flight=Math.max(0,age-TUNING.combat.takeoff);
  const air=clamp(flight/airborne,0,1);
- const roll=clamp((flight-airborne)/.30,0,1);
- const lateral=(s.heavy?1.75:1.3)*(1-(1-air)**2)+.37*roll;
+ const roll=clamp((flight-airborne)/(s.pursuer?.21:.30),0,1);
+ const lateral=(s.pursuer?.68:1)*((s.heavy?1.75:1.3)*(1-(1-air)**2)+.37*roll);
  const spin=s.fall===1?Math.PI*.57:Math.PI*.46;
  const root=s.actor.root;
  root.rotation.set((s.fall===1?.34:-.20)*air+(s.fall===2?.73:.22)*roll,
@@ -671,6 +671,7 @@ function moveRunner(step){
  blockedLast=touched;
  return position;
 }
+const insetLabel=$('#chase-inset');
 function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-last)/1000);last=Math.max(last,now);if(document.hidden)return;const dt=['paused','result'].includes(round.state)?0:Math.min(elapsed,.05);time+=dt;
  if(round.state==='playing'){
   const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');if(left||right){steerX=clamp(steerX+((right?1:0)-(left?1:0))*TUNING.keyboardSpeed*dt,-TUNING.laneLimit,TUNING.laneLimit);lastInput=time;}
@@ -701,7 +702,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    ready=T.MathUtils.damp(ready,approaching?1:0,approaching?26:15,step);
    attackStep(step,run,poseTime,previousPlayer);
    closePassedTargets();
-   chase?.step(step,player,round.distance,round.elapsed);
+   chase?.step(step,player,round.distance,round.elapsed,previousPlayer);
    if(chase?.caught){failedChase();break;}
    if(round.distance>=exitDistance)break;
   }
@@ -717,6 +718,16 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
  if(round.state!=='result'||endAge<3.0)world.updateEffects(round.state==='result'?Math.min(elapsed,.05):dt);
  world.render();
  if(round.state==='playing')maxDraws=Math.max(maxDraws,world.renderer.info.render.calls);
+ if(round.state==='playing')chase?.renderFocus(round.elapsed);
+ const inset=round.state==='playing'?chase?.inset:null;
+ if(inset){
+  insetLabel.style.setProperty('--inset-width',inset.width+'px');
+  insetLabel.style.setProperty('--inset-height',inset.height+'px');
+  insetLabel.style.setProperty('--inset-top',inset.top+'px');
+  const insetTitle={rise:'刚打中的人',water:'水渍边',brush:'保洁车'}[inset.kind];
+  if(insetLabel.textContent!==insetTitle)insetLabel.textContent=insetTitle;
+ }
+ if(insetLabel.hidden===Boolean(inset))insetLabel.hidden=!inset;
 }
 addEventListener('resize',()=>{world.resize();if(dome.field)dome.frame(endAge,reduced,innerWidth,innerHeight);if(round.state!=='home'){world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();}});
 function challengeUrl(){const u=new URL(location.href);u.search='';u.searchParams.set('seed',seed);return u.href;}

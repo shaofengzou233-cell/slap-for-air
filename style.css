@@ -80,3 +80,6 @@ body.level-two #stage-note{width:max-content;max-width:calc(100vw - 34px);white-
  #home .boarding{width:100%;max-height:none;overflow:visible;padding:15px}
  #home .instruction{margin:10px 0}
 }
+
+#chase-inset{position:fixed;left:12px;top:var(--inset-top);width:var(--inset-width);height:var(--inset-height);border:2px solid #e4f0e8;border-radius:9px;padding:5px 8px;color:#fff;background:linear-gradient(180deg,#142b38b0,transparent 29%);text-shadow:0 1px 3px #132930;font-size:12px;font-weight:bold;pointer-events:none;z-index:4}
+#chase-inset[hidden]{display:none}
