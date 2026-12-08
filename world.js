@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=13.4.0';
-import {TUNING,LEVEL} from './pace-config.js?v=13.4.0';
+import {Actor} from './actors.js?v=13.4.1';
+import {TUNING,LEVEL} from './pace-config.js?v=13.4.1';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}

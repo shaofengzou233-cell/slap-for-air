@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=13.4.0';
-import {TUNING} from './pace-config.js?v=13.4.0';
-import {floorTop} from './cover-fit.js?v=13.4.0';
+import {makeHeroSurface} from './hero-surface.js?v=13.4.1';
+import {TUNING} from './pace-config.js?v=13.4.1';
+import {floorTop} from './cover-fit.js?v=13.4.1';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -163,9 +163,8 @@ export class Actor{
   const lowerDir=wrist.sub(elbow).normalize().applyQuaternion(arm.shoulder.quaternion.clone().invert());arm.elbow.quaternion.setFromUnitVectors(down,lowerDir);arm.wrist.rotation.set(.1,0,0);
  }
  poseRunnerFeet(phase,run){
-  const contacts=this.plantedFeet??(this.plantedFeet=[{},{}]);
   const roll=this.rig.rotation.z,sinRoll=Math.sin(roll),cosRoll=Math.cos(roll);
-  for(const [i,leg] of this.legs.entries()){
+  for(const leg of this.legs){
    const cycle=(phase/gaitCycle+(leg.side>0?.5:0))%1;
    const planted=cycle<.46;
    const part=planted?cycle/.46:(cycle-.46)/.54;
@@ -187,16 +186,15 @@ export class Actor{
    leg.knee.rotation.x=knee;
    leg.hip.position.y=((floorTop+blendedSoleCorrection)/this.root.scale.x+clearance-this.rig.position.y-
     leg.hip.position.x*sinRoll-sole)/cosRoll;
-   Object.assign(contacts[i],{side:leg.side,planted,phase,clearance});
   }
  }
- pose(time,{run=0,stridePhase,trackFootContacts=false,lean=0,ready=0,swings=[],affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
+ pose(time,{run=0,stridePhase,groundedStride=false,lean=0,ready=0,swings=[],affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
   const phase=stridePhase??time*(run>1.1?17:14);
   const walk=Math.sin(phase)*Math.min(1,run);
   const pitch=stridePhase===undefined?(run>1.1?.19:run*.115):.115+.075*(run-1)/TUNING.boost.runEffort;
   this.body.scale.set(1,1,1);
   this.rig.position.set(0,run*Math.abs(Math.sin(phase))*.059,0);this.rig.rotation.set(0,0,-lean*.075);this.body.rotation.set(pitch,0,0);this.body.position.y=this.hero?1.03:.85;this.head.rotation.set(0,0,0);
-  if(this.hero&&trackFootContacts)this.poseRunnerFeet(phase,run);
+  if(this.hero&&groundedStride)this.poseRunnerFeet(phase,run);
   else for(const leg of this.legs){
    if(this.hero)leg.hip.position.y=.9;
    leg.hip.rotation.set(walk*.52*leg.side,0,0);

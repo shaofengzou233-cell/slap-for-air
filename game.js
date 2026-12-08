@@ -1,12 +1,12 @@
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.4.0';
-import {sweptHand} from './contact.js?v=13.4.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=13.4.0';
-import {World,T} from './world.js?v=13.4.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.4.0';
-import {CHEER_WAV} from './cheer-sample.js?v=13.4.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.4.0';
-import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.4.0';
-import {levelTwoCourse,levelTwoResult,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,STAR_THRESHOLDS,LEVEL_TWO_BOOST,LEVEL_TWO_BURST} from './level-two.js?v=13.4.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.4.1';
+import {sweptHand} from './contact.js?v=13.4.1';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=13.4.1';
+import {World,T} from './world.js?v=13.4.1';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.4.1';
+import {CHEER_WAV} from './cheer-sample.js?v=13.4.1';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.4.1';
+import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.4.1';
+import {levelTwoCourse,levelTwoResult,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,STAR_THRESHOLDS,LEVEL_TWO_BOOST,LEVEL_TWO_BURST} from './level-two.js?v=13.4.1';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 const dome=new DomeEnding(world,Math.max(course(false,1).targets.length,...LEVEL_TWO_SEEDS.map(seed=>levelTwoCourse(seed).targets.length)));
@@ -32,9 +32,9 @@ let time=0,last=performance.now(),endAge=0,fromPause='playing',heroLean=0,firstH
 const fallPivot=new T.Vector3();
 let previousHands=null, previousTorsos=new Map();
 let muted=store.get('air-muted')==='1',audio=null,noiseBuffer=null,crowdBuffer=null,toastTimer=0;
-let impactBus=null,footBus=null,actionClips=null,footMask=null,impactIndex=0,lastImpactTime=-Infinity;
+let impactBus=null,actionClips=null,impactIndex=0;
 const actionVoices=new Map(),pendingImpacts=[];
-const audioTrace=query.get('auditAudio')==='1'?{steps:[],impacts:[],peakVoices:0}:null;
+const audioTrace=query.get('auditAudio')==='1'?{impacts:[],peakVoices:0}:null;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function soundUI(){
  const button=$('#sound');
@@ -54,8 +54,7 @@ function unlockAudio(){
    impactBus.threshold.value=-3.5;impactBus.knee.value=2;impactBus.ratio.value=8;
    impactBus.attack.value=.001;impactBus.release.value=.032;
    impactBus.connect(audio.destination);
-   footBus=audio.createGain();footBus.connect(audio.destination);
-   actionClips=Object.fromEntries(['foot','hit','burst','heavy','double'].map(kind=>[
+   actionClips=Object.fromEntries(['hit','burst','heavy','double'].map(kind=>[
     kind,[0,1,2].map(i=>makeActionClip(kind,i)),
    ]));
    const wav=Uint8Array.from(atob(CHEER_WAV),c=>c.charCodeAt(0));
@@ -97,27 +96,19 @@ function celebrate(){
  return true;
 }
 function makeActionClip(kind,variant){
- const foot=kind==='foot',pair=kind==='double',heavy=kind==='heavy',burst=kind==='burst';
- const duration=foot?.039:heavy?.097:.086;
+ const pair=kind==='double',heavy=kind==='heavy',burst=kind==='burst';
+ const duration=heavy?.097:.086;
  const rate=audio.sampleRate;
  const clip=audio.createBuffer(1,Math.round(rate*duration),rate),data=clip.getChannelData(0);
  const frequency=heavy?123:[180,215,197][variant];
- const alpha=1-Math.exp(-2*Math.PI*(foot?4800:heavy?4600:6500)/rate);
- const slowAlpha=1-Math.exp(-2*Math.PI*1100/rate);
+ const alpha=1-Math.exp(-2*Math.PI*(heavy?4600:6500)/rate);
  const logSlide=Math.log(52/frequency)/duration;
- let random=4987+variant*231+(foot?156:0),fast=0,slow=0;
+ let random=4987+variant*231,fast=0;
  for(let i=0;i<data.length;i++){
   const t=i/rate;
   random=(Math.imul(random,1664525)+1013904223)>>>0;
   const raw=random/2147483648-1;
   fast+=(raw-fast)*alpha;
-  if(foot){
-   slow+=(fast-slow)*slowAlpha;
-   const contact=Math.exp(-t*171);
-   const scuff=t>.008?Math.exp(-(t-.008)*215)*.20:0;
-   data[i]=(fast-slow)*(contact+scuff)*Math.min(1,t*1750)*Math.max(0,1-t/duration);
-   continue;
-  }
   // V13.2's broad noise attack and short downward triangle, with a faster tail.
   const phase=frequency*Math.expm1(logSlide*t)/logSlide;
   const triangle=2/Math.PI*Math.asin(Math.sin(2*Math.PI*phase));
@@ -132,73 +123,30 @@ function makeActionClip(kind,variant){
 function playAction(kind,variant,volume,pan,delay=0,trace=null){
  if(muted||audio?.state!=='running'||!actionClips)return;
  if(actionVoices.size>=6){
-  if(kind==='foot')return;
-  const old=[...actionVoices].find(([,type])=>type==='foot')?.[0]??actionVoices.keys().next().value;
+  const old=actionVoices.keys().next().value;
   old.stop();actionVoices.delete(old);
  }
- const source=audio.createBufferSource(),gain=audio.createGain(),bus=kind==='foot'?footBus:impactBus;
+ const source=audio.createBufferSource(),gain=audio.createGain();
  source.buffer=actionClips[kind][variant%actionClips[kind].length];
  gain.gain.value=volume;
  source.connect(gain);
  if(pan&&audio.createStereoPanner){
-  const stereo=audio.createStereoPanner();stereo.pan.value=pan;gain.connect(stereo);stereo.connect(bus);
- }else gain.connect(bus);
+  const stereo=audio.createStereoPanner();stereo.pan.value=pan;gain.connect(stereo);stereo.connect(impactBus);
+ }else gain.connect(impactBus);
  actionVoices.set(source,kind);
  source.onended=()=>actionVoices.delete(source);
  source.start(audio.currentTime+delay);
  if(audioTrace){
   audioTrace.peakVoices=Math.max(audioTrace.peakVoices,actionVoices.size);
-  (kind==='foot'?audioTrace.steps:audioTrace.impacts).push({...trace,clip:kind,volume});
+  audioTrace.impacts.push({...trace,clip:kind,volume});
  }
 }
-function stopActionAudio(onlyFeet=false){
- for(const [source,kind] of actionVoices){
-  if(onlyFeet&&kind!=='foot')continue;
+function stopActionAudio(){
+ for(const source of actionVoices.keys()){
   try{source.stop();}catch{}
-  actionVoices.delete(source);
  }
- if(!onlyFeet)pendingImpacts.length=0;
-}
-// Called directly after preparing the displayed pose. A foot only sounds on
-// the swing-to-plant transition of the actual running leg, once per plant.
-function footfall(previousZ,progress){
- const hero=world.hero,feet=hero.plantedFeet;
- const planted=feet.reduce((mask,foot,i)=>foot.planted?mask|(1<<i):mask,0);
- const landed=footMask===null?0:planted&~footMask;
- footMask=planted;
- if(!landed||previousZ-player.z<=.002)return;
- for(const [i,foot] of feet.entries()){
-  if(!(landed&(1<<i)))continue;
-  const step=Math.floor(foot.phase/Math.PI);
-  const quiet=round.elapsed-lastImpactTime<.09?.40:1;
-  const volume=(.110-progress*.027)*quiet;
-  const trace=audioTrace?{time:round.elapsed,step,phase:foot.phase,side:foot.side,progress,
-   z:player.z,soleY:displayedSoleY(hero,i)}:null;
-  playAction('foot',step%3,volume,foot.side*.12,0,trace);
- }
-}
-let soleVertices;
-const solePoint=new T.Vector3();
-function displayedSoleY(hero,index){
- const mesh=hero.surface,geometry=mesh.geometry;
- if(!soleVertices){
-  const {position,skinIndex,skinWeight}=geometry.attributes;
-  soleVertices=hero.legs.map(({knee})=>{
-   const bone=mesh.skeleton.bones.indexOf(knee),vertices=[];
-   for(let i=0;i<position.count;i++){
-    if(position.getY(i)>.16)continue;
-    if(skinIndex.getX(i)===bone&&skinWeight.getX(i)>.90)vertices.push(i);
-   }
-   return vertices;
-  });
- }
- hero.root.updateMatrixWorld(true);
- let y=Infinity;
- for(const vertex of soleVertices[index]){
-  mesh.getVertexPosition(vertex,solePoint).applyMatrix4(mesh.matrixWorld);
-  y=Math.min(y,solePoint.y);
- }
- return y;
+ actionVoices.clear();
+ pendingImpacts.length=0;
 }
 function flushImpacts(){
  if(!pendingImpacts.length)return;
@@ -211,7 +159,6 @@ function flushImpacts(){
    pan+=pendingImpacts[i++].side*.21;count++;
   }
   const kind=count>1?'double':heavy?'heavy':impact.finale?'burst':'hit';
-  lastImpactTime=impact.time;
   playAction(kind,impactIndex++,count>1?.97:1,
    clamp(pan/count,-.21,.21),impact.time-firstTime,
    {time:impact.time,count});
@@ -238,8 +185,8 @@ function fillRoute(){
  }
  maxActors=Math.max(maxActors,world.actors.length);maxSources=Math.max(maxSources,sources.filter(s=>s.active).length);
 }
-function reset(){stopEndingAudio();stopActionAudio();footMask=null;impactIndex=0;lastImpactTime=-Infinity;
-if(audioTrace){audioTrace.steps.length=0;audioTrace.impacts.length=0;audioTrace.peakVoices=0;}dome.reset();boostAt=null;stridePhase=undefined;world.lightBoost(0);ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=level===1?$('#mechanism').value:'auto';
+function reset(){stopEndingAudio();stopActionAudio();impactIndex=0;
+if(audioTrace){audioTrace.impacts.length=0;audioTrace.peakVoices=0;}dome.reset();boostAt=null;stridePhase=undefined;world.lightBoost(0);ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=level===1?$('#mechanism').value:'auto';
 short=level===1?$('#segment').value==='short':previewTwo;
 layout=level===1?course(short,seed):levelTwoCourse(seed,short);
 boostTuning=level===2?LEVEL_TWO_BOOST:TUNING.boost;
@@ -303,7 +250,6 @@ function resume(){if(round.state!=='paused')return;round.state=fromPause;last=pe
 function finish(){
  if(round.state!=='playing')return;
  round.state='ending';
- stopActionAudio(true);
  endAge=0;
  swings=[null,null];
  leverage.token=null;
@@ -619,7 +565,7 @@ function moveRunner(step){
 function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-last)/1000);last=Math.max(last,now);if(document.hidden)return;const dt=['paused','result'].includes(round.state)?0:Math.min(elapsed,.05);time+=dt;
  if(round.state==='playing'){
   const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');if(left||right){steerX=clamp(steerX+((right?1:0)-(left?1:0))*TUNING.keyboardSpeed*dt,-TUNING.laneLimit,TUNING.laneLimit);lastInput=time;}
-  const boost=boostTuning,startZ=player.z;
+  const boost=boostTuning;
   let run=1+boost.runEffort*boostProgress(round.distance,short,boost);
   const steps=Math.max(1,Math.ceil(dt/TUNING.simulationStep)),step=dt/steps;
   for(let i=0;i<steps;i++){
@@ -649,8 +595,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
   if(round.distance>exitDistance-21)dome.showJar();
   if(round.distance>exitDistance-13)dome.fillSpectators();
   if(boostAt!==null)world.lightBoost(Math.max(0,1-(round.elapsed-boostAt)/boost.cueTime));
-  world.hero.pose(time,{run,stridePhase,trackFootContacts:true,lean:-heroLean,ready,swings});
-  footfall(startZ,boostProgress(round.distance,short,boost));
+  world.hero.pose(time,{run,stridePhase,groundedStride:true,lean:-heroLean,ready,swings});
   updatePeople(dt);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
  }else if(round.state==='home'){updatePeople(dt);world.hero.pose(time);}else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'){animateEnding(Math.min(elapsed,.05));}
  world.cutaway(player.z);
