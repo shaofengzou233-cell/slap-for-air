@@ -1,65 +1,94 @@
-import * as T from './vendor/three.r170.min.js';
-import {TUNING} from './pace-config.js?v=13.12.1';
-import {rampHeight, rampGrade} from './chapter.js?v=13.12.1';
-import {floorTop} from './cover-fit.js?v=13.12.1';
+import {T,box,mergeColored} from './world.js?v=14.0.0';
+import {TUNING} from './pace-config.js?v=14.0.0';
+import {bridgeLimit,rampHeight,rampGrade} from './chapter.js?v=14.0.0';
+import {floorTop} from './cover-fit.js?v=14.0.0';
 
-const steel = new T.MeshLambertMaterial({color:'#8b9fa7'});
-const tile = new T.MeshLambertMaterial({vertexColors:true});
-const deckEdge = 6.44, platformEdge = 7.85;
-const deckCoverage = x => T.MathUtils.clamp((platformEdge - Math.abs(x)) / (platformEdge - deckEdge), 0, 1);
+const steel='#547480',rail='#4a6772',deckColor='#aabec2';
+const zAt=d=>TUNING.startZ-d;
 
-export function setChapterTerrain(world, ramp) {
-  const previous = world.chapterDeck;
-  if (previous) previous.visible = Boolean(ramp);
-  world.groundHeight = ramp ? (z,x=0) => rampHeight(ramp, TUNING.startZ - z) * deckCoverage(x) : null;
-  world.groundGrade = ramp ? (z,x=0) => rampGrade(ramp, TUNING.startZ - z) * deckCoverage(x) : null;
-  if (!ramp || previous) return;
-  const deck = new T.Group();
-  const steps = Math.ceil((ramp.up + ramp.deck + ramp.down) / .54);
-  const end = ramp.start + ramp.up + ramp.deck + ramp.down;
-  const positions = [], colors = [], indices = [];
-  const across = [-platformEdge, -deckEdge, -6.20, -6.14, -3.15, 0, 3.15, 6.14, 6.20, deckEdge, platformEdge];
-  const shade = ['#879ca0','#9caeb4','#e7b64c','#a0b6ba','#a9bec3','#9cafb5','#a0b6ba','#e7b64c','#9caeb4','#879ca0']
-    .map(color => new T.Color(color));
-  for (let row = 0; row < steps; row++) {
-    const distance = T.MathUtils.lerp(ramp.start, end, row / steps);
-    const next = T.MathUtils.lerp(ramp.start, end, (row + 1) / steps);
-    const y = floorTop + .006 + rampHeight(ramp,distance);
-    const yNext = floorTop + .006 + rampHeight(ramp,next);
-    const z = TUNING.startZ - distance, nextZ = TUNING.startZ - next;
-    for (let i = 0; i < across.length - 1; i++) {
-      const x = across[i], right = across[i+1], vertex = positions.length / 3;
-      positions.push(x,i===0?floorTop:y,z, right,i===across.length-2?floorTop:y,z,
-        x,i===0?floorTop:yNext,nextZ, right,i===across.length-2?floorTop:yNext,nextZ);
-      const color = shade[i];
-      const tint = row % 4 === 0 && i !== 2 && i !== 7 ? .91 : 1;
-      for (let j=0;j<4;j++) colors.push(color.r*tint,color.g*tint,color.b*tint);
-      indices.push(vertex,vertex+1,vertex+2, vertex+2,vertex+1,vertex+3);
-    }
+function bridgeMesh(ramp) {
+ const deck=new T.Group(), first=ramp.start-10, end=ramp.start+ramp.up+ramp.deck+ramp.down, last=end+9;
+ const surface=new T.Group(), structure=new T.Group(), rails=new T.Group();
+ const yAt=d=>floorTop+.008+rampHeight(ramp,d);
+ const edge=d=>bridgeLimit(ramp,d)+.34;
+ const geometry=(rows,color)=>{
+  const positions=[], indices=[];
+  for(const [i,verts] of rows.entries()){
+   positions.push(...verts.flat());
+   if(i){
+    const b=4*i,a=b-4;
+    for(const [l,r] of [[0,1],[1,2],[2,3],[3,0]])indices.push(a+l,b+r,a+r,a+l,b+l,b+r);
+   }
   }
-  const surface = new T.BufferGeometry();
-  surface.setAttribute('position', new T.Float32BufferAttribute(positions,3));
-  surface.setAttribute('color', new T.Float32BufferAttribute(colors,3));
-  surface.setIndex(indices);
-  surface.computeVertexNormals();
-  deck.add(new T.Mesh(surface,tile));
-  const posts = new T.InstancedMesh(new T.BoxGeometry(.055,.58,.055),steel,22);
-  const pole = new T.Object3D();
-  let index = 0;
-  for (const side of [-1,1]) {
-    for (let i=0;i<11;i++) {
-      const distance = T.MathUtils.lerp(ramp.start+1.2,end-1.2,i/10);
-      pole.position.set(side*6.47,.30+rampHeight(ramp,distance),TUNING.startZ-distance);
-      pole.updateMatrix();
-      posts.setMatrixAt(index++,pole.matrix);
-    }
-    const curve = new T.CatmullRomCurve3(Array.from({length:45},(_,i)=>{
-      const distance = T.MathUtils.lerp(ramp.start+.72,end-.72,i/44);
-      return new T.Vector3(side*6.47,.60+rampHeight(ramp,distance),TUNING.startZ-distance);
-    }));
-    deck.add(new T.Mesh(new T.TubeGeometry(curve,64,.027,5,false),steel));
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  return new T.Mesh(g,new T.MeshLambertMaterial({color,side:T.DoubleSide}));
+ };
+ const steps=Math.ceil((last-first)/.65);
+ const distances=Array.from({length:steps+1},(_,i)=>first+(last-first)*i/steps);
+ surface.add(geometry(distances.map(d=>{
+  const x=edge(d),y=yAt(d),bottom=y-Math.max(.035,Math.min(.55,rampHeight(ramp,d)));
+  return [[-x,y,zAt(d)],[x,y,zAt(d)],[x,bottom,zAt(d)],[-x,bottom,zAt(d)]];
+ }),deckColor));
+ for(let d=ramp.start+5;d<end-3;d+=5.6){
+  const h=rampHeight(ramp,d);
+  for(const side of [-1,1])box(structure,side*(edge(d)-.4),h/2,zAt(d),.42,h,.53,steel);
+  box(structure,0,Math.max(.15,h-.47),zAt(d),2*edge(d)-.19,.32,.41,steel);
+ }
+ const climbEnd=ramp.start+ramp.up,descendStart=climbEnd+ramp.deck;
+ for(const [from,to] of [[ramp.start,climbEnd],[descendStart,end]]){
+  for(let d=from+.65;d<to;d+=.69){
+   const tread=box(rails,0,yAt(d)+.018,zAt(d),2*edge(d)-.14,.023,.070,'#788e96');
+   tread.rotation.x=Math.atan(rampGrade(ramp,d));
   }
-  deck.add(posts);
-  world.chapterDeck = deck;
-  world.scene.add(deck);
+ }
+ for(const side of [-1,1]){
+  for(let d=first;d<last;d+=2.16)box(rails,side*edge(d),yAt(d)+.49,zAt(d),.10,.98,.10,rail);
+  for(const h of [.27,.92]){
+   const points=distances.map(d=>new T.Vector3(side*edge(d),yAt(d)+h,zAt(d)));
+   const curve=new T.CatmullRomCurve3(points);
+   rails.add(new T.Mesh(new T.TubeGeometry(curve,steps*2,.046,5,false),new T.MeshLambertMaterial({color:rail})));
+  }
+ }
+ mergeColored(structure);
+ mergeColored(rails);
+ deck.add(surface,structure,rails);
+ return deck;
+}
+
+function dashMarkers(dashes){
+ const group=new T.Group();
+ for(const {from,x,width} of dashes)for(let i=0;i<5;i++){
+  const d=from-2.25+i*.63;
+  const span=width*.48;
+  for(const side of [-1,1]){
+   const arrow=box(group,x+side*span*.53,floorTop+.011,zAt(d),.16,.018,span*1.46,'#4de1cf');
+   arrow.rotation.y=side*.77;
+  }
+ }
+ mergeColored(group);
+ return group;
+}
+
+export function setChapterTerrain(world,ramp,dashes=[]){
+ if(ramp&&!world.chapterDeck){
+  world.chapterDeck=bridgeMesh(ramp);
+  world.sign(world.chapterDeck,'上行廊桥','↑   通过两端出入口',2.85,.61,0,3.2,zAt(ramp.start-2),'#305965','#efffff',125);
+  world.scene.add(world.chapterDeck);
+ }
+ if(world.chapterDeck)world.chapterDeck.visible=Boolean(ramp);
+ world.bridgeOcclusion=ramp?[zAt(ramp.start+ramp.up+ramp.deck+ramp.down+3),zAt(ramp.start-3)]:null;
+ world.groundHeight=ramp?(z,x=0)=>Math.abs(x)<=bridgeLimit(ramp,TUNING.startZ-z)+.34?
+  rampHeight(ramp,TUNING.startZ-z):0:null;
+ world.groundGrade=ramp?(z,x=0)=>Math.abs(x)<=bridgeLimit(ramp,TUNING.startZ-z)+.34?
+  rampGrade(ramp,TUNING.startZ-z):0:null;
+ world.bridgeLimit=ramp?z=>bridgeLimit(ramp,TUNING.startZ-z):null;
+ const dashKey=JSON.stringify(dashes);
+ if(world.dashKey===dashKey)return;
+ world.dashKey=dashKey;
+ world.dashMarkers?.removeFromParent();
+ world.dashMarkers?.traverse(node=>{if(node.isMesh)node.geometry.dispose();});
+ world.dashMarkers=dashes.length?dashMarkers(dashes):null;
+ if(world.dashMarkers)world.scene.add(world.dashMarkers);
 }

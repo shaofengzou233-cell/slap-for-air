@@ -1,6 +1,6 @@
-import {T,box} from './world.js?v=13.12.1';
-import {TUNING} from './pace-config.js?v=13.12.1';
-import {slidePastBins} from './obstacles.js?v=13.12.1';
+import {T,box} from './world.js?v=14.0.0';
+import {TUNING} from './pace-config.js?v=14.0.0';
+import {slidePastBins} from './obstacles.js?v=14.0.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
@@ -52,11 +52,11 @@ export function wet(point,water){
 }
 
 export class Chase {
- constructor(world,layout,seed,events,pursuit=null,classicWater=false){
-  this.world=world;this.events=events;this.people=[];this.selected=new Set();this.lastJoin=-Infinity;
+ constructor(world,layout,seed,events,pursuit=null){
+  this.world=world;this.events=events;this.terrain=Boolean(pursuit?.bridge);this.lungeUntil=0;this.people=[];this.selected=new Set();this.lastJoin=-Infinity;
   this.immunity=0;this.slip=0;this.done=false;this.caught=false;this.puddles=new Set();this.notice=null;
   const side=seed===209?-1:1;
-  this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48),classicWater);
+  this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48));
   this.stopDistance=pursuit?.stopDistance??266;
   this.waves=pursuit?.waves??secondWaves;
   this.showOrdinaryReactions=!pursuit;
@@ -122,7 +122,7 @@ export class Chase {
   this.selected.add(source.id);
   this.lastJoin=time;
   source.pursuer=true;
-  this.people.push({source,state:'down',vx:0,age:0,wave:wave.key,slot});
+  this.people.push({source,state:'down',vx:0,age:0,wave:wave.key,slot,lunge:wave.lunge});
   this.log('chase-selected',time,{target:source.id,wave:wave.key,slot});
  }
  keeps(source){return this.people.some(person=>person.source===source&&(!this.done||person.age<.64));}
@@ -157,6 +157,43 @@ export class Chase {
   person.source.state='chase-exit';
   this.log(kind,time,{target:person.source.id,x:person.source.actor.root.position.x,z:person.source.actor.root.position.z});
  }
+ ground(z){return this.terrain?(this.world.groundHeight?.(z)??0):0;}
+ lane(x,z){
+  const limit=this.terrain?(this.world.bridgeLimit?.(z)??laneLimit):laneLimit;
+  return clamp(x,-limit,limit);
+ }
+ pounce(person,dt,player,previousPlayer,time){
+  const root=person.source.actor.root,p=root.position;
+  if(person.state==='windup'){
+   p.z-=speed*dt;
+   if(person.age<.44)return;
+   const strafe=clamp((player.x-previousPlayer.x)/Math.max(dt,.001)*.08,-1.35,1.35);
+   person.state='pounce';person.age=0;
+   person.origin={x:p.x,z:p.z};
+   const x=clamp(player.x+strafe,-laneLimit,laneLimit);
+   person.goal={x:p.x+clamp(x-p.x,-4.8,4.8),z:Math.max(p.z-11.1,player.z-speed*.32-.16)};
+   root.rotation.y=Math.atan2(person.goal.x-p.x,person.goal.z-p.z);
+   this.log('lunge-launch',time,{target:person.source.id,origin:person.origin,goal:person.goal});
+   return;
+  }
+  if(person.state==='pounce'){
+   const from={x:p.x,z:p.z},t=clamp(person.age/.34,0,1);
+   const y=.92*Math.sin(t*Math.PI);
+   p.set(T.MathUtils.lerp(person.origin.x,person.goal.x,t),y,T.MathUtils.lerp(person.origin.z,person.goal.z,t));
+   if(this.immunity<=0&&crossedBody(from,p,previousPlayer,player)){
+    this.log('caught',time,{target:person.source.id,x:p.x,z:p.z,runner:{...player},lunge:true});this.caught=true;
+   }
+   if(t===1&&!this.caught){
+    person.state='recover';person.age=0;person.vx=0;
+    this.log('lunge-miss',time,{target:person.source.id,x:p.x,z:p.z});
+   }
+   return;
+  }
+  if(person.state==='recover'){
+   p.z-=speed*.30*dt;
+   if(person.age>=.56){person.state='chase';person.age=0;}
+  }
+ }
  advance(person,dt,player,previousPlayer,time){
   const {source}=person,root=source.actor.root,p=root.position;
   if(person.state==='out'){
@@ -172,19 +209,32 @@ export class Chase {
   if(person.state==='down'){
    if(source.state==='falling')return;
    person.state='rising';person.age=0;source.state='chasing';
-   person.groundPose={q:root.quaternion.clone(),y:p.y};
+   person.groundPose={q:root.quaternion.clone(),y:p.y,z:p.z};
    this.log('chase-rise',time,{target:source.id,wave:person.wave,x:p.x,z:p.z});
   }
   person.age+=dt;
+  if(['windup','pounce','recover'].includes(person.state)){
+   this.pounce(person,dt,player,previousPlayer,time);
+   return;
+  }
   if(person.state==='rising'){
    const riseMove={x:p.x,z:p.z-5.0*dt};
    p.z=slidePastBins(p,riseMove,this.obstacles).position.z;
+   if(this.terrain)p.x=this.lane(p.x,p.z);
    if(person.age<stand)return;
-   person.state='chase';person.age=0;p.y=0;root.rotation.set(0,Math.PI,0);
+   person.state='chase';person.age=0;p.y=this.ground(p.z);root.rotation.set(0,Math.PI,0);
    this.log('chase-run',time,{target:source.id,x:p.x,z:p.z});
   }
   const from={x:p.x,z:p.z};
   const gap=p.z-player.z;
+  const distance=startZ-player.z;
+  if(person.lunge&&distance>=person.lunge[0]&&distance<=person.lunge[1]&&time>=this.lungeUntil&&
+   gap>1.65&&gap<7.1&&Math.abs(player.x-p.x)<3){
+   person.lunge=null;person.state='windup';person.age=0;
+   this.lungeUntil=time+2.25;
+   this.log('lunge-windup',time,{target:source.id,x:p.x,z:p.z,gap});
+   return;
+  }
   const waterAhead=p.z-this.water.z;
   const nearWater=waterAhead>-1&&waterAhead<10&&Math.abs(p.x-this.water.x)<1.48;
   const offset=offsets[person.slot]*clamp((gap-1.1)/2.5,0,1);
@@ -211,10 +261,10 @@ export class Chase {
    if(p.z>=runner.z&&nextZ<runner.z+minimum)nextZ=Math.min(p.z,runner.z+minimum);
    if(Math.abs(nextZ-runner.z)<minimum&&Math.abs(nextX-runner.x)<Math.abs(p.x-runner.x))nextX=p.x;
   }
-  p.set(nextX,0,nextZ);
+  p.set(this.lane(nextX,nextZ),this.ground(nextZ),nextZ);
   root.rotation.y=Math.PI-clamp(person.vx*.050,-.49,.49);
   if(wet(p,this.water)){this.drop(person,time,'chase-slip');return;}
-  if(this.immunity<=0&&gap<2&&crossedBody(from,p,previousPlayer,player)){
+  if(this.immunity<=0&&gap<2&&Math.abs(p.y-this.ground(player.z))<.79&&crossedBody(from,p,previousPlayer,player)){
    this.log('caught',time,{target:source.id,x:p.x,z:p.z,runner:{...player}});this.caught=true;
   }
  }
@@ -229,12 +279,18 @@ export class Chase {
   for(const {source,state,age,braking,groundPose} of this.people){
    const actor=source.actor;
    if(state==='down')continue;
-   actor.pose(time,{run:state==='out'||state==='rising'?0:1});
+   actor.pose(time,{run:['out','rising','windup','pounce','recover'].includes(state)?0:1});
+   if(state==='windup'||state==='pounce'||state==='recover'){
+    const lift=state==='pounce'?Math.sin(Math.PI*Math.min(1,age/.34)):0;
+    actor.body.rotation.x=state==='pounce'?.69:state==='recover'?.51*(1-age/.56):.19+Math.min(age/.44,1)*.42;
+    for(const arm of actor.arms){arm.shoulder.rotation.x=state==='pounce'?-1.42:-.52;arm.elbow.rotation.x=-.64;}
+    for(const leg of actor.legs){leg.hip.rotation.x=-lift*.63;leg.knee.rotation.x=.42+lift*.55;}
+   }
    if(state==='rising'){
     const progress=clamp(age/stand,0,1);
     const eased=progress*progress*(3-2*progress);
     actor.root.quaternion.copy(groundPose.q).slerp(new T.Quaternion().setFromAxisAngle(up,Math.PI),eased);
-    actor.root.position.y=groundPose.y*(1-eased);
+    actor.root.position.y=this.ground(actor.root.position.z)+(groundPose.y-this.ground(groundPose.z))*(1-eased);
     for(const arm of actor.arms)arm.shoulder.rotation.x=-.88*Math.sin(progress*Math.PI);
     for(const leg of actor.legs)leg.knee.rotation.x=.64*Math.sin(progress*Math.PI);
     actor.body.rotation.x=.26*(1-progress);
@@ -244,11 +300,12 @@ export class Chase {
     for(const arm of actor.arms)arm.shoulder.rotation.x=-Math.max(0,1.05-age);
    }else if(state==='out'){
     actor.root.rotation.x=-Math.min(1,age*4)*1.41;
-    actor.root.position.y=.45*Math.min(1,age*4);
+    actor.root.position.y=this.ground(actor.root.position.z)+.45*Math.min(1,age*4);
    }
   }
  }
  note(distance){
+  if(this.people.some(person=>person.state==='windup'))return '小心前扑 · 现在换边';
   if(this.slip>0)return '地滑 · 正在站稳';
   const waterDistance=startZ-this.water.z;
   if(distance>waterDistance-27&&distance<waterDistance)return '前方有水渍 · 先引过去，再绕开';
@@ -261,6 +318,6 @@ export class Chase {
    return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2,visible:Math.abs(p.x)<.94&&Math.abs(p.y)<.91&&Math.abs(p.z)<1};
   };
   return {notice:this.anger.visible?{target:this.notice.source.id,position:this.anger.position.toArray(),screen:project(...this.anger.position.toArray())}:null,water:this.water,slip:this.slip,done:this.done,
-   people:this.people.map(({source,state,age})=>({id:source.id,state,age,screen:project(source.actor.root.position.x,.58,source.actor.root.position.z),x:source.actor.root.position.x,y:source.actor.root.position.y,z:source.actor.root.position.z}))};
+   people:this.people.map(({source,state,age})=>({id:source.id,state,age,screen:project(source.actor.root.position.x,source.actor.root.position.y+.58,source.actor.root.position.z),x:source.actor.root.position.x,y:source.actor.root.position.y,z:source.actor.root.position.z}))};
  }
 }

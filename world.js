@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=13.12.1';
-import {TUNING,LEVEL} from './pace-config.js?v=13.12.1';
+import {Actor} from './actors.js?v=14.0.0';
+import {TUNING,LEVEL} from './pace-config.js?v=14.0.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -303,7 +303,7 @@ export class World{
  }
  updateEffects(dt){
   const d=this.dummy;for(let i=0;i<this.smokePool.length;i++){const s=this.smokePool[i];s.life=Math.max(0,s.life-dt);if(!s.life){this.smokeBatch.setMatrixAt(i,this.zero);continue;}s.pos.addScaledVector(s.velocity,dt);d.position.copy(s.pos);d.quaternion.copy(this.camera.quaternion);const age=1-s.life/s.max;d.scale.setScalar((s.radius||.1)*(1+age*1.1)*Math.min(1,s.life/.14));d.updateMatrix();this.smokeBatch.setMatrixAt(i,d.matrix);}this.smokeBatch.instanceMatrix.needsUpdate=true;
-  const visible=[this.hero,...this.actors].filter(a=>a.root.visible);for(let i=0;i<this.shadows.count;i++){const a=visible[i];if(!a){this.shadows.setMatrixAt(i,this.zero);continue;}const {x,z}=a.root.position;d.position.set(x,this.groundHeight?this.groundHeight(z,x)+.053:.04,z);d.rotation.set(-Math.PI/2+Math.atan(this.groundGrade?.(z,x)??0),0,0);d.scale.setScalar(Math.max(.25,1-a.root.position.y*.2)*(a.kind==='heavy'?1.3:1));d.updateMatrix();this.shadows.setMatrixAt(i,d.matrix);}this.shadows.instanceMatrix.needsUpdate=true;
+  const visible=[this.hero,...this.actors].filter(a=>a.root.visible);for(let i=0;i<this.shadows.count;i++){const a=visible[i];if(!a){this.shadows.setMatrixAt(i,this.zero);continue;}const {x,z}=a.root.position;const ground=this.groundHeight?.(z,x)??0;d.position.set(x,this.groundHeight?ground+.053:.04,z);d.rotation.set(-Math.PI/2+Math.atan(this.groundGrade?.(z,x)??0),0,0);d.scale.setScalar(Math.max(.25,1-(a.root.position.y-ground)*.2)*(a.kind==='heavy'?1.3:1));d.updateMatrix();this.shadows.setMatrixAt(i,d.matrix);}this.shadows.instanceMatrix.needsUpdate=true;
   this.cameraKick*=Math.exp(-dt*36);
   for(const effect of this.impacts){
    effect.life=Math.max(0,effect.life-dt);
@@ -318,7 +318,8 @@ export class World{
 
  }
  cutaway(z){
-  for(const g of this.roof.children){const high=g.position.z,low=high-24;g.visible=high<z-18||low>z+14;}
+  for(const g of this.roof.children){const high=g.position.z,low=high-24;const bridge=this.bridgeOcclusion;
+   g.visible=!(bridge&&high>bridge[0]&&low<bridge[1])&&(high<z-18||low>z+14);}
   this.stage.traverse(m=>{if(m.userData.overhead){const wz=m.getWorldPosition(new T.Vector3()).z;m.visible=wz<z-18||wz>z+14;}});
  }
  sampleFrame(ms){if(ms>29)this.slowFrames++;if(++this.frames>=150){if(this.slowFrames>70&&this.renderer.getPixelRatio()>.9)this.renderer.setPixelRatio(Math.max(.9,this.renderer.getPixelRatio()-.2));this.frames=0;this.slowFrames=0;}}
