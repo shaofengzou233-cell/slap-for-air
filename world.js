@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=12.4.0';
-import {TUNING,LEVEL} from './pace-config.js?v=12.4.0';
+import {Actor} from './actors.js?v=13.0.0';
+import {TUNING,LEVEL} from './pace-config.js?v=13.0.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -42,9 +42,8 @@ export class World{
   this.scene=new T.Scene();this.scene.background=new T.Color('#aebfcb');this.scene.fog=new T.Fog('#acbdc9',43,100);
   this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.3:1.5));this.renderer.setSize(innerWidth,innerHeight);this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.0;container.append(this.renderer.domElement);
   this.camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,100);this.scene.add(new T.HemisphereLight('#eaf1f5','#485f72',1.5));const sun=new T.DirectionalLight('#fff3db',1.85);sun.position.set(-8,18,10);this.scene.add(sun);
-  this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.widenPlatform();this.addWaitingBenches();this.actors=[];this.props=[];const bin=this.buildBin();
-  this.bins=[bin,bin.clone(true)];
-  this.stage.add(...this.bins);
+  this.stage=new T.Group();this.roof=new T.Group();this.scene.add(this.stage,this.roof);this.buildStation();this.widenPlatform();this.addWaitingBenches();this.actors=[];this.props=[];
+  this.bins=[];
   this.hero=new Actor('hero');this.hero.root.rotation.y=Math.PI;this.scene.add(this.hero.root);
   this.dummy=new T.Object3D();this.zero=new T.Matrix4().makeScale(0,0,0);
   this.smokePool=Array.from({length:TUNING.limits.smoke},()=>({life:0,id:'',pos:new T.Vector3(),velocity:new T.Vector3()}));
@@ -190,13 +189,18 @@ export class World{
   return bin;
  }
 
- setSmokeGroups(groups){
-  this.bins.forEach((bin,i)=>{
-   const group=groups[i];
-   bin.visible=!!group;
-   if(!group)return;
-   bin.position.set(group.x,.032,TUNING.startZ-group.d);
-   bin.rotation.y=-Math.sign(group.x)*.24;
+ setObstacles(obstacles){
+  if(obstacles.length&&!this.bins.length){
+   const original=this.buildBin();
+   this.bins=Array.from({length:obstacles.length},(_,i)=>i===0?original:original.clone(true));
+   this.stage.add(...this.bins);
+  }
+  this.bins.forEach((mesh,i)=>{
+   const obstacle=obstacles[i];
+   mesh.visible=!!obstacle;
+   if(!obstacle)return;
+   mesh.position.set(obstacle.x,.032,obstacle.z);
+   mesh.scale.setScalar(obstacle.scale);
   });
  }
 

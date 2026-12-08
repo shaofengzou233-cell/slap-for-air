@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {mergeColored} from './world.js?v=12.4.0';
-import {domeAspect,boxMetric,posedBounds,floorTop} from './cover-fit.js?v=12.4.0';
-import {ResultFigures} from './result-figures.js?v=12.4.0';
+import {mergeColored} from './world.js?v=13.0.0';
+import {domeAspect,boxMetric,posedBounds,floorTop} from './cover-fit.js?v=13.0.0';
+import {ResultFigures} from './result-figures.js?v=13.0.0';
 
 const radius=4.3;
 export const DOME_TIMING=Object.freeze({release:1.11,turnEnd:1.72,land:1.98,cheer:.14});
@@ -239,7 +239,8 @@ export class DomeEnding{
   }
  }
 
- begin(sources,entries){
+ begin(sources,entries,celebration=true){
+  this.celebration=celebration;
   const hero=this.world.hero;
   this.heroStart.copy(hero.root.position);
   this.cameraStart.copy(this.camera.position);
@@ -357,7 +358,7 @@ export class DomeEnding{
    this.poseCrowd(age,reduced);
    this.crowdSettled=age>=3.12;
   }
-  this.poseConfetti(age-land-cheer,reduced);
+  if(this.celebration)this.poseConfetti(age-land-cheer,reduced);
   if(this.landed){
    this.updateSmoke(age,reduced,this.camera);
    return;
@@ -429,11 +430,11 @@ export class DomeEnding{
    const wave=Math.sin(t*(place.gesture==='clap'?25+i*.66:12+i));
    const toward=Math.atan2(this.heroFinish.x-place.gather[0]*this.crowdSide,-place.gather[1]);
    actor.root.position.set(T.MathUtils.lerp(place.wait[0],place.gather[0]+this.crowdStep,move)*this.crowdSide,
-    !reducedMotion&&place.gesture==='hop'?.18*pulse*Math.max(0,Math.sin(t*11)):0,
+    this.celebration&&!reducedMotion&&place.gesture==='hop'?.18*pulse*Math.max(0,Math.sin(t*11)):0,
     this.crowdZ+T.MathUtils.lerp(place.wait[1],place.gather[1],move));
    actor.root.rotation.y=turn+place.heading+.23*(1-move)+Math.sin(toward-turn)*.20*move;
    actor.pose(age+i*.43,{run:reducedMotion?0:walking*.42,activity:actor.kind==='chat'?'chat':''});
-   if(pulse===0)return;
+   if(!this.celebration||pulse===0)return;
    actor.head.rotation.x-=pulse*(.10+i*.015);
    actor.body.rotation.z=(i%2?1:-1)*pulse*.066;
    for(const arm of actor.arms){

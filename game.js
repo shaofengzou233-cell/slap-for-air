@@ -1,19 +1,32 @@
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=12.4.0';
-import {sweptHand} from './contact.js?v=12.4.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=12.4.0';
-import {World,T} from './world.js?v=12.4.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=12.4.0';
-import {CHEER_WAV} from './cheer-sample.js?v=12.4.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=12.4.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.0.0';
+import {sweptHand} from './contact.js?v=13.0.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=13.0.0';
+import {World,T} from './world.js?v=13.0.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.0.0';
+import {CHEER_WAV} from './cheer-sample.js?v=13.0.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.0.0';
+import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.0.0';
+import {levelTwoCourse,levelTwoResult,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,STAR_THRESHOLDS} from './level-two.js?v=13.0.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
-const dome=new DomeEnding(world,course(false,1).targets.length);
+const dome=new DomeEnding(world,Math.max(course(false,1).targets.length,levelTwoCourse().targets.length));
 const exitDepth=.63, finishCrowdPreview=29;
 let exitDistance=0,lastTargetDistance=0,endingCutoff=0,lastFinaleSound=-10;
 const query=new URLSearchParams(location.search);let short=query.get('segment')==='short',variant=query.get('mechanism')==='cut'?'cut':'auto';$('#segment').value=short?'short':'full';$('#mechanism').value=variant;
 function freshSeed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
-let seed=query.has('seed')?normalizeSeed(query.get('seed')):freshSeed();
-const round=new Round(),leverage=new Leverage();let layout=course(short,seed),player={x:0,z:TUNING.startZ},steerX=0,sources=[],background=[],routeIndex=0,backgroundIndex=0,swings=[null,null],drag=null,keys=new Set(),lastInput=-10;
+const requestedSeed=query.has('seed')?normalizeSeed(query.get('seed')):null;
+let level=query.get('level')==='2'?2:1;
+const previewTwo=query.get('devSlice')==='1';
+const seeds={1:level===1?requestedSeed??freshSeed():freshSeed(),
+ 2:level===2&&LEVEL_TWO_SEEDS.includes(requestedSeed)?requestedSeed:LEVEL_TWO_SEEDS[0]};
+let seed=seeds[level],detour=null,blockedLast=null,combo=0,bestCombo=0,lastComboHit=-Infinity;
+let secondResult=null;
+const starNames=['一星','二星','三星'];
+const starTicks=[...$('#star-meter').querySelectorAll('span')];
+const maxStarScore=STAR_THRESHOLDS.at(-1);
+$('#star-meter').setAttribute('aria-valuemax',maxStarScore);
+starTicks.forEach((tick,i)=>{tick.style.left=STAR_THRESHOLDS[i]/maxStarScore*100+'%';});
+const round=new Round(),leverage=new Leverage();let layout,player={x:0,z:TUNING.startZ},steerX=0,sources=[],background=[],routeIndex=0,backgroundIndex=0,swings=[null,null],drag=null,keys=new Set(),lastInput=-10;
 let time=0,last=performance.now(),endAge=0,fromPause='playing',heroLean=0,firstHit=null,events=[],frameTimes=[],maxActors=0,maxDraws=0,maxSources=0,strikeSide=1,boostAt=null,stridePhase,ready=0;
 const fallPivot=new T.Vector3();
 let previousHands=null, previousTorsos=new Map();
@@ -98,7 +111,10 @@ function fillRoute(){
  }
  maxActors=Math.max(maxActors,world.actors.length);maxSources=Math.max(maxSources,sources.filter(s=>s.active).length);
 }
-function reset(){stopEndingAudio();dome.reset();lastFinaleSound=-10;boostAt=null;stridePhase=undefined;world.lightBoost(0);ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=$('#mechanism').value;short=$('#segment').value==='short';layout=course(short,seed);
+function reset(){stopEndingAudio();dome.reset();lastFinaleSound=-10;boostAt=null;stridePhase=undefined;world.lightBoost(0);ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=level===1?$('#mechanism').value:'auto';
+short=level===1?$('#segment').value==='short':previewTwo;
+layout=level===1?course(short,seed):levelTwoCourse(seed,short);
+detour=blockedLast=null;combo=bestCombo=0;lastComboHit=-Infinity;secondResult=null;
 lastTargetDistance=layout.targets.at(-1)?.d??layout.length;
 exitDistance=lastTargetDistance+exitDepth;
 const lastTarget=layout.targets.at(-1);
@@ -108,11 +124,46 @@ endingCutoff=lastTarget?.finale
 const finishZ=TUNING.startZ-exitDistance;
 dome.prepare(finishZ,layout.targets.at(-1)?.corridorX??layout.targets.at(-1)?.x??0);
 world.lookBackSign.position.set(-.8,3.85,finishZ+18.5);
-world.setSmokeGroups(layout.smokeGroups??[]);
+world.setObstacles(layout.obstacles??[]);
 world.setEndingBay(finishZ);
 player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;heroLean=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-exitDistance-14.7;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
-function start(){const u=new URL(location.href);u.searchParams.set('seed',seed);try{history.replaceState(null,'',u)}catch{}unlockAudio();reset();round.state='playing';uiState();updateHUD();}
-function home(){reset();round.state='home';uiState();world.camera.fov=54;world.camera.position.set(8,7.2,12);world.camera.lookAt(0,.9,-5);world.camera.updateProjectionMatrix();}
+function updateUrl(){
+ const url=new URL(location.href);
+ url.searchParams.set('seed',seed);
+ if(level===2)url.searchParams.set('level','2');
+ else url.searchParams.delete('level');
+ try{history.replaceState(null,'',url);}catch{}
+}
+function updateLevelUI(){
+ const second=level===2;
+ document.body.classList.toggle('level-two',second);
+ $('#choose-one').setAttribute('aria-pressed',String(!second));
+ $('#choose-two').setAttribute('aria-pressed',String(second));
+ const label='清风东站 · '+(second?'第二关':'第一关');
+ $('#home-level-label').textContent=label;
+ $('#result-level-label').textContent=label;
+ $('#home-description').innerHTML=second?'先看人群，再挑路线。<br><strong>绕开垃圾桶，攒分拿星。</strong>':'左右走位，一路扇过去。<br><strong>直臂横扇 · 对准双排。</strong>';
+ $('#home-instruction').innerHTML=second
+  ?'<b>绕过障碍，击打得分。</b><br>'+STAR_THRESHOLDS[0]+' 分即可通关 · 每个烟源 100 分'
+  :'<b>靠近抽烟的人，自动挥掌。</b><br>左右拖动 · 不用点选目标';
+ $('#start').textContent=second?'开始第二关':'开打';
+ $('#steer-hint').textContent=second?'左右拖动，从桶的两侧绕行':'左右拖动 · 靠近自动挥掌';
+ $('#again').textContent=second?'重试本关':'再试这局';
+ $('#new-round').textContent=second?'换个布局':'换个队形';
+ $('#back-home').textContent=second?'返回选关':'返回入口';
+ $('#quit').textContent=second?'返回选关':'返回入口';
+ for(const id of ['#score-counter','#result-two'])show(id,second);
+ for(const id of ['#dev-settings','#hit-counter','#route-progress','#result-one','#clear-badge','#share','#save-card'])show(id,!second);
+}
+function selectLevel(selected){
+ if(level===selected)return;
+ seeds[level]=seed;
+ level=selected;seed=seeds[level];
+ updateUrl();
+ home();
+}
+function start(){updateUrl();unlockAudio();reset();round.state='playing';uiState();updateHUD();}
+function home(){reset();round.state='home';updateLevelUI();uiState();world.camera.fov=54;world.camera.position.set(8,7.2,12);world.camera.lookAt(0,.9,-5);world.camera.updateProjectionMatrix();}
 function pause(){if(!['playing','ending'].includes(round.state))return;fromPause=round.state;round.state='paused';resetInput();uiState();}
 function resume(){if(round.state!=='paused')return;round.state=fromPause;last=performance.now();uiState();}
 function finish(){
@@ -125,7 +176,8 @@ function finish(){
  dome.showJar();
  dome.fillSpectators();
  const hits=layout.targets.filter(target=>round.cleared.has(target.id));
- dome.begin(sources,hits);
+ if(level===2)secondResult=levelTwoResult(round.hits);
+ dome.begin(sources,hits,level===1||secondResult.stars>0);
  events.push({kind:'finish-turn',distance:round.distance,lastTargetDistance,time:round.elapsed,
   x:player.x,pickup:0,jar:dome.dome.id,camera:world.camera.position.toArray()});
  uiState();
@@ -153,10 +205,39 @@ function animateEnding(dt){
   if(navigator.vibrate&&!reduced)navigator.vibrate(22);
   result();
  }
- if(previousAge<land+cheer&&endAge>=land+cheer)events.push({kind:'cheer',time:endAge,audible:celebrate()});
+ if((level===1||secondResult.stars>0)&&previousAge<land+cheer&&endAge>=land+cheer)events.push({kind:'cheer',time:endAge,audible:celebrate()});
 }
-function result(){round.state='result';uiState();$('#result-cleared').textContent=round.hits;$('#result-total').textContent=layout.targets.length;$('#clear-badge').textContent=round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`;$('#result-note').textContent=short?'精修短段 · 同一布局可反复试玩':`${round.elapsed.toFixed(1)} 秒 · 局号 ${seed}`;}
-$('#start').onclick=start;$('#again').onclick=start;$('#new-round').onclick=()=>{seed=freshSeed();start();};$('#restart').onclick=start;$('#back-home').onclick=home;$('#quit').onclick=home;$('#pause').onclick=pause;$('#resume').onclick=resume;$('#segment').onchange=home;$('#mechanism').onchange=home;
+function result(){
+ round.state='result';uiState();
+ if(level===1){
+  $('#result-cleared').textContent=round.hits;
+  $('#result-total').textContent=layout.targets.length;
+  $('#clear-badge').textContent=round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`;
+  $('#result-note').textContent=short?'精修短段 · 同一布局可反复试玩':`${round.elapsed.toFixed(1)} 秒 · 局号 ${seed}`;
+  return;
+ }
+ const {score,stars,hits,next}=secondResult;
+ const previous=readLevelTwoRecord(store.get(LEVEL_TWO_RECORD));
+ const record=short?previous:!previous||hits>previous.hits?{score,stars,hits}:previous;
+ if(!short&&record!==previous)store.set(LEVEL_TWO_RECORD,JSON.stringify(record));
+ $('#final-score').textContent=score;
+ $('#final-hits').textContent=hits;
+ $('#final-stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+ $('#star-heading').textContent=stars?starNames[stars-1]+'通关':'未通关';
+ $('#star-gap').textContent=next?`距离${starNames[stars]}还差 ${next} 分`:'';
+ $('#record-line').textContent=record?`最高纪录 ${record.score} 分 · ${record.hits} 个烟源`:'';
+ show('#record-line',stars===3&&!!record);
+ $('#result-note').textContent=`${round.elapsed.toFixed(1)} 秒 · 布局 ${layout.number}（${seed}）`+(bestCombo>1?` · ${bestCombo} 连击`:'');
+}
+$('#choose-one').onclick=()=>selectLevel(1);
+$('#choose-two').onclick=()=>selectLevel(2);
+$('#start').onclick=start;
+$('#again').onclick=start;
+$('#new-round').onclick=()=>{
+ seed=level===1?freshSeed():LEVEL_TWO_SEEDS[(LEVEL_TWO_SEEDS.indexOf(seed)+1)%LEVEL_TWO_SEEDS.length];
+ start();
+};
+$('#restart').onclick=start;$('#back-home').onclick=home;$('#quit').onclick=home;$('#pause').onclick=pause;$('#resume').onclick=resume;$('#segment').onchange=home;$('#mechanism').onchange=home;
 $('#sound').onclick=()=>{muted=!muted;store.set('air-muted',muted?'1':'0');soundUI();if(muted)stopEndingAudio();else unlockAudio();};
 const surface=world.renderer.domElement;
 surface.addEventListener('pointerdown',e=>{if(round.state!=='playing'||drag||e.button>0)return;e.preventDefault();unlockAudio();surface.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,goal:steerX};lastInput=time;});
@@ -171,7 +252,7 @@ function targetSide(source){
 function findTarget(side){
  let best=null;
  for(const source of sources){
-  if(player.z-source.z<.72||targetSide(source)!==side||!canReach(player,source))continue;
+  if(player.z-source.z<.72||targetSide(source)!==side||!canReach(player,source)||blocksPalm(player,source,layout.obstacles??[]))continue;
   if(!best||source.z>best.z)best=source;
  }
  return best;
@@ -180,6 +261,10 @@ function landHit(source,side,attack,contact,palms){
  const heavy=!!attack?.heavy;
  if(!round.hit(source.id,heavy))return;
  firstHit??=round.elapsed;
+ if(level===2){
+  combo=round.elapsed-lastComboHit<=.34?combo+1:1;
+  bestCombo=Math.max(combo,bestCombo);lastComboHit=round.elapsed;
+ }
  Object.assign(source,{active:false,state:'falling',age:0,side,heavy,startX:source.x,startZ:source.z});
  source.actor.cigarette.visible=false;
  world.clearSmoke(source.id);
@@ -203,7 +288,7 @@ function beginSwing(target,side,dt){
  return {...timing,impact,prepare,age:0,heavy,side,target,armSide:-side,targetPoint:point(target)};
 }
 
-function attackStep(dt,run,poseTime){
+function attackStep(dt,run,poseTime,previousPlayer){
  for(const [i,side] of [-1,1].entries()){
   let attack=swings[i];
   if(attack&&((!attack.target.active&&!attack.contact)||attack.age>=attack.duration)){
@@ -238,7 +323,13 @@ function attackStep(dt,run,poseTime){
   for(const source of candidates){
    const torso=torsos.get(source.id);
    const contact=sweptHand(oldHand,hand,previousTorsos.get(source.id)??torso,torso);
-   if(contact)hits.push({source,i,contact,attack:swings[i]});
+   if(!contact)continue;
+   if(layout.obstacles?.length){
+    const from={x:T.MathUtils.lerp(previousPlayer.x,player.x,contact.fraction),
+     z:T.MathUtils.lerp(previousPlayer.z,player.z,contact.fraction)};
+    if(blocksPalm(from,source,layout.obstacles)||blocksPalm(from,contact.point,layout.obstacles))continue;
+   }
+   hits.push({source,i,contact,attack:swings[i]});
   }
  }
 
@@ -300,7 +391,7 @@ function poseFall(s,age){
 function updatePeople(dt){
  for(const s of [...sources]){
   if(s.state==='smoking'){s.actor.pose(round.elapsed);s.actor.smokingPose(round.elapsed,s.phase,s.pose);
-    if(s.smokeGroup){
+    if(s.gaze!==undefined){
      s.actor.head.rotation.y=s.gaze+.10*Math.sin(round.elapsed*2+s.phase);
      if(Math.abs(s.gaze)<.1){
       const free=s.actor.arms[0];
@@ -333,7 +424,50 @@ function followCamera(){
  world.camera.position.set(cameraX+(reduced?0:world.cameraKick),c.height,player.z+c.back);
  world.camera.lookAt(cameraX,c.lookHeight,player.z-c.lookAhead);
 }
-function updateHUD(){$('#cleared').textContent=round.hits;$('#total').textContent=layout.targets.length;$('#route-fill').style.width=round.distance/exitDistance*100+'%';$('#stage-note').textContent=!short&&round.distance>LEVEL.finaleStart-18&&round.distance<LEVEL.finaleStart+18?round.distance<LEVEL.finaleStart?'前方双排 · 对准两排中间':'对准夹道 · 左右连掌':'';$('#steer-hint').style.opacity=round.elapsed<4?'1':'0';}
+function updateHUD(){
+ $('#cleared').textContent=round.hits;
+ $('#total').textContent=layout.targets.length;
+ $('#route-fill').style.width=round.distance/exitDistance*100+'%';
+ const inFinaleNote=!short&&round.distance>LEVEL.finaleStart-18&&round.distance<LEVEL.finaleStart+18;
+ let note=inFinaleNote?round.distance<LEVEL.finaleStart?'前方双排 · 对准两排中间':'对准夹道 · 左右连掌':'';
+ if(level===2){
+  const {score,stars}=levelTwoResult(round.hits);
+  if($('#live-score').textContent!==String(score)){
+   $('#live-score').textContent=score;
+   $('#star-fill').style.width=Math.min(100,100*score/maxStarScore)+'%';
+   for(const [i,tick] of starTicks.entries())tick.classList.toggle('earned',i<stars);
+   $('#star-meter').setAttribute('aria-valuenow',Math.min(score,maxStarScore));
+   $('#star-meter').setAttribute('aria-valuetext',score+' 分，'+stars+' 星');
+  }
+  if(round.elapsed<3.2)note=`绕过障碍，击打得分，${STAR_THRESHOLDS[0]} 分即可通关`;
+ }
+ $('#stage-note').textContent=note;
+ $('#steer-hint').style.opacity=round.elapsed<4?'1':'0';
+}
+function moveRunner(step){
+ const next=movementStep(player,step,steerX,runSpeed(round.distance,short));
+ if(!layout.obstacles?.length)return next;
+ if(detour){
+  const {bin,side}=detour;
+  const clearance=bin.halfX+RUNNER_RADIUS+.07;
+  const onChosenSide=(steerX-bin.x)*side>clearance;
+  const newDirection=Math.abs(steerX-detour.originalGoal)>.3&&player.z>bin.z+bin.halfZ+RUNNER_RADIUS-.02;
+  if(player.z<bin.z-bin.halfZ-RUNNER_RADIUS||onChosenSide||newDirection)detour=null;
+  else next.x=player.x+clamp(bin.x+side*clearance-player.x,-7.5*step,7.5*step);
+ }
+ const {position,touched}=slidePastBins(player,next,layout.obstacles);
+ if(touched&&blockedLast!==touched){
+  events.push({kind:'bin-contact',bin:touched.id,time:round.elapsed,distance:round.distance});
+  const aim=steerX-touched.x;
+  if(!detour){
+   const offset=position.x-touched.x;
+   const side=Math.abs(offset)>touched.halfX-touched.corner?Math.sign(offset):Math.sign(aim)||Math.sign(offset)||1;
+   detour={bin:touched,side,originalGoal:steerX};
+  }
+ }
+ blockedLast=touched;
+ return position;
+}
 function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-last)/1000);last=Math.max(last,now);if(document.hidden)return;const dt=['paused','result'].includes(round.state)?0:Math.min(elapsed,.05);time+=dt;
  if(round.state==='playing'){
   const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');if(left||right){steerX=clamp(steerX+((right?1:0)-(left?1:0))*TUNING.keyboardSpeed*dt,-TUNING.laneLimit,TUNING.laneLimit);lastInput=time;}
@@ -341,11 +475,11 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
   let run=1+boost.runEffort*boostProgress(round.distance,short);
   const steps=Math.max(1,Math.ceil(dt/TUNING.simulationStep)),step=dt/steps;
   for(let i=0;i<steps;i++){
-   const poseTime=time-dt+step*(i+1),before=player.x;
-   player=movementStep(player,step,steerX,runSpeed(round.distance,short));
+   const poseTime=time-dt+step*(i+1),previousPlayer=player;
+   player=moveRunner(step);
    round.elapsed+=step;
    round.distance=Math.min(exitDistance,TUNING.startZ-player.z);
-   heroLean=step?(player.x-before)/TUNING.lateralSpeed/step:0;
+   heroLean=step?(player.x-previousPlayer.x)/TUNING.lateralSpeed/step:0;
    const progress=boostProgress(round.distance,short);
    if(!short&&boostAt===null&&round.distance>=LEVEL.finaleStart){
     boostAt=round.elapsed;
@@ -359,7 +493,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    const approaching=sources.some(s=>s.active&&player.z-s.z>TUNING.combat.minDepth
     &&player.z-s.z<TUNING.combat.readyDepth&&Math.abs(s.x-player.x)<2.05);
    ready=T.MathUtils.damp(ready,approaching?1:0,approaching?26:15,step);
-   attackStep(step,run,poseTime);
+   attackStep(step,run,poseTime,previousPlayer);
    closePassedTargets();
    if(round.distance>=exitDistance)break;
   }
@@ -380,7 +514,7 @@ $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',te
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
 for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);
 function smokingSnapshot(s){const p=s.actor.smokePoints(),a=s.actor.cigarette.localToWorld(new T.Vector3(.07,-.13,.045)).project(world.camera),b=s.actor.cigarette.localToWorld(new T.Vector3(.42,-.13,.045)).project(world.camera);return{id:s.id,depth:player.z-s.z,phase:p.phase,exhaling:p.exhaling,tip:p.tip.toArray(),mouth:p.mouth.toArray(),cigarettePixels:Math.hypot((a.x-b.x)*innerWidth/2,(a.y-b.y)*innerHeight/2),smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).map(p=>p.type)};}
-window.airGame={snapshot:()=>({version:TUNING.version,state:round.state,variant,short,seed,boosted:boostAt!==null,forwardSpeed:runSpeed(round.distance,short),boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,
+window.airGame={snapshot:()=>({version:TUNING.version,state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:runSpeed(round.distance,short),boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,
  endingPose:{hero:world.hero.root.position.toArray(),yaw:world.hero.root.rotation.y,camera:world.camera.position.toArray(),
   cameraRotation:world.camera.quaternion.toArray(),
   domeY:dome.dome.position.y,jar:dome.dome.id,jarScale:dome.dome.scale.x,jarPosition:dome.dome.position.toArray(),
@@ -390,7 +524,9 @@ window.airGame={snapshot:()=>({version:TUNING.version,state:round.state,variant,
     return [(1+p.x)*.5,(1-p.y)*.5];})()})),
   unhitUnder:sources.filter(s=>s.state==='smoking'&&dome.landed&&dome.contains(s.actor.root.position)).length,
   confetti:dome.confetti.filter(mesh=>mesh.visible).length,endingAudio:endingAudio.size,crowdAudioReady:!!crowdBuffer},
- smokeGroups:layout.smokeGroups??[],station:world.stage.id,visibleHitActors:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,node:s.actor.root.id,position:s.actor.root.position.toArray()})),
+ obstacles:layout.obstacles??[],score:level===2?levelTwoResult(round.hits):null,
+ bestCombo,record:level===2?readLevelTwoRecord(store.get(LEVEL_TWO_RECORD)):null,
+ smokeGroups:[],station:world.stage.id,visibleHitActors:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,node:s.actor.root.id,position:s.actor.root.position.toArray()})),
  onscreenSmokeGroups:world.bins.filter(bin=>bin.visible).map(bin=>{const v=bin.position.clone().add(new T.Vector3(0,.8,0)).project(world.camera);return {x:(1+v.x)*.5,y:(1-v.y)*.5};}),
  settings:TUNING,elapsed:round.elapsed,distance:round.distance,player:{...player,screenX:(()=>{const v=new T.Vector3(player.x,1,player.z).project(world.camera);return (v.x+1)/2;})()},steerX,dragging:!!drag,hits:round.hits,total:layout.targets.length,clearedIds:[...round.cleared],heavyHits:round.heavyHits,missed:round.missed,firstHitSeconds:firstHit,leverage:leverage.token?{...leverage.token}:null,attack:swings.some(Boolean),ready,swings:swings.map(a=>a?{side:a.side,age:a.age,impact:a.impact}:null),palms:world.hero.palmPose(),events:[...events],actors:world.actors.length,maxActors,maxSources,maxDraws,drawCalls:world.renderer.info.render.calls,triangles:world.renderer.info.render.triangles,geometryCount:world.renderer.info.memory.geometries,textureCount:world.renderer.info.memory.textures,frameMs:frameTimes.slice(-500),hero:{screenHeight:(()=>{world.hero.root.updateMatrixWorld(true);const top=world.hero.root.localToWorld(new T.Vector3(0,2.22,0)).project(world.camera),bottom=world.hero.root.localToWorld(new T.Vector3(0,0,0)).project(world.camera);return Math.abs(top.y-bottom.y)/2;})(),skinnedArms:world.hero.surface.isSkinnedMesh},targets:sources.filter(s=>s.active).map(s=>({id:s.id,worldX:s.x,worldZ:s.z,onScreen:(()=>{const p=new T.Vector3(s.x,1.4,s.z).project(world.camera);return Math.abs(p.x)<.95&&Math.abs(p.y)<.91;})(),depth:player.z-s.z,finale:s.finale,hard:s.hard,motion:s.motion,corridorX:s.corridorX,group:s.group,row:s.row})),background:background.map(b=>({id:b.id,kind:b.type,smoking:!!b.actor.cigarette})),smokers:sources.filter(s=>s.active).map(smokingSnapshot),responses:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,fall:s.fall,side:s.side,displacement:s.actor.root.position.x-s.startX,tilt:s.actor.root.rotation.z,heavy:s.heavy,age:s.age,y:s.actor.root.position.y,state:s.state,cigaretteVisible:s.actor.cigarette.visible,smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).length}))})};
 if(query.get('debugContact')==='1'){
@@ -422,4 +558,4 @@ if(query.get('auditEnding')==='1'){
   };
  };
 }
-home();$('#start').disabled=false;$('#start').textContent='开打';show('#loading-note',false);requestAnimationFrame(frame);
+home();$('#start').disabled=false;show('#loading-note',false);requestAnimationFrame(frame);

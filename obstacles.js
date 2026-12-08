@@ -1,0 +1,84 @@
+// The footprint is the bin lid bevel and the deepest lip of the two slots.
+export const BIN = Object.freeze({ halfX: .379, halfZ: .329, corner: .031, scale: 1.65 });
+export const RUNNER_RADIUS = .34;
+const EPS = 1e-7;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+export function binObstacle(id, x, d, startZ) {
+ const {halfX,halfZ,corner,scale}=BIN;
+ return {id,x,d,z:startZ-d,halfX:halfX*scale,halfZ:halfZ*scale,corner:corner*scale,scale};
+}
+
+function rectangleEntry(x,z,dx,dz,hx,hz) {
+ let first=0,last=1;
+ for(const [p,v,h] of [[x,dx,hx],[z,dz,hz]]){
+  if(Math.abs(v)<EPS){if(Math.abs(p)>h)return Infinity;continue;}
+  const a=(-h-p)/v,b=(h-p)/v;
+  first=Math.max(first,Math.min(a,b));
+  last=Math.min(last,Math.max(a,b));
+  if(first>last)return Infinity;
+ }
+ return first;
+}
+
+function circleEntry(x,z,dx,dz,radius) {
+ const c=x*x+z*z-radius*radius;
+ if(c<=0)return 0;
+ const a=dx*dx+dz*dz,b=x*dx+z*dz;
+ const discriminant=b*b-a*c;
+ if(a<EPS**2||b>=0||discriminant<0)return Infinity;
+ const first=c/(-b+Math.sqrt(discriminant));
+ return first<=1?first:Infinity;
+}
+
+function entry(from,to,bin,padding) {
+ const x=from.x-bin.x,z=from.z-bin.z,dx=to.x-from.x,dz=to.z-from.z;
+ const hx=bin.halfX,hz=bin.halfZ;
+ if(Math.min(x,x+dx)>hx+padding||Math.max(x,x+dx)<-hx-padding||
+    Math.min(z,z+dz)>hz+padding||Math.max(z,z+dz)<-hz-padding)return Infinity;
+ const coreX=hx-bin.corner,coreZ=hz-bin.corner,r=bin.corner+padding;
+ let first=Math.min(rectangleEntry(x,z,dx,dz,hx+padding,coreZ),
+  rectangleEntry(x,z,dx,dz,coreX,hz+padding));
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  first=Math.min(first,circleEntry(x-sx*coreX,z-sz*coreZ,dx,dz,r));
+ }
+ return first;
+}
+
+export function binClearance(point,bin) {
+ const x=Math.abs(point.x-bin.x)-bin.halfX+bin.corner;
+ const z=Math.abs(point.z-bin.z)-bin.halfZ+bin.corner;
+ return Math.hypot(Math.max(x,0),Math.max(z,0))+Math.min(Math.max(x,z),0)-bin.corner;
+}
+
+export function blocksPalm(from,to,bins) {
+ return bins.some(bin=>entry(from,to,bin,0)<Infinity);
+}
+
+export function slidePastBins(from,to,bins) {
+ let position=from,goal=to,touched=null;
+ // Keep the remaining movement along the contact tangent, then sweep it too.
+ for(let pass=0;pass<2;pass++){
+  let first=Infinity,obstacle=null;
+  for(const bin of bins){
+   const fraction=entry(position,goal,bin,RUNNER_RADIUS);
+   if(fraction<first){first=fraction;obstacle=bin;}
+  }
+  if(!obstacle)return {position:goal,touched};
+  touched??=obstacle;
+  const dx=goal.x-position.x,dz=goal.z-position.z;
+  const x=position.x+dx*first,z=position.z+dz*first;
+  const ox=x-obstacle.x,oz=z-obstacle.z;
+  const nx=ox-clamp(ox,-obstacle.halfX+obstacle.corner,obstacle.halfX-obstacle.corner);
+  const nz=oz-clamp(oz,-obstacle.halfZ+obstacle.corner,obstacle.halfZ-obstacle.corner);
+  const length=Math.hypot(nx,nz),normalX=nx/length,normalZ=nz/length;
+  const inward=Math.min(0,dx*normalX+dz*normalZ)*(1-first);
+  position={x:x+normalX*1e-5,z:z+normalZ*1e-5};
+  const alongZ=dz*(1-first)-normalZ*inward;
+  // A push into the front corner must not send the runner back up the track.
+  // Hold the contact position until the player moves around that corner.
+  if(alongZ>EPS)return {position,touched};
+  goal={x:position.x+dx*(1-first)-normalX*inward,z:position.z+alongZ};
+ }
+ return {position,touched};
+}
