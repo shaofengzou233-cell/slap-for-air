@@ -1,12 +1,15 @@
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.4.1';
-import {sweptHand} from './contact.js?v=13.4.1';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=13.4.1';
-import {World,T} from './world.js?v=13.4.1';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.4.1';
-import {CHEER_WAV} from './cheer-sample.js?v=13.4.1';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.4.1';
-import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.4.1';
-import {levelTwoCourse,levelTwoResult,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,STAR_THRESHOLDS,LEVEL_TWO_BOOST,LEVEL_TWO_BURST} from './level-two.js?v=13.4.1';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.5.0';
+import {sweptHand} from './contact.js?v=13.5.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=13.5.0';
+import {World,T} from './world.js?v=13.5.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.5.0';
+import {CHEER_WAV} from './cheer-sample.js?v=13.5.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.5.0';
+import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.5.0';
+import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=13.5.0';
+import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,stageHint} from './chapter.js?v=13.5.0';
+import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=13.5.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=13.5.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 const dome=new DomeEnding(world,Math.max(course(false,1).targets.length,...LEVEL_TWO_SEEDS.map(seed=>levelTwoCourse(seed).targets.length)));
@@ -15,18 +18,26 @@ let exitDistance=0,lastTargetDistance=0,endingCutoff=0;
 const query=new URLSearchParams(location.search);let short=query.get('segment')==='short',variant=query.get('mechanism')==='cut'?'cut':'auto';$('#segment').value=short?'short':'full';$('#mechanism').value=variant;
 function freshSeed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
 const requestedSeed=query.has('seed')?normalizeSeed(query.get('seed')):null;
-let level=query.get('level')==='2'?2:1;
+const testChapter=query.get('test')==='1';
+const levelButtons=['#choose-one','#choose-two','#choose-three','#choose-four','#choose-five'].map($);
+let chapter=readChapter();
+const requestedLevel=Number(query.get('level'));
+const validLevel=Number.isInteger(requestedLevel)&&requestedLevel>=1&&requestedLevel<=5;
+const firstLevelLink=!validLevel&&(requestedSeed!==null||query.has('segment')||query.has('mechanism'));
+const directLevel=firstLevelLink?1:validLevel&&(testChapter||requestedLevel<=chapter.unlocked)?requestedLevel:chapter.recent;
+let level=directLevel;
 let previewTwo=level===2&&query.get('devSlice')==='1';
-const seeds={1:level===1?requestedSeed??freshSeed():freshSeed(),
- 2:level===2&&LEVEL_TWO_SEEDS.includes(requestedSeed)?requestedSeed:LEVEL_TWO_SEEDS[0]};
-let boostTuning=TUNING.boost;
+const seeds=Object.fromEntries(levelButtons.map((_,i)=>{
+ const number=i+1;
+ return [number,number===1?(level===1?requestedSeed??freshSeed():freshSeed()):
+  level===number&&LEVEL_TWO_SEEDS.includes(requestedSeed)?requestedSeed:LEVEL_TWO_SEEDS[0]];
+}));
+let boostTuning=TUNING.boost, finaleStart=LEVEL.finaleStart, starting=false, chapterSave=Promise.resolve();
 let seed=seeds[level],detour=null,blockedLast=null,combo=0,bestCombo=0,lastComboHit=-Infinity;
-let secondResult=null;
+let scoredResult=null;
 const starNames=['一星','二星','三星'];
 const starTicks=[...$('#star-meter').querySelectorAll('span')];
-const maxStarScore=STAR_THRESHOLDS.at(-1);
-$('#star-meter').setAttribute('aria-valuemax',maxStarScore);
-starTicks.forEach((tick,i)=>{tick.style.left=STAR_THRESHOLDS[i]/maxStarScore*100+'%';});
+let starGates=CHAPTER[2].gates,maxStarScore=starGates.at(-1);
 const round=new Round(),leverage=new Leverage();let layout,player={x:0,z:TUNING.startZ},steerX=0,sources=[],background=[],routeIndex=0,backgroundIndex=0,swings=[null,null],drag=null,keys=new Set(),lastInput=-10;
 let time=0,last=performance.now(),endAge=0,fromPause='playing',heroLean=0,firstHit=null,events=[],frameTimes=[],maxActors=0,maxDraws=0,maxSources=0,strikeSide=1,boostAt=null,stridePhase,ready=0;
 const fallPivot=new T.Vector3();
@@ -169,9 +180,26 @@ function flushImpacts(){
 function toast(s){clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),1400);}
 function resetInput(){drag=null;keys.clear();}
 function uiState(){for(const id of ['home','hud','steer-hint','pause-screen','result','pause'])show('#'+id,false);if(round.state==='home')show('#home');if(round.state==='playing'||round.state==='ending'){show('#hud',round.state==='playing');show('#pause');show('#steer-hint',round.state==='playing');}if(round.state==='paused')show('#pause-screen');if(round.state==='result')show('#result');document.body.classList.toggle('playing',round.state!=='home');document.body.classList.toggle('result-open',round.state==='result');}
-function point(s){return new T.Vector3(s.actor.root.position.x,1.42,s.actor.root.position.z+.10);}
+const groundAt=(z,x=0)=>world.groundHeight?.(z,x)??0;
+function point(s){
+ const {x,y,z}=s.actor.root.position;
+ return new T.Vector3(x,y+1.42,z+.10);
+}
+function placeSource(source,dt){
+ if(source.walk){
+  const pose=crossing(source,round.elapsed);
+  source.x=pose.x;source.z=pose.z;
+  const offset=pose.heading-source.actor.root.rotation.y;
+  source.actor.root.rotation.y+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*4);
+ }else if(source.motion){
+  source.x=source.baseX+Math.sin(round.elapsed*TUNING.generation.motionRate+source.phase)*source.motion;
+ }
+ source.actor.root.position.set(source.x,groundAt(source.z,source.x),source.z);
+}
 function fillRoute(){
- while(routeIndex<layout.targets.length&&layout.targets[routeIndex].d<round.distance+TUNING.previewDistance){const r=layout.targets[routeIndex++],actor=world.addActor('normal',r.x,r.z,r.pose);actor.root.rotation.y=(r.pose-1)*.13;sources.push({...r,baseX:r.x,actor,active:true,state:'smoking',age:0,smokeAt:0,puffAt:0,heavy:false,side:1});}
+ while(routeIndex<layout.targets.length&&layout.targets[routeIndex].d<round.distance+TUNING.previewDistance){const r=layout.targets[routeIndex++],actor=world.addActor('normal',r.x,r.z,r.pose);actor.root.rotation.y=(r.pose-1)*.13;const source={...r,baseX:r.x,baseZ:r.z,actor,active:true,state:'smoking',age:0,smokeAt:0,puffAt:0,heavy:false,side:1};
+ if(level>2)placeSource(source,1);
+ sources.push(source);}
  while(backgroundIndex<LEVEL.background.length&&LEVEL.background[backgroundIndex].d<Math.min(layout.length,round.distance+TUNING.previewDistance)){
   const r=LEVEL.background[backgroundIndex];
   const ending=r.group===LEVEL.background.at(-1).group;
@@ -185,12 +213,15 @@ function fillRoute(){
  }
  maxActors=Math.max(maxActors,world.actors.length);maxSources=Math.max(maxSources,sources.filter(s=>s.active).length);
 }
-function reset(){stopEndingAudio();stopActionAudio();impactIndex=0;
+function reset(gloves=false){stopEndingAudio();stopActionAudio();impactIndex=0;world.hero.setGloves(gloves);
 if(audioTrace){audioTrace.impacts.length=0;audioTrace.peakVoices=0;}dome.reset();boostAt=null;stridePhase=undefined;world.lightBoost(0);ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=level===1?$('#mechanism').value:'auto';
-short=level===1?$('#segment').value==='short':previewTwo;
-layout=level===1?course(short,seed):levelTwoCourse(seed,short);
-boostTuning=level===2?LEVEL_TWO_BOOST:TUNING.boost;
-detour=blockedLast=null;combo=bestCombo=0;lastComboHit=-Infinity;secondResult=null;
+short=level===1?$('#segment').value==='short':level===2&&previewTwo;
+layout=level===1?course(short,seed):level===2?levelTwoCourse(seed,short):chapterCourse(level,seed);
+boostTuning=chapterBoost(level);
+finaleStart=boostTuning.start??LEVEL.finaleStart;
+world.boostMarker.parent.position.z=TUNING.startZ-finaleStart;
+setChapterTerrain(world,layout.ramp);
+detour=blockedLast=null;combo=bestCombo=0;lastComboHit=-Infinity;scoredResult=null;
 lastTargetDistance=layout.targets.at(-1)?.d??layout.length;
 exitDistance=lastTargetDistance+exitDepth;
 const lastTarget=layout.targets.at(-1);
@@ -206,44 +237,91 @@ player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];
 function updateUrl(){
  const url=new URL(location.href);
  url.searchParams.set('seed',seed);
- if(level===2)url.searchParams.set('level','2');
+ if(level!==1||testChapter)url.searchParams.set('level',level);
  else url.searchParams.delete('level');
  if(!previewTwo)url.searchParams.delete('devSlice');
  try{history.replaceState(null,'',url);}catch{}
 }
 function updateLevelUI(){
- const second=level===2;
- document.body.classList.toggle('level-two',second);
- $('#choose-one').setAttribute('aria-pressed',String(!second));
- $('#choose-two').setAttribute('aria-pressed',String(second));
- const label='清风东站 · '+(second?'第二关':'第一关');
+ chapter=readChapter();
+ const scored=level>=2;
+ const settings=CHAPTER[level];
+ document.body.classList.toggle('level-two',scored);
+ for(const [i, button] of levelButtons.entries()){
+  const available=i+1<=chapter.unlocked||testChapter;
+  button.disabled=!available;
+  button.setAttribute('aria-pressed',String(i+1===level));
+  if(i>=2)button.querySelector('small').textContent=available?CHAPTER[i+1].title:'待解锁';
+ }
+ const label='清风东站 · '+(settings?settings.name:'第一关');
  $('#home-level-label').textContent=label;
  $('#result-level-label').textContent=label;
- $('#home-description').innerHTML=second?'左右走位，接住下一波。<br><strong>绕开座椅和桶，末段加速连掌。</strong>':'左右走位，一路扇过去。<br><strong>直臂横扇 · 对准双排。</strong>';
- $('#home-instruction').innerHTML=second
-  ?'<b>绕过障碍，击打得分。</b><br>'+STAR_THRESHOLDS[0]+' 分即可通关 · 每个烟源 100 分'
+ $('#home-description').innerHTML=settings?
+  (level===2?'左右走位，接住下一波。':'<b>'+settings.title+'</b>')+'<br><strong>'+settings.description+'</strong>'
+  :'左右走位，一路扇过去。<br><strong>直臂横扇 · 对准双排。</strong>';
+ starGates=settings?.gates??CHAPTER[2].gates;
+ maxStarScore=starGates.at(-1);
+ $('#star-meter').setAttribute('aria-valuemax',maxStarScore);
+ starTicks.forEach((tick,i)=>{tick.style.left=starGates[i]/maxStarScore*100+'%';});
+ $('#live-score').textContent='';
+ $('#home-instruction').innerHTML=scored
+  ?'<b>'+settings.hint+'。</b><br>'+starGates[0]+' 分即可通关 · 每个烟源 100 分'
   :'<b>靠近抽烟的人，自动挥掌。</b><br>左右拖动 · 不用点选目标';
- $('#start').textContent=second?'开始第二关':'开打';
- $('#steer-hint').textContent=second?'左右拖动，绕开座椅和垃圾桶':'左右拖动 · 靠近自动挥掌';
- $('#again').textContent=second?'重试本关':'再试这局';
- $('#new-round').textContent=second?'换个布局':'换个队形';
- $('#back-home').textContent=second?'返回选关':'返回入口';
- $('#quit').textContent=second?'返回选关':'返回入口';
+ $('#start').textContent=settings?'开始'+settings.name:'开打';
+ $('#steer-hint').textContent='左右拖动 · 靠近自动挥掌';
+ $('#again').textContent=scored?'重试本关':'再试这局';
+ $('#new-round').textContent=scored?'换个布局':'换个队形';
+ $('#back-home').textContent=scored?'返回选关':'返回入口';
+ $('#quit').textContent=scored?'返回选关':'返回入口';
+ $('#test-levels').href=testChapter?'./':'?test=1';
+ $('#test-levels').textContent=testChapter?'返回正式选关':'测试选关';
+ const record=level===2?readLevelTwoRecord(store.get(LEVEL_TWO_RECORD)):chapter.records[level];
+ $('#best-record').textContent=record?'最好 '+(starNames[record.stars-1]??'未通关')+' · '+record.score+' 分 · '+record.hits+' 个烟源':'';
+ show('#best-record',Boolean(record));
+ $('#use-glove').checked=false;
+ $('#glove-stock').textContent='库存 '+chapter.gloves;
+ show('#glove-option',scored&&chapter.gloves>0&&!testChapter);
+ show('#bonus-home',canOpenBonus());
  show('#next-level',false);
- for(const id of ['#score-counter','#result-two'])show(id,second);
- for(const id of ['#dev-settings','#hit-counter','#route-progress','#result-one','#clear-badge','#share','#save-card','#result-note'])show(id,!second);
+ show('#bonus-result',false);
+ for(const id of ['#score-counter','#result-two'])show(id,scored);
+ for(const id of ['#dev-settings','#hit-counter','#route-progress','#result-one','#clear-badge','#share','#save-card','#result-note'])show(id,!scored);
+}
+function canOpenBonus(){
+ return !testChapter&&location.protocol!=='file:'&&hasBonus(chapter);
 }
 function setLevel(selected){
  seeds[level]=seed;
  level=selected;seed=seeds[level];
 }
 function selectLevel(selected){
- if(level===selected)return;
+ if(level===selected||(!testChapter&&selected>chapter.unlocked))return;
  setLevel(selected);
  updateUrl();
  home();
 }
-function start(){updateUrl();unlockAudio();reset();round.state='playing';uiState();updateHUD();}
+function play(gloves){
+ updateUrl();reset(gloves);round.state='playing';uiState();updateHUD();
+}
+function start(){
+ if(starting)return;
+ unlockAudio();
+ const want=round.state==='home'&&level>1&&!testChapter&&$('#use-glove').checked;
+ $('#use-glove').checked=false;
+ if(!want){
+  if(!testChapter)void beginChapterLevel(level,false,false);
+  play(false);
+  return;
+ }
+ starting=true;
+ $('#start').disabled=true;
+ beginChapterLevel(level,true,false).then(used=>{
+  if(!used)toast('大手套库存不足，本局用普通手掌。');
+  play(used);
+ }).finally(()=>{
+  starting=false;$('#start').disabled=false;
+ });
+}
 function home(){reset();round.state='home';updateLevelUI();uiState();world.camera.fov=54;world.camera.position.set(8,7.2,12);world.camera.lookAt(0,.9,-5);world.camera.updateProjectionMatrix();}
 function pause(){if(!['playing','ending'].includes(round.state))return;fromPause=round.state;round.state='paused';stopActionAudio();resetInput();uiState();}
 function resume(){if(round.state!=='paused')return;round.state=fromPause;last=performance.now();uiState();}
@@ -257,8 +335,8 @@ function finish(){
  dome.showJar();
  dome.fillSpectators();
  const hits=layout.targets.filter(target=>round.cleared.has(target.id));
- if(level===2)secondResult=levelTwoResult(round.hits);
- dome.begin(sources,hits,level===1||secondResult.stars>0);
+ if(level>1)scoredResult=chapterResult(level,round.hits);
+ dome.begin(sources,hits,level===1||scoredResult.stars>0);
  events.push({kind:'finish-turn',distance:round.distance,lastTargetDistance,time:round.elapsed,
   x:player.x,pickup:0,jar:dome.dome.id,camera:world.camera.position.toArray()});
  uiState();
@@ -286,11 +364,13 @@ function animateEnding(dt){
   if(navigator.vibrate&&!reduced)navigator.vibrate(22);
   result();
  }
- if((level===1||secondResult.stars>0)&&previousAge<land+cheer&&endAge>=land+cheer)events.push({kind:'cheer',time:endAge,audible:celebrate()});
+ if((level===1||scoredResult.stars>0)&&previousAge<land+cheer&&endAge>=land+cheer)events.push({kind:'cheer',time:endAge,audible:celebrate()});
 }
 function result(){
+ world.hero.setGloves(false);
  round.state='result';uiState();
- show('#next-level',level===1&&!short);
+ show('#next-level',!short&&(level===1||level<5&&scoredResult?.stars>0));
+ show('#bonus-result',false);
  if(level===1){
   $('#result-cleared').textContent=round.hits;
   $('#result-total').textContent=layout.targets.length;
@@ -298,11 +378,18 @@ function result(){
   $('#result-note').textContent=short?'精修短段 · 同一布局可反复试玩':`${round.elapsed.toFixed(1)} 秒 · 局号 ${seed}`;
   return;
  }
- const {score,stars,hits,next}=secondResult;
- const previous=readLevelTwoRecord(store.get(LEVEL_TWO_RECORD));
- const grown={score,stars:Math.max(stars,previous?.stars??0),hits};
- const record=short?previous:!previous||hits>previous.hits?grown:previous;
- if(!short&&record!==previous)store.set(LEVEL_TWO_RECORD,JSON.stringify(record));
+ const {score,stars,hits,next}=scoredResult;
+ if(level===2&&!short&&!testChapter){
+  const previous=readLevelTwoRecord(store.get(LEVEL_TWO_RECORD));
+  if(!previous||hits>previous.hits)store.set(LEVEL_TWO_RECORD,JSON.stringify({score,stars:Math.max(stars,previous?.stars??0),hits}));
+ }
+ if(!short){
+  const completedLevel=level;
+  chapterSave=saveChapterResult(level,scoredResult,testChapter).then(()=>{
+   chapter=readChapter();
+   if(completedLevel===5&&level===5&&round.state==='result')show('#bonus-result',canOpenBonus());
+  });
+ }
  $('#final-score').textContent=score;
  $('#final-hits').textContent=hits;
  $('#final-stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
@@ -310,15 +397,18 @@ function result(){
  $('#star-gap').textContent=next?`距离${starNames[stars]}还差 ${next} 分`:'';
 
 }
-$('#next-level').onclick=()=>{
- if(round.state!=='result'||level!==1||short)return;
+$('#next-level').onclick=async()=>{
+ if(round.state!=='result'||short||level>=5||(level>1&&!scoredResult?.stars))return;
+ if(level>1){
+  await chapterSave;
+  if(round.state!=='result')return;
+ }
  previewTwo=false;
- setLevel(2);
+ setLevel(level+1);
  updateLevelUI();
  start();
 };
-$('#choose-one').onclick=()=>selectLevel(1);
-$('#choose-two').onclick=()=>selectLevel(2);
+for(const [i, button] of levelButtons.entries())button.onclick=()=>selectLevel(i+1);
 $('#start').onclick=start;
 $('#again').onclick=start;
 $('#new-round').onclick=()=>{
@@ -340,7 +430,8 @@ function targetSide(source){
 function findTarget(side){
  let best=null;
  for(const source of sources){
-  if(player.z-source.z<.72||targetSide(source)!==side||!canReach(player,source)||blocksPalm(player,source,layout.obstacles??[]))continue;
+  if(player.z-source.z<.72||targetSide(source)!==side||!canReach(player,source)||
+   (layout.ramp&&Math.abs(groundAt(player.z)-source.actor.root.position.y)>.42)||blocksPalm(player,source,layout.obstacles??[]))continue;
   if(!best||source.z>best.z)best=source;
  }
  return best;
@@ -349,7 +440,7 @@ function landHit(source,side,attack,contact,palms){
  const heavy=!!attack?.heavy;
  if(!round.hit(source.id,heavy))return;
  firstHit??=round.elapsed;
- if(level===2){
+ if(level>1){
   combo=round.elapsed-lastComboHit<=.34?combo+1:1;
   bestCombo=Math.max(combo,bestCombo);lastComboHit=round.elapsed;
  }
@@ -368,7 +459,7 @@ function landHit(source,side,attack,contact,palms){
 
 function beginSwing(target,side,dt){
  const heavy=!target.finale&&variant==='cut'&&leverage.token?.id===target.id;
- const timing=target.finale&&level===2?LEVEL_TWO_BURST:TUNING[heavy?'heavy':target.finale?'finale':'quick'];
+ const timing=target.finale&&level>1?LEVEL_TWO_BURST:TUNING[heavy?'heavy':target.finale?'finale':'quick'];
  const depth=player.z-target.z;
  const speed=runSpeed(round.distance,short,boostTuning);
  const impact=clamp((depth-.83)/speed+dt,.010,timing.impact);
@@ -466,9 +557,10 @@ function poseFall(s,age){
  fallPivot.set(0,.97,0).applyQuaternion(root.quaternion);
  const clearance=Math.abs(fallPivot.y)+.26*air;
  const lift=Math.sin(air*Math.PI)*(s.heavy?.75:.57);
- const floor=(s.floorAdjust??0)*T.MathUtils.smoothstep(roll,.24,1);
- root.position.set(clamp(s.startX+s.side*lateral,-7.6,7.6),clearance+lift-fallPivot.y+floor,
-  s.startZ-(s.fall===1?.43:.19)*air);
+ const z=s.startZ-(s.fall===1?.43:.19)*air;
+ const x=clamp(s.startX+s.side*lateral,-7.6,7.6);
+ const floor=groundAt(z,x)+(s.floorAdjust??0)*T.MathUtils.smoothstep(roll,.24,1);
+ root.position.set(x,clearance+lift-fallPivot.y+floor,z);
  s.actor.pose(time,{hitAge:age,hitSide:s.side,heavy:s.heavy});
  if(roll>1-1e-6){
   s.actor.legs[0].knee.rotation.x=.55;
@@ -478,7 +570,7 @@ function poseFall(s,age){
 
 function updatePeople(dt){
  for(const s of [...sources]){
-  if(s.state==='smoking'){s.actor.pose(round.elapsed);s.actor.smokingPose(round.elapsed,s.phase,s.pose);
+  if(s.state==='smoking'){s.actor.pose(round.elapsed,{run:s.walk?.28:0});s.actor.smokingPose(round.elapsed,s.phase,s.pose);
     if(s.gaze!==undefined){
      s.actor.head.rotation.y=s.gaze+.10*Math.sin(round.elapsed*2+s.phase);
      if(Math.abs(s.gaze)<.1){
@@ -494,7 +586,7 @@ function updatePeople(dt){
    if(!s.finalBounds){
     poseFall(s,duration);
     s.finalBounds=posedBounds(s.actor);
-    s.floorAdjust=floorTop-s.finalBounds.min.y;
+    s.floorAdjust=floorTop+groundAt(s.actor.root.position.z,s.actor.root.position.x)-s.finalBounds.min.y;
     s.finalBounds.translate(new T.Vector3(0,s.floorAdjust,0));
    }
    poseFall(s,Math.min(s.age,duration));
@@ -509,17 +601,17 @@ function followCamera(){
  const c=TUNING.camera;
  const edgeFollow=Math.sign(player.x)*Math.max(0,Math.abs(player.x)-3)*.40;
  const cameraX=player.x*c.lateralFollow+edgeFollow;
- world.camera.position.set(cameraX+(reduced?0:world.cameraKick),c.height,player.z+c.back);
- world.camera.lookAt(cameraX,c.lookHeight,player.z-c.lookAhead);
+ world.camera.position.set(cameraX+(reduced?0:world.cameraKick),c.height+groundAt(player.z),player.z+c.back);
+ world.camera.lookAt(cameraX,c.lookHeight+groundAt(player.z-c.lookAhead),player.z-c.lookAhead);
 }
 function updateHUD(){
  $('#cleared').textContent=round.hits;
  $('#total').textContent=layout.targets.length;
  $('#route-fill').style.width=round.distance/exitDistance*100+'%';
- const inFinaleNote=!short&&round.distance>LEVEL.finaleStart-18&&round.distance<LEVEL.finaleStart+18;
- let note=inFinaleNote?round.distance<LEVEL.finaleStart?'前方双排 · 对准两排中间':'对准夹道 · 左右连掌':'';
- if(level===2){
-  const {score,stars}=levelTwoResult(round.hits);
+ const inFinaleNote=!short&&round.distance>finaleStart-18&&round.distance<finaleStart+18;
+ let note=inFinaleNote?round.distance<finaleStart?'前方双排 · 对准两排中间':'对准夹道 · 左右连掌':'';
+ if(level>1){
+  const {score,stars}=chapterResult(level,round.hits);
   if($('#live-score').textContent!==String(score)){
    $('#live-score').textContent=score;
    $('#star-fill').style.width=Math.min(100,100*score/maxStarScore)+'%';
@@ -527,11 +619,12 @@ function updateHUD(){
    $('#star-meter').setAttribute('aria-valuenow',Math.min(score,maxStarScore));
    $('#star-meter').setAttribute('aria-valuetext',score+' 分，'+stars+' 星');
   }
-  if(!short&&round.distance>LEVEL.finaleStart-8){
+  if(!short&&round.distance>finaleStart-8){
    const next=layout.targets.find(target=>target.finale&&target.d>round.distance-.3);
    if(next)note=['短双排 · 对准中间','斜双排 · 跟着通道横移','密集双排 · 对准中间'][next.group];
   }
-  if(round.elapsed<3.2)note=`绕过障碍，击打得分，${STAR_THRESHOLDS[0]} 分即可通关`;
+  if(level>2)note=stageHint(level,round.distance)||note;
+  if(round.elapsed<2.6)note=CHAPTER[level].hint+' · '+starGates[0]+' 分即可通关';
  }
  $('#stage-note').textContent=note;
  $('#steer-hint').style.opacity=round.elapsed<4?'1':'0';
@@ -575,15 +668,18 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    round.distance=Math.min(exitDistance,TUNING.startZ-player.z);
    heroLean=step?(player.x-previousPlayer.x)/TUNING.lateralSpeed/step:0;
    const progress=boostProgress(round.distance,short,boost);
-   if(!short&&boostAt===null&&round.distance>=LEVEL.finaleStart){
+   if(!short&&boostAt===null&&round.distance>=finaleStart){
     boostAt=round.elapsed;
     stridePhase=poseTime*14;
     events.push({kind:'boost-start',time:boostAt,distance:round.distance});
     tone(218,.19,.086,790);
    }else if(boostAt!==null)stridePhase+=(14+(boost.cadence-14)*progress)*step;
    run=1+boost.runEffort*progress;
-   for(const s of sources)if(s.active&&s.motion){s.x=s.baseX+Math.sin(round.elapsed*TUNING.generation.motionRate+s.phase)*s.motion;s.actor.root.position.x=s.x;}
-   leverage.update(player,targets(),round.elapsed,variant==='cut'&&round.distance<LEVEL.finaleStart);fillRoute();world.hero.root.position.set(player.x,0,player.z);world.hero.root.rotation.y=Math.PI;
+   for(const s of sources)if(s.active&&(layout.ramp||s.motion||s.walk))placeSource(s,step);
+   leverage.update(player,targets(),round.elapsed,variant==='cut'&&round.distance<finaleStart);
+   fillRoute();
+   world.hero.root.position.set(player.x,groundAt(player.z),player.z);
+   world.hero.root.rotation.set(Math.atan(world.groundGrade?.(player.z)??0),Math.PI,0);
    const approaching=sources.some(s=>s.active&&player.z-s.z>TUNING.combat.minDepth
     &&player.z-s.z<TUNING.combat.readyDepth&&Math.abs(s.x-player.x)<2.05);
    ready=T.MathUtils.damp(ready,approaching?1:0,approaching?26:15,step);
@@ -620,11 +716,14 @@ window.airGame={snapshot:()=>({version:TUNING.version,state:round.state,variant,
     return [(1+p.x)*.5,(1-p.y)*.5];})()})),
   unhitUnder:sources.filter(s=>s.state==='smoking'&&dome.landed&&dome.contains(s.actor.root.position)).length,
   confetti:dome.confetti.filter(mesh=>mesh.visible).length,endingAudio:endingAudio.size,crowdAudioReady:!!crowdBuffer},
- obstacles:layout.obstacles??[],score:level===2?levelTwoResult(round.hits):null,
- bestCombo,record:level===2?readLevelTwoRecord(store.get(LEVEL_TWO_RECORD)):null,
+ obstacles:layout.obstacles??[],score:level>1?chapterResult(level,round.hits):null,
+ chapter:{unlocked:chapter.unlocked,recent:readChapter().recent,gloves:readChapter().gloves,
+  equipped:Boolean(world.hero.gloves),ramp:layout.ramp??null,ground:groundAt(player.z),rootY:world.hero.root.position.y,
+  handScale:world.hero.arms[0].hand.scale.y,bonusAvailable:canOpenBonus()},
+ bestCombo,record:level===2?readLevelTwoRecord(store.get(LEVEL_TWO_RECORD)):readChapter().records[level]??null,
  smokeGroups:[],station:world.stage.id,visibleHitActors:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,node:s.actor.root.id,position:s.actor.root.position.toArray()})),
  onscreenSmokeGroups:world.bins.filter(bin=>bin.visible).map(bin=>{const v=bin.position.clone().add(new T.Vector3(0,.8,0)).project(world.camera);return {x:(1+v.x)*.5,y:(1-v.y)*.5};}),
- settings:TUNING,elapsed:round.elapsed,distance:round.distance,player:{...player,screenX:(()=>{const v=new T.Vector3(player.x,1,player.z).project(world.camera);return (v.x+1)/2;})()},steerX,dragging:!!drag,hits:round.hits,total:layout.targets.length,clearedIds:[...round.cleared],heavyHits:round.heavyHits,missed:round.missed,firstHitSeconds:firstHit,leverage:leverage.token?{...leverage.token}:null,attack:swings.some(Boolean),ready,swings:swings.map(a=>a?{side:a.side,age:a.age,impact:a.impact}:null),palms:world.hero.palmPose(),events:[...events],actors:world.actors.length,maxActors,maxSources,maxDraws,drawCalls:world.renderer.info.render.calls,triangles:world.renderer.info.render.triangles,geometryCount:world.renderer.info.memory.geometries,textureCount:world.renderer.info.memory.textures,frameMs:frameTimes.slice(-500),hero:{screenHeight:(()=>{world.hero.root.updateMatrixWorld(true);const top=world.hero.root.localToWorld(new T.Vector3(0,2.22,0)).project(world.camera),bottom=world.hero.root.localToWorld(new T.Vector3(0,0,0)).project(world.camera);return Math.abs(top.y-bottom.y)/2;})(),skinnedArms:world.hero.surface.isSkinnedMesh},targets:sources.filter(s=>s.active).map(s=>({id:s.id,worldX:s.x,worldZ:s.z,onScreen:(()=>{const p=new T.Vector3(s.x,1.4,s.z).project(world.camera);return Math.abs(p.x)<.95&&Math.abs(p.y)<.91;})(),depth:player.z-s.z,finale:s.finale,hard:s.hard,motion:s.motion,corridorX:s.corridorX,slope:s.slope,group:s.group,row:s.row,rank:s.rank,section:s.section,branch:s.branch})),background:background.map(b=>({id:b.id,kind:b.type,smoking:!!b.actor.cigarette})),smokers:sources.filter(s=>s.active).map(smokingSnapshot),responses:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,fall:s.fall,side:s.side,displacement:s.actor.root.position.x-s.startX,tilt:s.actor.root.rotation.z,heavy:s.heavy,age:s.age,y:s.actor.root.position.y,state:s.state,cigaretteVisible:s.actor.cigarette.visible,smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).length}))})};
+ settings:TUNING,elapsed:round.elapsed,distance:round.distance,player:{...player,screenX:(()=>{const v=new T.Vector3(player.x,1,player.z).project(world.camera);return (v.x+1)/2;})()},steerX,dragging:!!drag,hits:round.hits,total:layout.targets.length,clearedIds:[...round.cleared],heavyHits:round.heavyHits,missed:round.missed,firstHitSeconds:firstHit,leverage:leverage.token?{...leverage.token}:null,attack:swings.some(Boolean),ready,swings:swings.map(a=>a?{side:a.side,age:a.age,impact:a.impact}:null),palms:world.hero.palmPose(),events:[...events],actors:world.actors.length,maxActors,maxSources,maxDraws,drawCalls:world.renderer.info.render.calls,triangles:world.renderer.info.render.triangles,geometryCount:world.renderer.info.memory.geometries,textureCount:world.renderer.info.memory.textures,frameMs:frameTimes.slice(-500),hero:{screenHeight:(()=>{world.hero.root.updateMatrixWorld(true);const top=world.hero.root.localToWorld(new T.Vector3(0,2.22,0)).project(world.camera),bottom=world.hero.root.localToWorld(new T.Vector3(0,0,0)).project(world.camera);return Math.abs(top.y-bottom.y)/2;})(),skinnedArms:world.hero.surface.isSkinnedMesh},targets:sources.filter(s=>s.active).map(s=>({id:s.id,worldX:s.x,worldY:s.actor.root.position.y,worldZ:s.z,onScreen:(()=>{const p=new T.Vector3(s.x,s.actor.root.position.y+1.4,s.z).project(world.camera);return Math.abs(p.x)<.95&&Math.abs(p.y)<.91;})(),depth:player.z-s.z,finale:s.finale,hard:s.hard,motion:s.motion,walk:s.walk,corridorX:s.corridorX,slope:s.slope,group:s.group,row:s.row,rank:s.rank,section:s.section,branch:s.branch})),background:background.map(b=>({id:b.id,kind:b.type,smoking:!!b.actor.cigarette})),smokers:sources.filter(s=>s.active).map(smokingSnapshot),responses:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,fall:s.fall,side:s.side,displacement:s.actor.root.position.x-s.startX,tilt:s.actor.root.rotation.z,heavy:s.heavy,age:s.age,y:s.actor.root.position.y,state:s.state,cigaretteVisible:s.actor.cigarette.visible,smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).length}))})};
 if(audioTrace)window.airGame.audioAudit=()=>({...audioTrace,voices:[...actionVoices.values()],state:audio?.state??'idle',muted});
 if(query.get('debugContact')==='1'){
  const pack=volumes=>volumes?.map(({name,a,b,r})=>({name,a:a.toArray(),b:b.toArray(),r}))??[];
@@ -655,4 +754,6 @@ if(query.get('auditEnding')==='1'){
   };
  };
 }
+addEventListener('storage',event=>{if(event.key===CHAPTER_KEY&&round.state==='home')updateLevelUI();});
+addEventListener('pageshow',event=>{if(event.persisted&&round.state==='home')updateLevelUI();});
 home();$('#start').disabled=false;show('#loading-note',false);requestAnimationFrame(frame);

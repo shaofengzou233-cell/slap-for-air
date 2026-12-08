@@ -1,7 +1,7 @@
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'13.4.1-no-footsteps',speed:12.5,finaleSpeed:18.5,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
+ version:'13.5.0-chapter-one',speed:12.5,finaleSpeed:18.5,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
  simulationStep:1/120,previewDistance:54,retainBehind:13,
  quick:{prepare:.013,impact:.048,duration:.113},
  heavy:{prepare:.027,impact:.066,duration:.124},
@@ -46,7 +46,7 @@ export function normalizeSeed(seed){const n=Number(seed);return Number.isFinite(
 export function rng(seed){let a=normalizeSeed(seed);return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 export function boostProgress(distance,short=false,boost=TUNING.boost){
  if(short)return 0;
- const t=Math.max(0,Math.min(1,(distance-LEVEL.finaleStart)/boost.rampDistance));
+ const t=Math.max(0,Math.min(1,(distance-(boost.start??LEVEL.finaleStart))/boost.rampDistance));
  return t*t*(3-2*t);
 }
 export function runSpeed(distance,short=false,boost=TUNING.boost){

@@ -60,3 +60,23 @@ body.level-two #result #back-home{width:100%}
 body.level-two #stage-note{width:max-content;max-width:calc(100vw - 34px);white-space:normal;text-align:center}
 
 #next-level{margin-bottom:8px}
+
+
+.level-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
+.level-picker button:disabled{opacity:.55;cursor:default}
+.lab-links{display:flex;justify-content:center;gap:16px;margin:7px 0;font-size:12px}
+.lab-links a{color:#346478;text-underline-offset:3px}
+.glove-option{display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 4px 9px;font-size:13px}
+.glove-option input{accent-color:#196c69}
+.glove-option span{color:#5e7880;font-size:12px}
+#bonus-result{display:grid;place-items:center;text-decoration:none}
+#bonus-home{font-weight:700}
+#home .boarding{max-height:calc(100dvh - 80px);overflow-y:auto}
+@media(max-width:700px) and (max-height:850px){
+ #home{overflow-y:auto;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:65px 16px 18px;pointer-events:auto}
+ #home .hero-copy,#home .boarding{position:static}
+ #home .hero-copy h1{font-size:clamp(30px,6.8vw,44px);margin:7px 0}
+ #home .hero-copy p{font-size:13px;line-height:1.4}
+ #home .boarding{width:100%;max-height:none;overflow:visible;padding:15px}
+ #home .instruction{margin:10px 0}
+}

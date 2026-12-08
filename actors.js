@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=13.4.1';
-import {TUNING} from './pace-config.js?v=13.4.1';
-import {floorTop} from './cover-fit.js?v=13.4.1';
+import {makeHeroSurface} from './hero-surface.js?v=13.5.0';
+import {TUNING} from './pace-config.js?v=13.5.0';
+import {floorTop} from './cover-fit.js?v=13.5.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -302,6 +302,28 @@ export class Actor{
   const localX=new T.Vector3().crossVectors(localY,new T.Vector3(0,.96,.28)).normalize();
   const localZ=new T.Vector3().crossVectors(localX,localY);
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(localX,localY,localZ));
+ }
+
+ setGloves(active){
+  if(this.gloves===active)return;
+  this.gloves=active;
+  for(const arm of this.arms){
+   const palm=arm.hand.children[0];
+   const size=1.72*(active?1.14:1);
+   arm.hand.scale.set(size*arm.side,size,size);
+   if(active&&!arm.cuff){
+    arm.bareMaterial=palm.material;
+    arm.gloveMaterial=palm.material.clone();
+    arm.gloveMaterial.color.set('#ffbd59');
+    arm.cuff=new T.Mesh(new T.CylinderGeometry(.078,.087,.103,12),material('#bc7144'));
+    arm.cuff.position.y=.022;
+    arm.wrist.add(arm.cuff);
+   }
+   if(arm.cuff){
+    arm.cuff.visible=active;
+    palm.material=active?arm.gloveMaterial:arm.bareMaterial;
+   }
+  }
  }
 
  handVolumes(side){
