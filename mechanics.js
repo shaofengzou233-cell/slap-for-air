@@ -1,4 +1,4 @@
-import {TUNING} from './pace-config.js?v=13.7.0';
+import {TUNING} from './pace-config.js?v=13.8.0';
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function movementStep(p,dt,goal,speed=TUNING.speed){return{x:p.x+clamp(goal-p.x,-TUNING.lateralSpeed*dt,TUNING.lateralSpeed*dt),z:p.z-speed*dt};}
 export function canReach(p,t){const d=p.z-t.z;return t.active&&d<TUNING.combat.reach&&d>TUNING.combat.minDepth&&Math.abs(p.x-t.x)<TUNING.combat.width&&Math.hypot(p.x-t.x,d)<TUNING.combat.maxPlanar;}

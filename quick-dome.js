@@ -1,7 +1,7 @@
-import {World, T} from './world.js?v=13.7.0';
+import {World, T} from './world.js?v=13.8.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=13.7.0';
+import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=13.8.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');
