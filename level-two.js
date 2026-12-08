@@ -1,8 +1,8 @@
-import {TUNING,LEVEL,rng} from './pace-config.js?v=13.3.0';
-import {binObstacle,seatIsland} from './obstacles.js?v=13.3.0';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=13.4.0';
+import {binObstacle,seatIsland} from './obstacles.js?v=13.4.0';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
-export const LEVEL_TWO_RECORD = 'air-level-two-dense-rhythm-v3';
+export const LEVEL_TWO_RECORD = 'air-level-two-short-bench-v4';
 export const LEVEL_TWO_BOOST = Object.freeze({maxSpeed:22.4,rampDistance:2.85,runEffort:.37,cadence:23,cueTime:.26});
 export const LEVEL_TWO_BURST = Object.freeze({prepare:.008,impact:.033,duration:.080});
 export const POINTS_PER_HIT = 100;
@@ -60,7 +60,10 @@ export function levelTwoCourse(seed=17,slice=false) {
  };
  function fork(id,d,halfLength,crowdedSide){
   obstacles.push(seatIsland(id,d,TUNING.startZ,halfLength));
-  const sides=[[crowdedSide,[[-.38,2.60],[1.64,3.42]]],[-crowdedSide,[[-.18,2.44],[1.85,2.57]]]];
+  const cluster=(variant+(id==='seat-b'?1:0))%2===0
+   ?[[-.75,2.52],[.42,2.93],[2.18,3.45]]
+   :[[-.79,2.63],[.86,2.97],[2.43,3.39]];
+  const sides=[[crowdedSide,cluster],[-crowdedSide,[[-.12,2.41]]]];
   for(const [side,points] of sides){
    const start=targets.length;
    group(id,'fork',side,points.map(([offset,x])=>[d+offset,x]));
@@ -76,7 +79,7 @@ export function levelTwoCourse(seed=17,slice=false) {
 
  const firstRich=mirror*choice;
  fork('seat-a',59,3.62,firstRich);
- rank('join-a','staggered-pair',65.9,-firstRich*2.30,0,variant===1?4:2);
+ rank('join-a','staggered-pair',65.06,-firstRich*2.56,0,variant===1?4:2);
  sweep('pocket-a',mirror,[[77.1,-2.75],[79.0,-1.40],[82.3,.26],[85.8,2.32]]);
  rest('wide-choice',mirror,[[89.65,5.22,true]]);
  rank('shallow-arc','diagonal-pair',96.55,-mirror*choice*1.60,mirror*choice*.38,variant===0?3:1);
@@ -84,7 +87,7 @@ export function levelTwoCourse(seed=17,slice=false) {
 
  const secondRich=-firstRich;
  fork('seat-b',123,3.84,secondRich);
- rank('join-b','staggered-pair',130.21,-secondRich*2.36,0,variant===2?3:0);
+ rank('join-b','staggered-pair',129.24,-secondRich*2.61,0,variant===2?3:0);
  rest('platform-edge',mirror,[[143.1,5.21,true],[147.4,3.14]]);
 
  bin(160,-mirror*.72);

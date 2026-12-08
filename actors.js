@@ -1,6 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=13.3.0';
-import {TUNING} from './pace-config.js?v=13.3.0';
+import {makeHeroSurface} from './hero-surface.js?v=13.4.0';
+import {TUNING} from './pace-config.js?v=13.4.0';
+import {floorTop} from './cover-fit.js?v=13.4.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -77,6 +78,12 @@ function makeArm(kind,side,colors){
  return{group,shoulder,elbow,wrist,hand,upper,lower,side,mesh};
 }
 const down=new T.Vector3(0,-1,0);
+const gaitCycle=Math.PI*2;
+// The running sole is the oval attached to the knee bone in hero-surface.
+const shoeCenterY=-.414,shoeCenterZ=.063,shoeX=.075,shoeY=.064,shoeZ=.125;
+// Blending the shoe oval into the shin lowers the visible sole slightly.
+const blendedSoleCorrection=.008;
+
 export class Actor{
  constructor(kind='normal',variant=0){
   this.variant=variant;this.kind=kind;this.hero=kind==='hero';this.citizen=['bench','queue','chat','phone'].includes(kind);this.colors=kind==='normal'?{...palette.normal,shirt:['#dca33c','#b46353','#cb8750'][variant%3],sleeve:['#dca33c','#b46353','#cb8750'][variant%3]}:palette[kind];const c=this.colors;this.root=new T.Group();this.root.name='actor-'+kind;
@@ -155,13 +162,46 @@ export class Actor{
   arm.shoulder.quaternion.setFromUnitVectors(down,elbow.clone().normalize());
   const lowerDir=wrist.sub(elbow).normalize().applyQuaternion(arm.shoulder.quaternion.clone().invert());arm.elbow.quaternion.setFromUnitVectors(down,lowerDir);arm.wrist.rotation.set(.1,0,0);
  }
- pose(time,{run=0,stridePhase,lean=0,ready=0,swings=[],affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
+ poseRunnerFeet(phase,run){
+  const contacts=this.plantedFeet??(this.plantedFeet=[{},{}]);
+  const roll=this.rig.rotation.z,sinRoll=Math.sin(roll),cosRoll=Math.cos(roll);
+  for(const [i,leg] of this.legs.entries()){
+   const cycle=(phase/gaitCycle+(leg.side>0?.5:0))%1;
+   const planted=cycle<.46;
+   const part=planted?cycle/.46:(cycle-.46)/.54;
+   const arc=planted?0:Math.sin(Math.PI*part);
+   const stride=.255+.083*Math.max(0,run-1);
+   const travel=planted?1-2*part:-1+2*T.MathUtils.smoothstep(part,0,1);
+   const knee=.14+.62*arc;
+   const behind=-.409+shoeCenterY*Math.cos(knee)-shoeCenterZ*Math.sin(knee);
+   const forward=shoeCenterY*Math.sin(knee)+shoeCenterZ*Math.cos(knee);
+   const hip=Math.atan2(forward,-behind)-Math.asin(stride*travel/Math.hypot(behind,forward));
+   const shin=hip+knee;
+   const localSoleY=behind*Math.cos(hip)-forward*Math.sin(hip);
+   const sideRadius=shoeX*sinRoll;
+   const upRadius=shoeY*Math.cos(shin)*cosRoll;
+   const toeRadius=shoeZ*Math.sin(shin)*cosRoll;
+   const sole=localSoleY*cosRoll-Math.hypot(sideRadius,upRadius,toeRadius);
+   const clearance=.125*Math.pow(arc,1.24);
+   leg.hip.rotation.set(hip,0,0);
+   leg.knee.rotation.x=knee;
+   leg.hip.position.y=((floorTop+blendedSoleCorrection)/this.root.scale.x+clearance-this.rig.position.y-
+    leg.hip.position.x*sinRoll-sole)/cosRoll;
+   Object.assign(contacts[i],{side:leg.side,planted,phase,clearance});
+  }
+ }
+ pose(time,{run=0,stridePhase,trackFootContacts=false,lean=0,ready=0,swings=[],affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
   const phase=stridePhase??time*(run>1.1?17:14);
   const walk=Math.sin(phase)*Math.min(1,run);
   const pitch=stridePhase===undefined?(run>1.1?.19:run*.115):.115+.075*(run-1)/TUNING.boost.runEffort;
   this.body.scale.set(1,1,1);
   this.rig.position.set(0,run*Math.abs(Math.sin(phase))*.059,0);this.rig.rotation.set(0,0,-lean*.075);this.body.rotation.set(pitch,0,0);this.body.position.y=this.hero?1.03:.85;this.head.rotation.set(0,0,0);
-  for(const leg of this.legs){leg.hip.rotation.set(walk*.52*leg.side,0,0);leg.knee.rotation.x=Math.max(0,-walk*leg.side)*.62;}
+  if(this.hero&&trackFootContacts)this.poseRunnerFeet(phase,run);
+  else for(const leg of this.legs){
+   if(this.hero)leg.hip.position.y=.9;
+   leg.hip.rotation.set(walk*.52*leg.side,0,0);
+   leg.knee.rotation.x=Math.max(0,-walk*leg.side)*.62;
+  }
   for(const arm of this.arms){arm.shoulder.rotation.set(-walk*.57*arm.side,0,arm.side*(this.hero?.41:.08));arm.elbow.rotation.set(this.hero?-.38-Math.max(0,walk*arm.side)*.30:-.28,0,0);arm.wrist.rotation.set(this.hero?.55:0,this.hero?arm.side*.25:0,0);}
   if(this.cigarette?.visible){this.smokingPose(time,0);}
   if(this.citizen){
