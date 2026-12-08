@@ -1,10 +1,10 @@
-import {T,box,mergeColored} from './world.js?v=13.8.0';
-import {TUNING} from './pace-config.js?v=13.8.0';
-import {binObstacle,slidePastBins} from './obstacles.js?v=13.8.0';
+import {T,box,mergeColored} from './world.js?v=13.9.0';
+import {TUNING} from './pace-config.js?v=13.9.0';
+import {binObstacle,slidePastBins} from './obstacles.js?v=13.9.0';
 
 const {startZ,speed,laneLimit}=TUNING;
-const stand=.26;
-const brushDelay=.63, brushEnd=1.27;
+const stand=.22;
+const brushDelay=.49, brushEnd=1.16;
 const bodyWidth=.53, bodyDepth=.83;
 const up=new T.Vector3(0,1,0);
 
@@ -27,7 +27,7 @@ export class Chase {
   const brushSide=seed===8676?side:-side;
   this.cart={x:brushSide*5.67,z:startZ-151.2};
   this.pad={x:brushSide*3.16,z:startZ-152.5};
-  this.brush={x:brushSide*5.18,z:startZ-153.1,side:brushSide,age:null};
+  this.brush={x:brushSide*5.18,z:startZ-155.0,side:brushSide,age:null};
   this.stopDistance=266;
   this.obstacles=[...layout.obstacles,binObstacle('cleaning-cart',this.cart.x,startZ-this.cart.z,startZ)];
   this.root=new T.Group();world.scene.add(this.root);
@@ -95,12 +95,14 @@ export class Chase {
  log(kind,time,other={}){this.events.push({kind,time,...other});}
  hit(source,time){
   const wave=source.d<21?'intro':source.d>=132&&source.d<145?'cart':source.d>=191&&source.d<202?'late':null;
-  const limit=1;
-  if(!wave||this.done||this.people.filter(p=>p.state!=='out').length>=2||[...this.selected].filter(id=>id.startsWith(wave+':')).length>=limit)return;
-  this.selected.add(wave+':'+source.id);
+  const selected=wave&&!this.done&&!this.selected.has(wave)&&this.people.filter(p=>p.state!=='out').length<2;
+  if(selected||(!this.done&&time>=(this.notice?.until??0)+1.05)){
+   this.notice={source,until:time+(selected?.75:.49)};
+  }
+  if(!selected)return;
+  this.selected.add(wave);
   source.pursuer=true;
   this.people.push({source,state:'down',vx:0,age:0,wave});
-  this.notice={source,until:time+.87};
  }
  keeps(source){return this.people.some(person=>person.source===source&&(!this.done||person.age<.64));}
  slowdown(){return this.slip>0 ? .59 : 1;}
@@ -172,6 +174,8 @@ export class Chase {
   }
   person.age+=dt;
   if(person.state==='rising'){
+   const riseMove={x:p.x,z:p.z-5.0*dt};
+   p.z=slidePastBins(p,riseMove,this.obstacles).position.z;
    if(person.age<stand)return;
    person.state='chase';person.age=0;p.y=0;root.rotation.set(0,Math.PI,0);
    this.log('chase-run',time,{target:source.id,x:p.x,z:p.z});
@@ -188,7 +192,10 @@ export class Chase {
   const next={x:clamp(p.x+person.vx*dt,-laneLimit,laneLimit),z:p.z-speed*dt};
   const {position,touched}=slidePastBins(p,next,this.obstacles);
   if(touched&&position.z>=p.z-.013)person.vx+=Math.sign(p.x-touched.x||goal-touched.x||1)*21*dt;
-  p.set(position.x,0,Math.max(position.z,player.z-.22));
+  // A protected runner can move away while the follower brakes at close range.
+  const holdBack=this.immunity>0||Math.abs(position.x-player.x)>bodyWidth*.9;
+  const nextZ=holdBack?Math.min(p.z,Math.max(position.z,player.z+.65)):position.z;
+  p.set(position.x,0,nextZ);
   root.rotation.y=Math.PI-clamp(person.vx*.050,-.49,.49);
   if(wet(p,this.water)){this.drop(person,time,'chase-slip');return;}
   if(sweeping&&Math.abs(p.x-this.brushHead.position.x)<.46&&Math.abs(p.z-this.brush.z)<1.75){
@@ -238,7 +245,7 @@ export class Chase {
  snapshot(){
   const project=(x,y,z)=>{
    const p=new T.Vector3(x,y,z).project(this.world.camera);
-   return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2,visible:Math.abs(p.x)<.99&&Math.abs(p.y)<.98&&Math.abs(p.z)<1};
+   return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2,visible:Math.abs(p.x)<.94&&Math.abs(p.y)<.91&&Math.abs(p.z)<1};
   };
   return {notice:this.anger.visible?{target:this.notice.source.id,position:this.anger.position.toArray(),screen:project(...this.anger.position.toArray())}:null,water:this.water,pad:this.pad,brush:{x:this.brush.x,z:this.brush.z,headX:this.brushHead.position.x,screen:project(this.brushHead.position.x,.55,this.brush.z),age:this.brush.age,side:this.brush.side},slip:this.slip,done:this.done,
    people:this.people.map(({source,state,age})=>({id:source.id,state,age,screen:project(source.actor.root.position.x,.58,source.actor.root.position.z),x:source.actor.root.position.x,y:source.actor.root.position.y,z:source.actor.root.position.z}))};

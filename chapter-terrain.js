@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {TUNING} from './pace-config.js?v=13.8.0';
-import {rampHeight, rampGrade} from './chapter.js?v=13.8.0';
-import {floorTop} from './cover-fit.js?v=13.8.0';
+import {TUNING} from './pace-config.js?v=13.9.0';
+import {rampHeight, rampGrade} from './chapter.js?v=13.9.0';
+import {floorTop} from './cover-fit.js?v=13.9.0';
 
 const steel = new T.MeshLambertMaterial({color:'#8b9fa7'});
 const tile = new T.MeshLambertMaterial({vertexColors:true});
