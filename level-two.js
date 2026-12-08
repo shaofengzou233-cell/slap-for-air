@@ -1,11 +1,13 @@
-import {TUNING,LEVEL,rng} from './pace-config.js?v=13.2.0';
-import {binObstacle,seatIsland} from './obstacles.js?v=13.2.0';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=13.3.0';
+import {binObstacle,seatIsland} from './obstacles.js?v=13.3.0';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
-export const LEVEL_TWO_RECORD = 'air-level-two-seat-forks-v2';
+export const LEVEL_TWO_RECORD = 'air-level-two-dense-rhythm-v3';
+export const LEVEL_TWO_BOOST = Object.freeze({maxSpeed:22.4,rampDistance:2.85,runEffort:.37,cadence:23,cueTime:.26});
+export const LEVEL_TWO_BURST = Object.freeze({prepare:.008,impact:.033,duration:.080});
 export const POINTS_PER_HIT = 100;
-// Real touch runs scored 4200 on one side, 6400 on a late chase, and 7600–7900 with either planned route.
-export const STAR_THRESHOLDS = Object.freeze([4500,5900,7000]);
+// Same-seed touch runs scored 6000 straight, 10700 actively steered, and 11200–11500 on planned routes.
+export const STAR_THRESHOLDS = Object.freeze([6200,8600,10800]);
 export const SLICE_LENGTH = 140;
 
 export function levelTwoResult(hits) {
@@ -38,43 +40,66 @@ export function levelTwoCourse(seed=17,slice=false) {
  const rest=(section,side,points)=>group(section,'straight',side,points);
  const sweep=(section,side,points)=>group(section,'sweep',side,points);
  const bypass=(section,side,points)=>group(section,'bypass',side,points);
- function fork(id,d,halfLength,crowdedSide,crowded,easy){
+ // A recipe changes the number of ranks, the short beats and the break together.
+ const rhythms=[
+  [[0,0],[1.88,.23],[5.61,0]],[[0,.18],[2.53,0],[4.49,.29],[7.82,0]],
+  [[0,0],[3.24,.24],[5.27,0]],[[0,.21],[1.82,0],[4.98,.30],[7.18,.17]],
+  [[0,0],[2.36,.24]],[[0,.19],[3.06,0]],
+ ];
+ const rank=(section,pattern,d,x,slope=0,rhythm=-1)=>{
+  const rows=rhythms[rhythm<0?Math.floor(random()*rhythms.length):rhythm];
+  const drift=(random()-.5)*.28,lagSide=random()<.5?-1:1;
+  for(const [i,[offset,lag]] of rows.entries()){
+   for(const row of [-1,1]){
+    const depth=d+offset+(row===lagSide?lag:0);
+    const center=x+drift+slope*(depth-d);
+    targets.push({d:depth,x:center+row*.76,corridorX:center,slope,row,
+     rank:section+'-'+i,section,pattern,hard:false});
+   }
+  }
+ };
+ function fork(id,d,halfLength,crowdedSide){
   obstacles.push(seatIsland(id,d,TUNING.startZ,halfLength));
-  for(const [side,points] of [[crowdedSide,crowded],[-crowdedSide,easy]]){
+  const sides=[[crowdedSide,[[-.38,2.60],[1.64,3.42]]],[-crowdedSide,[[-.18,2.44],[1.85,2.57]]]];
+  for(const [side,points] of sides){
    const start=targets.length;
-   group(id,'fork',side,points);
+   group(id,'fork',side,points.map(([offset,x])=>[d+offset,x]));
    for(const target of targets.slice(start))target.branch=side;
   }
  }
 
  bin(14,0);
  bypass('opening',mirror,[[8.2,1.95],[13.4,2.15],[16.7,2.10],[20.8,-2.12]]);
- rest('settle-in',-mirror,[[26.0,1.91],[30.4,2.07]]);
- sweep('first-sweep',mirror,[[37.2,-3.45],[40.0,-2.37],[42.9,-1.17],[45.45,.28]]);
+ rank('warm-up','short-pair',24.4,-mirror*2.05,0,variant===1?1:0);
+ rank('warm-up-follow','short-pair',35.15,mirror*(variant===2?2.51:1.35),0,variant===2?5:4);
+ rest('wide-approach',mirror,[[47.8,5.10,true],[51.1,2.91]]);
 
  const firstRich=mirror*choice;
- fork('seat-a',59,11,firstRich,
-  [[51.3,2.73],[54.1,3.45],[57.0,4.70],[60.0,5.12,true],[63.25,3.77],[66.55,3.35]],
-  [[51.6,2.43],[55.9,2.57],[61.0,2.29],[65.55,2.55]]);
- rest('join-a',-firstRich,[[71.9,3.12],[75.15,2.83],[79.0,2.62]]);
- rest('platform-rest',-mirror,[[86.1,1.91],[91.6,1.77]]);
- sweep('shallow-arc',mirror*choice,[[98.25,.66],[101.15,1.81],[104.2,3.04],[108.2,3.34]]);
+ fork('seat-a',59,3.62,firstRich);
+ rank('join-a','staggered-pair',65.9,-firstRich*2.30,0,variant===1?4:2);
+ sweep('pocket-a',mirror,[[77.1,-2.75],[79.0,-1.40],[82.3,.26],[85.8,2.32]]);
+ rest('wide-choice',mirror,[[89.65,5.22,true]]);
+ rank('shallow-arc','diagonal-pair',96.55,-mirror*choice*1.60,mirror*choice*.38,variant===0?3:1);
+ rest('meet-seat',-mirror*choice,[[109.25,2.14],[113.4,2.86]]);
 
  const secondRich=-firstRich;
- fork('seat-b',123,11.4,secondRich,
-  [[115.2,2.71],[118.1,3.90],[120.9,5.22,true],[123.78,4.23],[126.68,3.03],[130.75,2.75]],
-  [[115.7,2.48],[120.05,2.37],[124.45,2.51],[130.14,2.60]]);
- rest('join-b',-secondRich,[[136.22,3.18],[139.13,2.75],[145.93,1.81]]);
+ fork('seat-b',123,3.84,secondRich);
+ rank('join-b','staggered-pair',130.21,-secondRich*2.36,0,variant===2?3:0);
+ rest('platform-edge',mirror,[[143.1,5.21,true],[147.4,3.14]]);
 
  bin(160,-mirror*.72);
- bypass('offset-bin',-mirror,[[152.9,2.94],[156.1,2.80],[162.62,2.61],[166.05,-1.59]]);
- rest('long-platform',mirror,[[173.6,1.80],[179.8,4.95,true]]);
- sweep('return-sweep',mirror,[[188.2,3.8],[191.7,2.61],[195.3,1.23],[199.4,.18],[202.3,-.96]]);
+ bypass('offset-bin',-mirror,[[153.0,2.71],[155.75,2.69],[161.78,2.46],[165.31,-1.73]]);
+ rank('offset-bin-follow','short-pair',168.94,mirror*2.08,0,variant===0?4:5);
+ rest('long-platform',mirror,[[181.15,4.92,true]]);
+ rank('return-sweep','diagonal-pair',187.0,mirror*2.82,-mirror*.37);
+ rank('return-link','staggered-pair',199.3,-mirror*1.53,0,variant===1?4:5);
 
  bin(214.7,mirror*.36);
- bypass('late-bin',-mirror,[[207.4,2.1],[211.3,2.48],[216.9,2.58],[220.28,-1.89]]);
- rest('late-link',mirror,[[225.2,1.88],[228.8,1.42],[233.85,.88]]);
- rest('to-boost',mirror*choice,[[240.24,1.02],[245.0,2.61],[251.4,5.15,true],[257.1,3.09],[263.6,2.27]]);
+ bypass('late-bin',-mirror,[[208.4,2.1],[212.25,2.48],[216.65,2.58],[219.91,-1.89]]);
+ rank('late-link','short-pair',223.0,mirror*1.81,0,variant===2?2:3);
+ sweep('late-wide',-mirror*choice,[[236.6,4.84,true],[239.1,3.10],[242.3,2.51]]);
+ rank('to-boost','staggered-pair',248.4,mirror*choice*.98,0,variant===2?5:4);
+ rest('boost-approach',mirror*choice,[[259.2,3.48],[264.1,2.23]]);
 
  const ordinary=targets.sort((a,b)=>a.d-b.d).map((target,i)=>({
   ...target,id:'l2-'+(i+1),z:TUNING.startZ-target.d,type:'normal',motion:0,finale:false,
@@ -91,25 +116,31 @@ function levelTwoFinale(seed){
  const dir=variant===1?-1:1,shift=variant===2?.32:0;
  const random=rng(seed^0x1cef4de5);
  const laneStart=dir*(-2.78+shift);
- const laneEnd=dir*(.55+shift);
- const diagonalOffsets=[0,4.31,8.58,12.81];
+ const laneEnd=dir*(-.06+shift);
+ const rhythms=[
+  [[0,2.42,5.27,8.16],[0,2.32,5.14,7.56,10.39],[0,2.24,4.77,7.05,9.61]],
+  [[0,2.29,5.24,7.9],[0,2.53,4.92,7.76,10.42],[0,2.42,4.68,7.36,9.64]],
+  [[0,2.68,5.01,8.09],[0,2.35,4.91,7.48,10.66],[0,2.30,4.84,7.11,9.50]],
+ ][variant];
+ const diagonalOffsets=rhythms[1];
  const sections=[
-  {d:276.6,x:dir*(-3.62+shift),offsets:[0,3.78,7.7],slope:0,label:'double-straight'},
-  {d:290.78,x:laneStart,offsets:diagonalOffsets,slope:(laneEnd-laneStart)/diagonalOffsets.at(-1),label:'double-diagonal'},
-  {d:309.3,x:laneEnd+dir*.75,offsets:[0,2.49,4.95,7.36,9.83],slope:0,label:'double-dense'},
+  {d:276.05,x:dir*(-3.10+shift),offsets:rhythms[0],slope:0,label:'double-straight'},
+  {d:287.65,x:laneStart,offsets:diagonalOffsets,slope:(laneEnd-laneStart)/diagonalOffsets.at(-1),label:'double-diagonal'},
+  {d:301.48,x:laneEnd+dir*.48,offsets:rhythms[2],slope:0,label:'double-dense'},
  ];
  const targets=[];
  for(const [group,{d:start,x,offsets,slope,label}] of sections.entries()){
-  for(const offset of offsets){
-   const d=start+offset,corridorX=x+offset*slope;
+  for(const [i,offset] of offsets.entries()){
    for(const row of [-1,1]){
+    const lag=(i%3===1&&row===(variant===1?-1:1))?.35:0;
+    const d=start+offset+lag,corridorX=x+(offset+lag)*slope;
     targets.push({
      id:'l2-f'+(targets.length+1),d,z:TUNING.startZ-d,x:corridorX+row*.76,
-     corridorX,slope,row,group,section:label,finale:true,hard:false,motion:0,type:'normal',
+     corridorX,slope,row,rank:label+'-'+i,group,section:label,finale:true,hard:false,motion:0,type:'normal',
      pose:Math.floor(random()*3),phase:random()*TUNING.smoke.cycle,fall:Math.floor(random()*3),
     });
    }
   }
  }
- return targets;
+ return targets.sort((a,b)=>a.d-b.d);
 }
