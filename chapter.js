@@ -1,9 +1,9 @@
-import {TUNING, LEVEL, rng} from './pace-config.js?v=13.9.0';
-import {seatIsland} from './obstacles.js?v=13.9.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.9.0';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=13.10.0';
+import {seatIsland} from './obstacles.js?v=13.10.0';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.10.0';
 
 export const CHAPTER = Object.freeze({
-  2:{name:'第二关', title:'站台追逐', description:'打完有人追，借水渍和清扫刷脱身。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
+  2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
   3:{name:'第三关', title:'迎面交汇', description:'留意慢慢横穿的人，向他们将到的位置切入。', hint:'看准移动路线，提前走位', gates:[3500,5700,7200], boost:190},
   4:{name:'第四关', title:'坡道接力', description:'顺着缓坡上行，出坡前选好下一掌的位置。', hint:'坡道可直接跑过，提前选出坡方向', gates:[4100,6700,8200], boost:191},
   5:{name:'第五关', title:'连续机会', description:'绕椅、接移动小群，再接一轮双排。', hint:'边缘目标可以放过，留出下一次走位', gates:[4300,6500,7900], boost:208},

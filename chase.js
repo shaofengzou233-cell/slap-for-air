@@ -1,10 +1,20 @@
-import {T,box,mergeColored} from './world.js?v=13.9.0';
-import {TUNING} from './pace-config.js?v=13.9.0';
-import {binObstacle,slidePastBins} from './obstacles.js?v=13.9.0';
+import {T,box} from './world.js?v=13.10.0';
+import {TUNING} from './pace-config.js?v=13.10.0';
+import {slidePastBins} from './obstacles.js?v=13.10.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
-const brushDelay=.49, brushEnd=1.16;
+const waves=[
+ {key:'intro',from:0,to:21,max:1,cap:1},
+ {key:'first-pack',from:24,to:34,max:1,cap:2},
+ {key:'water-pack',from:34,to:45,max:1,cap:3},
+ {key:'after-water',from:64,to:88,max:2,cap:3},
+ {key:'second-pack',from:107,to:121,max:1,cap:3},
+ {key:'third-pack',from:128,to:145,max:2,cap:4},
+ {key:'late',from:189,to:218,max:2,cap:3},
+];
+const offsets=[0,-.76,.79,1.36];
+const reaction=[5.5,4.92,5.84,5.18];
 const bodyWidth=.53, bodyDepth=.83;
 const up=new T.Vector3(0,1,0);
 
@@ -15,56 +25,59 @@ function crossedBody(from,to,runnerBefore,runner){
  return Math.hypot(x+t*dx,z+t*dz)<=1;
 }
 const clamp=T.MathUtils.clamp;
-const waterRadius={x:1.34,z:2.6};
-const wet=(p,w,margin=0)=>((p.x-w.x)/(waterRadius.x+margin))**2+((p.z-w.z)/(waterRadius.z+margin))**2<=1;
+// Both the floor mesh and the point test use these same sampled shoreline vertices.
+export function waterShape(seed, x, z){
+ const phase=(seed%97)*.31;
+ const outline=Array.from({length:64},(_,i)=>{
+  const angle=i*Math.PI/32;
+  const radius=.931+.035*Math.sin(3*angle+phase)+.021*Math.cos(5*angle-phase)+.012*Math.sin(7*angle+phase*2);
+  return {x:Math.cos(angle)*radius*1.34,z:Math.sin(angle)*radius*2.6};
+ });
+ return {x,z,outline};
+}
+
+export function wet(point,water){
+ const x=point.x-water.x,z=point.z-water.z;
+ if(Math.abs(x)>1.34||Math.abs(z)>2.6)return false;
+ let inside=false;
+ for(let i=0,j=water.outline.length-1;i<water.outline.length;j=i++){
+  const a=water.outline[i],b=water.outline[j];
+  if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside;
+ }
+ return inside;
+}
 
 export class Chase {
  constructor(world,layout,seed,events){
-  this.world=world;this.events=events;this.people=[];this.selected=new Set();
+  this.world=world;this.events=events;this.people=[];this.selected=new Set();this.lastJoin=-Infinity;
   this.immunity=0;this.slip=0;this.done=false;this.caught=false;this.puddles=new Set();this.notice=null;
   const side=seed===209?-1:1;
-  this.water={x:side*2.55,z:startZ-48};
-  const brushSide=seed===8676?side:-side;
-  this.cart={x:brushSide*5.67,z:startZ-151.2};
-  this.pad={x:brushSide*3.16,z:startZ-152.5};
-  this.brush={x:brushSide*5.18,z:startZ-155.0,side:brushSide,age:null};
+  this.water=waterShape(seed,side*2.55,startZ-48);
   this.stopDistance=266;
-  this.obstacles=[...layout.obstacles,binObstacle('cleaning-cart',this.cart.x,startZ-this.cart.z,startZ)];
+  this.obstacles=layout.obstacles;
   this.root=new T.Group();world.scene.add(this.root);
   this.build();
  }
  build(){
-  const {root,water,cart,pad,brush}=this;
-  const puddle=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshPhongMaterial({
-   color:'#53a6b9',transparent:true,opacity:.58,depthWrite:false,shininess:110,polygonOffset:true,polygonOffsetFactor:-1,
+  const {root,water}=this;
+  const contour=new T.Shape(water.outline.map(point=>new T.Vector2(point.x,-point.z)));
+  const puddle=new T.Mesh(new T.ShapeGeometry(contour),new T.MeshPhongMaterial({
+   color:'#5a9fa8',transparent:true,opacity:.69,depthWrite:false,shininess:100,polygonOffset:true,polygonOffsetFactor:-1,
   }));
-  this.puddleMesh=puddle;
-  puddle.rotation.x=-Math.PI/2;puddle.position.set(water.x,.058,water.z);
-  puddle.scale.set(waterRadius.x,waterRadius.z,1);root.add(puddle);
-  for(const [x,z,length] of [[-.45,.46,1.3],[.42,-.82,1.6],[-.22,-.12,.7]]){
-   const sheen=box(root,water.x+x,.063,water.z+z,.025,.003,length,'#b5dde4');
-   sheen.rotation.y=-.23;
+  this.surfaceMeshes=[puddle];
+  puddle.rotation.x=-Math.PI/2;puddle.position.set(water.x,.058,water.z);root.add(puddle);
+  for(const [from,count,inner,outer] of [[7,9,.825,.897],[33,8,.84,.90],[45,6,.89,.945]]){
+   const arc=water.outline.slice(from,from+count);
+   const points=[...arc.map(p=>new T.Vector2(p.x*outer,-p.z*outer)),
+    ...arc.reverse().map(p=>new T.Vector2(p.x*inner,-p.z*inner))];
+   const glint=new T.Mesh(new T.ShapeGeometry(new T.Shape(points)),new T.MeshBasicMaterial({
+    color:'#bce4e5',transparent:true,opacity:.64,depthWrite:false,
+   }));
+   glint.rotation.x=-Math.PI/2;glint.position.set(water.x,.063,water.z);root.add(glint);
+   this.surfaceMeshes.push(glint);
   }
-  box(root,water.x+Math.sign(water.x)*4.15,.53,water.z+1.83,.63,1.06,.39,'#edbd48');
-  this.world.sign(root,'清洁中','小心地滑',.61,.51,water.x+Math.sign(water.x)*4.15,.66,water.z+2.035,'#ebbf4e','#3e4335',148);
-  this.world.sign(root,'清洁中','注意水渍',1.0,.66,water.x-Math.sign(water.x)*1.47,.059,water.z+1.69,
-   '#d8b85e','#333e3a',104).rotation.x=-Math.PI/2;
-  const cartBody=new T.Group();cartBody.position.set(cart.x,0,cart.z);root.add(cartBody);
-  box(cartBody,0,.18,0,1.02,.20,.90,'#536263');
-  box(cartBody,0,.58,0,.89,.68,.74,'#3d9e9e');
-  box(cartBody,0,.96,0,.91,.14,.76,'#e5f2e3');
-  for(const x of [-.38,.38])for(const z of [-.35,.35])box(cartBody,x,.09,z,.22,.18,.22,'#324a53');
-  this.world.sign(cartBody,'保洁','清扫刷',.76,.46,0,.62,.389,'#306a70','#fff6d9',152);
-  mergeColored(cartBody);
-  this.pedal=new T.Group();this.pedal.position.set(pad.x,.12,pad.z);root.add(this.pedal);
-  box(this.pedal,0,-.027,0,1.80,.105,1.45,'#e0aa29');
-  for(const x of [-.64,0,.64])box(this.pedal,x,.028,0,.12,.006,1.18,'#ffdf75');
-  this.brushHead=new T.Group();root.add(this.brushHead);
-  this.brushArm=box(root,0,.66,0,.12,.12,1,'#5a8183');
-  box(this.brushHead,0,.58,0,.53,.26,3.08,'#407d84');
-  for(let i=0;i<17;i++)box(this.brushHead,0,.34,(i-8)*.175,.49,.32,.13,'#e9c077');
-  mergeColored(this.brushHead);
-  this.drawBrush(0);
+  box(root,water.x+Math.sign(water.x)*4.15,.53,water.z+1.83,.63,1.06,.39,'#b8c9cc');
+  this.world.sign(root,'小心地滑','水渍',.61,.51,water.x+Math.sign(water.x)*4.15,.66,water.z+2.035,'#d1e6e5','#3e5557',148);
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
   const ctx=canvas.getContext('2d');
   ctx.beginPath();ctx.arc(64,60,49,0,Math.PI*2);ctx.fillStyle='#e4704d';ctx.fill();
@@ -78,15 +91,11 @@ export class Chase {
   this.anger=new T.Sprite(new T.SpriteMaterial({map:face,transparent:true,depthWrite:false}));
   this.anger.scale.set(.84,.84,1);this.anger.visible=false;
   root.add(this.anger);
-  this.brushArm.material=this.brushArm.material.clone();
-  this.brushArm.material.emissive.set('#cf951f');
-  this.brushArm.material.emissiveIntensity=0;
   for(const side of [-1,1])box(root,side*2.65,.055,startZ-this.stopDistance,4.5,.015,.09,'#73bbad');
  }
  dispose(){
   this.root.removeFromParent();
-  this.brushArm.material.dispose();
-  this.puddleMesh.geometry.dispose();this.puddleMesh.material.dispose();
+  for(const mesh of this.surfaceMeshes){mesh.geometry.dispose();mesh.material.dispose();}
   this.root.traverse(node=>{
    if(node.isMesh&&node.geometry.attributes.color)node.geometry.dispose();
    if(node.material?.map){if(node.isMesh)node.geometry.dispose();node.material.map.dispose();node.material.dispose();}
@@ -94,15 +103,21 @@ export class Chase {
  }
  log(kind,time,other={}){this.events.push({kind,time,...other});}
  hit(source,time){
-  const wave=source.d<21?'intro':source.d>=132&&source.d<145?'cart':source.d>=191&&source.d<202?'late':null;
-  const selected=wave&&!this.done&&!this.selected.has(wave)&&this.people.filter(p=>p.state!=='out').length<2;
-  if(selected||(!this.done&&time>=(this.notice?.until??0)+1.05)){
-   this.notice={source,until:time+(selected?.75:.49)};
-  }
+  const wave=waves.find(entry=>source.d>=entry.from&&source.d<entry.to);
+  const crowd=this.people.filter(p=>p.state!=='out');
+  const active=wave&&this.people.filter(p=>p.wave===wave.key&&p.state!=='out').length;
+  const selected=wave&&!this.done&&!this.selected.has(source.id)&&active<wave.max&&crowd.length<wave.cap
+    &&time-this.lastJoin>=.46;
+  // One expression at a time, including ordinary hit reactions.
+  const noticeFree=selected||time>=(this.notice?.until??0)+1.05;
+  if(!this.done&&noticeFree)this.notice={source,until:time+(selected?.42:.49)};
   if(!selected)return;
-  this.selected.add(wave);
+  const slot=offsets.findIndex((_,i)=>!crowd.some(p=>p.slot===i));
+  this.selected.add(source.id);
+  this.lastJoin=time;
   source.pursuer=true;
-  this.people.push({source,state:'down',vx:0,age:0,wave});
+  this.people.push({source,state:'down',vx:0,age:0,wave:wave.key,slot});
+  this.log('chase-selected',time,{target:source.id,wave:wave.key,slot});
  }
  keeps(source){return this.people.some(person=>person.source===source&&(!this.done||person.age<.64));}
  slowdown(){return this.slip>0 ? .59 : 1;}
@@ -110,15 +125,7 @@ export class Chase {
   if(this.immunity>0)return;
   this.slip=kind==='player-bump'?.54:.43;this.immunity=1.36;
   const gaps=this.people.filter(p=>p.state==='chase').map(p=>p.source.actor.root.position.z-player.z);
-  this.log(kind,time,{gap:gaps.length?Math.min(...gaps):null});
- }
- drawBrush(progress){
-  const x=this.brush.x-this.brush.side*3.52*progress,z=this.brush.z;
-  this.brushHead.position.set(x,0,z);
-  const dx=x-this.cart.x,dz=z-this.cart.z;
-  this.brushArm.position.set(this.cart.x+dx*.5,.66,this.cart.z+dz*.5);
-  this.brushArm.scale.z=Math.hypot(dx,dz);
-  this.brushArm.rotation.y=Math.atan2(dx,dz);
+  this.log(kind,time,{gap:gaps.length?Math.min(...gaps):null,x:player.x,z:player.z});
  }
  step(dt,player,distance,time,previousPlayer){
   this.time=time;
@@ -132,29 +139,19 @@ export class Chase {
   if(wet(player,this.water)&&!this.puddles.has('player')){
    this.puddles.add('player');this.stumble(time,'player-slip',player);
   }
-  const brush=this.brush;
-  if(brush.age===null&&Math.abs(player.x-this.pad.x)<=.90&&Math.abs(player.z-this.pad.z)<=.72){
-   brush.age=0;this.log('brush-trigger',time,{people:this.snapshot().people});
+  for(const person of this.people){
+   this.advance(person,dt,player,previousPlayer,time);
+   if(this.caught)break;
   }
-  const previous=brush.age;
-  if(previous!==null)brush.age+=dt;
-  const sweeping=brush.age!==null&&brush.age>=brushDelay&&brush.age<=brushEnd;
-  if(brush.age!==null){
-   this.brushArm.material.emissiveIntensity=brush.age<brushEnd?.54:0;
-   this.pedal.position.y=.12-.067*clamp(brush.age/.095,0,1);
-   this.drawBrush(brush.age<=brushEnd?clamp((brush.age-brushDelay)/(brushEnd-brushDelay),0,1):clamp(1-(brush.age-brushEnd)/.30,0,1));
-  }
-  for(const person of this.people)this.advance(person,dt,player,previousPlayer,time,sweeping);
-  if(previous!==null&&previous<brushEnd&&brush.age>=brushEnd)this.log('brush-finished',time,{count:brush.hits??0,people:this.snapshot().people});
   this.people=this.people.filter(person=>person.state!=='out'||person.age<.64);
  }
  drop(person,time,kind){
-  person.state='out';person.age=0;person.braking=kind==='chase-stop';person.slide=kind==='brush-clear'?-this.brush.side*2.5:person.vx*.35;
+  person.state='out';person.age=0;person.braking=kind==='chase-stop';person.slide=person.vx*.35;
   person.origin=person.source.actor.root.position.clone();person.vx=0;
   person.source.state='chase-exit';
   this.log(kind,time,{target:person.source.id,x:person.source.actor.root.position.x,z:person.source.actor.root.position.z});
  }
- advance(person,dt,player,previousPlayer,time,sweeping){
+ advance(person,dt,player,previousPlayer,time){
   const {source}=person,root=source.actor.root,p=root.position;
   if(person.state==='out'){
    person.age+=dt;
@@ -184,9 +181,10 @@ export class Chase {
   const gap=p.z-player.z;
   const waterAhead=p.z-this.water.z;
   const nearWater=waterAhead>-1&&waterAhead<10&&Math.abs(p.x-this.water.x)<1.48;
-  let goal=player.x;
+  const offset=offsets[person.slot]*clamp((gap-1.1)/2.5,0,1);
+  let goal=player.x+offset;
   if(waterAhead>3.1&&waterAhead<4.2&&nearWater)goal+=Math.sign(p.x-this.water.x||p.x)*.25;
-  person.vx=T.MathUtils.damp(person.vx,clamp((goal-p.x)*6.4,-10,10),nearWater?1.1:5.5,dt);
+  person.vx=T.MathUtils.damp(person.vx,clamp((goal-p.x)*6.4,-10,10),nearWater?1.1:reaction[person.slot],dt);
   // Keep the same forward pace as a clean run. When a runner blocks the path,
   // contact is handled separately instead of increasing the follower's speed.
   const next={x:clamp(p.x+person.vx*dt,-laneLimit,laneLimit),z:p.z-speed*dt};
@@ -194,13 +192,22 @@ export class Chase {
   if(touched&&position.z>=p.z-.013)person.vx+=Math.sign(p.x-touched.x||goal-touched.x||1)*21*dt;
   // A protected runner can move away while the follower brakes at close range.
   const holdBack=this.immunity>0||Math.abs(position.x-player.x)>bodyWidth*.9;
-  const nextZ=holdBack?Math.min(p.z,Math.max(position.z,player.z+.65)):position.z;
-  p.set(position.x,0,nextZ);
+  const steppedZ=Math.max(position.z,next.z);
+  let nextZ=holdBack?Math.min(p.z,Math.max(steppedZ,player.z+.65)):steppedZ;
+  let nextX=position.x;
+  // Braking behind another runner preserves physical spacing without moving anyone forward.
+  for(const other of this.people){
+   if(other===person||other.state!=='chase')continue;
+   const runner=other.source.actor.root.position;
+   const lateral=Math.abs(nextX-runner.x);
+   if(lateral>=.61)continue;
+   const minimum=.94*Math.sqrt(1-(lateral/.61)**2);
+   if(p.z>=runner.z&&nextZ<runner.z+minimum)nextZ=Math.min(p.z,runner.z+minimum);
+   if(Math.abs(nextZ-runner.z)<minimum&&Math.abs(nextX-runner.x)<Math.abs(p.x-runner.x))nextX=p.x;
+  }
+  p.set(nextX,0,nextZ);
   root.rotation.y=Math.PI-clamp(person.vx*.050,-.49,.49);
   if(wet(p,this.water)){this.drop(person,time,'chase-slip');return;}
-  if(sweeping&&Math.abs(p.x-this.brushHead.position.x)<.46&&Math.abs(p.z-this.brush.z)<1.75){
-   this.brush.hits=(this.brush.hits??0)+1;this.drop(person,time,'brush-clear');return;
-  }
   if(this.immunity<=0&&gap<2&&crossedBody(from,p,previousPlayer,player)){
    this.log('caught',time,{target:source.id,x:p.x,z:p.z,runner:{...player}});this.caught=true;
   }
@@ -238,7 +245,6 @@ export class Chase {
  note(distance){
   if(this.slip>0)return '地滑 · 正在站稳';
   if(distance>21&&distance<48)return '前方有水渍 · 先引过去，再绕开';
-  if(distance>136&&distance<153)return '带到踏板一侧 · 踩下后刷子横扫';
   if(distance>=this.stopDistance&&distance<this.stopDistance+7)return '甩开了 · 准备连掌';
   return '';
  }
@@ -247,7 +253,7 @@ export class Chase {
    const p=new T.Vector3(x,y,z).project(this.world.camera);
    return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2,visible:Math.abs(p.x)<.94&&Math.abs(p.y)<.91&&Math.abs(p.z)<1};
   };
-  return {notice:this.anger.visible?{target:this.notice.source.id,position:this.anger.position.toArray(),screen:project(...this.anger.position.toArray())}:null,water:this.water,pad:this.pad,brush:{x:this.brush.x,z:this.brush.z,headX:this.brushHead.position.x,screen:project(this.brushHead.position.x,.55,this.brush.z),age:this.brush.age,side:this.brush.side},slip:this.slip,done:this.done,
+  return {notice:this.anger.visible?{target:this.notice.source.id,position:this.anger.position.toArray(),screen:project(...this.anger.position.toArray())}:null,water:this.water,slip:this.slip,done:this.done,
    people:this.people.map(({source,state,age})=>({id:source.id,state,age,screen:project(source.actor.root.position.x,.58,source.actor.root.position.z),x:source.actor.root.position.x,y:source.actor.root.position.y,z:source.actor.root.position.z}))};
  }
 }
