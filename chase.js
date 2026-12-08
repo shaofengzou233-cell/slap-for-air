@@ -1,10 +1,10 @@
-import {T,box} from './world.js?v=13.10.0';
-import {TUNING} from './pace-config.js?v=13.10.0';
-import {slidePastBins} from './obstacles.js?v=13.10.0';
+import {T,box} from './world.js?v=13.11.0';
+import {TUNING} from './pace-config.js?v=13.11.0';
+import {slidePastBins} from './obstacles.js?v=13.11.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
-const waves=[
+const secondWaves=[
  {key:'intro',from:0,to:21,max:1,cap:1},
  {key:'first-pack',from:24,to:34,max:1,cap:2},
  {key:'water-pack',from:34,to:45,max:1,cap:3},
@@ -48,12 +48,14 @@ export function wet(point,water){
 }
 
 export class Chase {
- constructor(world,layout,seed,events){
+ constructor(world,layout,seed,events,pursuit=null){
   this.world=world;this.events=events;this.people=[];this.selected=new Set();this.lastJoin=-Infinity;
   this.immunity=0;this.slip=0;this.done=false;this.caught=false;this.puddles=new Set();this.notice=null;
   const side=seed===209?-1:1;
-  this.water=waterShape(seed,side*2.55,startZ-48);
-  this.stopDistance=266;
+  this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48));
+  this.stopDistance=pursuit?.stopDistance??266;
+  this.waves=pursuit?.waves??secondWaves;
+  this.showOrdinaryReactions=!pursuit;
   this.obstacles=layout.obstacles;
   this.root=new T.Group();world.scene.add(this.root);
   this.build();
@@ -103,14 +105,14 @@ export class Chase {
  }
  log(kind,time,other={}){this.events.push({kind,time,...other});}
  hit(source,time){
-  const wave=waves.find(entry=>source.d>=entry.from&&source.d<entry.to);
+  const wave=this.waves.find(entry=>source.d>=entry.from&&source.d<entry.to);
   const crowd=this.people.filter(p=>p.state!=='out');
   const active=wave&&this.people.filter(p=>p.wave===wave.key&&p.state!=='out').length;
   const selected=wave&&!this.done&&!this.selected.has(source.id)&&active<wave.max&&crowd.length<wave.cap
     &&time-this.lastJoin>=.46;
   // One expression at a time, including ordinary hit reactions.
   const noticeFree=selected||time>=(this.notice?.until??0)+1.05;
-  if(!this.done&&noticeFree)this.notice={source,until:time+(selected?.42:.49)};
+  if(!this.done&&noticeFree&&(this.showOrdinaryReactions||selected))this.notice={source,until:time+(selected?.42:.49)};
   if(!selected)return;
   const slot=offsets.findIndex((_,i)=>!crowd.some(p=>p.slot===i));
   this.selected.add(source.id);
@@ -244,7 +246,8 @@ export class Chase {
  }
  note(distance){
   if(this.slip>0)return '地滑 · 正在站稳';
-  if(distance>21&&distance<48)return '前方有水渍 · 先引过去，再绕开';
+  const waterDistance=startZ-this.water.z;
+  if(distance>waterDistance-27&&distance<waterDistance)return '前方有水渍 · 先引过去，再绕开';
   if(distance>=this.stopDistance&&distance<this.stopDistance+7)return '甩开了 · 准备连掌';
   return '';
  }

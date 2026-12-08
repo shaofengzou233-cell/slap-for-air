@@ -1,19 +1,22 @@
-import {Chase} from './chase.js?v=13.10.0';
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.10.0';
-import {sweptHand} from './contact.js?v=13.10.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=13.10.0';
-import {World,T} from './world.js?v=13.10.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.10.0';
-import {CHEER_WAV} from './cheer-sample.js?v=13.10.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.10.0';
-import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.10.0';
-import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=13.10.0';
-import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,stageHint} from './chapter.js?v=13.10.0';
-import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=13.10.0';
-import {setChapterTerrain} from './chapter-terrain.js?v=13.10.0';
+import {Chase} from './chase.js?v=13.11.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.11.0';
+import {sweptHand} from './contact.js?v=13.11.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=13.11.0';
+import {World,T} from './world.js?v=13.11.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.11.0';
+import {CHEER_WAV} from './cheer-sample.js?v=13.11.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.11.0';
+import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.11.0';
+import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=13.11.0';
+import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,stageHint} from './chapter.js?v=13.11.0';
+import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=13.11.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=13.11.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
-const dome=new DomeEnding(world,Math.max(course(false,1).targets.length,...LEVEL_TWO_SEEDS.map(seed=>levelTwoCourse(seed).targets.length)));
+const figureCapacity=Math.max(course(false,1).targets.length,...LEVEL_TWO_SEEDS.flatMap(seed=>[
+ levelTwoCourse(seed).targets.length,...[3,4,5].map(stage=>chapterCourse(stage,seed).targets.length),
+]));
+const dome=new DomeEnding(world,figureCapacity);
 const exitDepth=.63, finishCrowdPreview=29;
 let exitDistance=0,lastTargetDistance=0,endingCutoff=0;
 const query=new URLSearchParams(location.search);let short=query.get('segment')==='short',variant=query.get('mechanism')==='cut'?'cut':'auto';$('#segment').value=short?'short':'full';$('#mechanism').value=variant;
@@ -190,6 +193,7 @@ function placeSource(source,dt){
  if(source.walk){
   const pose=crossing(source,round.elapsed);
   source.x=pose.x;source.z=pose.z;
+  source.gait=pose.speed===undefined?null:{effort:Math.min(.52,pose.speed*.18),phase:pose.travelled*5.6};
   const offset=pose.heading-source.actor.root.rotation.y;
   source.actor.root.rotation.y+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*4);
  }else if(source.motion){
@@ -235,7 +239,7 @@ dome.prepare(finishZ,layout.targets.at(-1)?.corridorX??layout.targets.at(-1)?.x?
 world.lookBackSign.position.set(-.8,3.85,finishZ+18.5);
 world.setObstacles(layout.obstacles??[]);
 world.setEndingBay(finishZ);
-player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;heroLean=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-exitDistance-14.7;chase=level===2&&!short?new Chase(world,layout,seed,events):null;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
+player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;heroLean=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-exitDistance-14.7;chase=level===2&&!short||layout.pursuit?new Chase(world,layout,seed,events,layout.pursuit):null;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
 function updateUrl(){
  const url=new URL(location.href);
  url.searchParams.set('seed',seed);
@@ -467,7 +471,7 @@ function landHit(source,side,attack,contact,palms){
   hand:side<0?'left':'right',throwSide:side,time:round.elapsed,
   palmGap:world.hero.palmPosition(-side).distanceTo(point(source)),
   contact:{part:contact.part,body:contact.body,fraction:contact.fraction,point:contact.point.toArray(),
-   mode:attack?'swing':'edge'},palms,playerX:player.x,finale:source.finale,smokingBeforeHit:true});
+   mode:attack?'swing':'edge'},palms,playerX:player.x,finale:source.finale,smokingBeforeHit:true,...(source.walk?.kind==='linear'?{movingTarget:{x:source.x,z:source.z}}:{})});
 }
 
 function beginSwing(target,side,dt){
@@ -551,7 +555,9 @@ function closePassedTargets(){
   if(!source.active||source.z-player.z+1e-8<exitDepth)continue;
   source.active=false;
   round.missed++;
-  events.push({kind:'passed',target:source.id,time:round.elapsed,x:source.x-player.x});
+  events.push({kind:'passed',target:source.id,time:round.elapsed,x:source.x-player.x,
+   ...(source.walk?.kind==='linear'?{depth:player.z-source.z,worldX:source.x,worldZ:source.z}:{}),
+  });
  }
 }
 
@@ -584,7 +590,7 @@ function poseFall(s,age){
 
 function updatePeople(dt){
  for(const s of [...sources]){
-  if(s.state==='smoking'){s.actor.pose(round.elapsed,{run:s.walk?.28:0});s.actor.smokingPose(round.elapsed,s.phase,s.pose);
+  if(s.state==='smoking'){s.actor.pose(round.elapsed,{run:s.gait?.effort??(s.walk?.28:0),stridePhase:s.gait?.phase});s.actor.smokingPose(round.elapsed,s.phase,s.pose);
     if(s.gaze!==undefined){
      s.actor.head.rotation.y=s.gaze+.10*Math.sin(round.elapsed*2+s.phase);
      if(Math.abs(s.gaze)<.1){
@@ -617,7 +623,7 @@ function followCamera(){
  const c=TUNING.camera;
  const edgeFollow=Math.sign(player.x)*Math.max(0,Math.abs(player.x)-3)*.40;
  const cameraX=player.x*c.lateralFollow+edgeFollow;
- const sideView=chase?followRunCamera:c;
+ const sideView=level===2&&chase?followRunCamera:c;
  world.camera.userData.lookAhead=sideView.lookAhead;
  world.camera.position.set(cameraX+(reduced?0:world.cameraKick),sideView.height+groundAt(player.z),player.z+sideView.back);
  world.camera.lookAt(cameraX,c.lookHeight+groundAt(player.z-sideView.lookAhead),player.z-sideView.lookAhead);
@@ -695,7 +701,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
     tone(218,.19,.086,790);
    }else if(boostAt!==null)stridePhase+=(14+(boost.cadence-14)*progress)*step;
    run=1+boost.runEffort*progress;
-   for(const s of sources)if(s.active&&(layout.ramp||s.motion||s.walk))placeSource(s,step);
+   for(const s of sources)if((s.active&&(layout.ramp||s.motion||s.walk))||(s.walk?.kind==='linear'&&s.state==='smoking'))placeSource(s,step);
    leverage.update(player,targets(),round.elapsed,variant==='cut'&&round.distance<finaleStart);
    fillRoute();
    world.hero.root.position.set(player.x,groundAt(player.z),player.z);
@@ -771,6 +777,7 @@ if(query.get('auditEnding')==='1'){
    heroOutside:field?dome.outside(posedBounds(world.hero)):null,
    subjects:dome.figures.subjects.map(({id,bounds})=>({id,floor:bounds.min.y,metric:boxMetric(bounds,field)})),
    renderedHeads:dome.figures.group.visible?dome.figures.batches[0].mesh.count:0,
+   figureCapacity:dome.figures.batches[0].mesh.instanceMatrix.count,
    originals:sources.filter(s=>s.state!=='smoking').map(s=>s.id),
    unhit:sources.filter(s=>s.state==='smoking').map(s=>({id:s.id,outside:field?dome.outside(posedBounds(s.actor)):null})),
    crowd:dome.crowd.map(({actor})=>field?dome.outside(posedBounds(actor)):null),

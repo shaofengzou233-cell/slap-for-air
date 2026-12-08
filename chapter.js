@@ -1,10 +1,11 @@
-import {TUNING, LEVEL, rng} from './pace-config.js?v=13.10.0';
-import {seatIsland} from './obstacles.js?v=13.10.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.10.0';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=13.11.0';
+import {thirdCourse,walkingPosition} from './third-course.js?v=13.11.0';
+import {seatIsland} from './obstacles.js?v=13.11.0';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.11.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
-  3:{name:'第三关', title:'迎面交汇', description:'留意慢慢横穿的人，向他们将到的位置切入。', hint:'看准移动路线，提前走位', gates:[3500,5700,7200], boost:190},
+  3:{name:'第三关', title:'迎面交汇', description:'赶上前面步行的队伍，再切到横穿人群前方。', hint:'朝队伍将要到的位置切入', gates:[4700,7600,10800], boost:LEVEL.finaleStart},
   4:{name:'第四关', title:'坡道接力', description:'顺着缓坡上行，出坡前选好下一掌的位置。', hint:'坡道可直接跑过，提前选出坡方向', gates:[4100,6700,8200], boost:191},
   5:{name:'第五关', title:'连续机会', description:'绕椅、接移动小群，再接一轮双排。', hint:'边缘目标可以放过，留出下一次走位', gates:[4300,6500,7900], boost:208},
 });
@@ -26,6 +27,7 @@ export function rampGrade(ramp, distance) {
 }
 
 export function crossing(target, elapsed) {
+  if(target.walk.kind==='linear')return walkingPosition(target,elapsed);
   const {baseX = target.x, baseZ = target.z, walk} = target;
   const phase = elapsed * walk.rate + walk.phase;
   return {
@@ -64,6 +66,11 @@ function beatOffsets(count, spacing, rhythm) {
 
 export function chapterCourse(level, seed) {
   const variant = Math.max(0, LEVEL_TWO_SEEDS.indexOf(seed));
+  if(level===3){
+    const finale=levelTwoCourse(seed).targets.filter(target=>target.finale)
+      .map(target=>({...target,id:'l3-'+target.id}));
+    return thirdCourse(seed,variant,finale);
+  }
   const side = variant === 1 ? -1 : 1;
   const random = rng(seed ^ (level * 1061));
   const offset = span => (random() - .5) * span;
@@ -106,15 +113,7 @@ export function chapterCourse(level, seed) {
   };
 
   line('opening', 5.5, [0,.6,1.2,-.45], 4.3);
-  if (level === 3) {
-    moving('first-crossing', 27, [-2.35,-1.5,.15,1.85,2.30], 4.7, .95);
-    pair('crossing-reset', 53, 1.05, -.24, 3);
-    moving('opposing-crossings', 69, [2.52,1.6,-.65,-2.1,-1.65,.4,2.35,1.45], 3.8, 1.14);
-    pair('moving-join', 103, -1.8, .37, 4);
-    moving('convergence', 119, [-3.2,-2.4,-1.2,.4,1.2,2.46,2.2,.65,-1.25], 4.05, 1.24);
-    pair('last-crossing', 159, -2.15, .55, 4);
-    line('before-finale', 177, [.85,-.75,-1.72], 3.5);
-  } else if (level === 4) {
+  if (level === 4) {
     line('ramp-entry', 23.2, [.3,-.35,0,-.7], 3.6);
     pair('ramp-deck', 37.0, .28, .24, 5, 3.15);
     line('ramp-exit', 52.4, [.56,.92,1.80,2.74], 3.22);
@@ -155,7 +154,8 @@ export function chapterCourse(level, seed) {
 }
 
 export function stageHint(level, distance) {
-  if (level === 3 && distance > 17 && distance < 47) return '前方慢慢横穿 · 看他们下一步往哪走';
+  if (level === 3 && distance > 23 && distance < 40) return '队伍在横穿 · 看准前进方向';
+  if (level === 3 && distance > 81 && distance < 107) return '两股队伍错开经过 · 留出换边时间';
   if (level === 4 && distance > 17 && distance < 47) return '前方缓坡 · 继续左右走位';
   if (level === 4 && distance >= 47 && distance < 65) return '出坡前选一侧 · 两边都有目标';
   if (level === 5 && distance > 88 && distance < 116) return '边缘一掌，还是保住下一段？';
