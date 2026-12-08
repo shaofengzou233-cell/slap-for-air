@@ -1,5 +1,6 @@
-import {TUNING,LEVEL,rng} from './pace-config.js?v=13.11.0';
-import {binObstacle,seatIsland} from './obstacles.js?v=13.11.0';
+import {segmentedFinale} from './finale-patterns.js?v=13.12.0';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=13.12.0';
+import {binObstacle,seatIsland} from './obstacles.js?v=13.12.0';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
 export const LEVEL_TWO_RECORD = 'air-level-two-short-bench-v4';
@@ -25,9 +26,9 @@ export function readLevelTwoRecord(raw) {
  return {score,stars:earned,hits};
 }
 
-export function levelTwoCourse(seed=17,slice=false) {
+export function levelTwoCourse(seed=17,slice=false,{classicFinale=false}={}) {
  const variant=LEVEL_TWO_SEEDS.indexOf(seed);
- if(variant<0)return levelTwoCourse(LEVEL_TWO_SEEDS[0],slice);
+ if(variant<0)return levelTwoCourse(LEVEL_TWO_SEEDS[0],slice,{classicFinale});
  const random=rng(seed^0x7780a2b3),mirror=variant===1?-1:1,choice=variant===2?-1:1;
  const targets=[],obstacles=[];
  const group=(section,pattern,side,points)=>{
@@ -108,7 +109,7 @@ export function levelTwoCourse(seed=17,slice=false) {
   ...target,id:'l2-'+(i+1),z:TUNING.startZ-target.d,type:'normal',motion:0,finale:false,
   pose:Math.floor(random()*3),phase:random()*TUNING.smoke.cycle,fall:Math.floor(random()*3),
  }));
- const finale=levelTwoFinale(seed);
+ const finale=classicFinale?levelTwoFinale(seed):segmentedFinale(seed,2,TUNING.startZ);
  const length=slice?SLICE_LENGTH:LEVEL.length;
  return {id:'qingfeng-two-'+(variant+1)+(slice?'-slice':''),number:variant+1,seed,length,
   obstacles:obstacles.filter(bin=>bin.d<length),targets:slice?ordinary.filter(target=>target.d<length):[...ordinary,...finale]};

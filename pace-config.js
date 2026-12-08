@@ -1,7 +1,8 @@
+import {segmentedFinale} from './finale-patterns.js?v=13.12.0';
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'13.11.0-chapter-one',speed:12.5,finaleSpeed:18.5,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
+ version:'13.12.0-chapter-one',speed:12.5,finaleSpeed:18.5,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
  simulationStep:1/120,previewDistance:54,retainBehind:13,
  quick:{prepare:.013,impact:.048,duration:.113},
  heavy:{prepare:.027,impact:.066,duration:.124},
@@ -113,8 +114,10 @@ export function course(short=false,seed=1){
    raw.push({x:corridorX+row*width,d:start+gap,motion:0,section:'finale',finale:true,group,corridorX,row});
   }
  }
- const targets=raw.map((target,i)=>({...target,id:'s'+String(i+1).padStart(2,'0'),z:TUNING.startZ-target.d,
+ const legacyTargets=raw.map((target,i)=>({...target,id:'s'+String(i+1).padStart(2,'0'),z:TUNING.startZ-target.d,
   type:'normal',phase:rand()*TUNING.smoke.cycle,pose:pick(3),fall:pick(3),finale:!!target.finale}));
+ const targets=short?legacyTargets:[...legacyTargets.filter(target=>!target.finale),
+  ...segmentedFinale(seed,1,TUNING.startZ)];
  const issues=layoutIssues(targets);
  if(issues.length)throw new Error('Unsafe generated course '+seed+': '+issues.join(','));
  const length=short?LEVEL.shortLength:LEVEL.length;

@@ -1,6 +1,6 @@
-import {T,box} from './world.js?v=13.11.0';
-import {TUNING} from './pace-config.js?v=13.11.0';
-import {slidePastBins} from './obstacles.js?v=13.11.0';
+import {T,box} from './world.js?v=13.12.0';
+import {TUNING} from './pace-config.js?v=13.12.0';
+import {slidePastBins} from './obstacles.js?v=13.12.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
@@ -26,19 +26,23 @@ function crossedBody(from,to,runnerBefore,runner){
 }
 const clamp=T.MathUtils.clamp;
 // Both the floor mesh and the point test use these same sampled shoreline vertices.
-export function waterShape(seed, x, z){
+export function waterShape(seed, x, z, classic=false){
  const phase=(seed%97)*.31;
  const outline=Array.from({length:64},(_,i)=>{
   const angle=i*Math.PI/32;
   const radius=.931+.035*Math.sin(3*angle+phase)+.021*Math.cos(5*angle-phase)+.012*Math.sin(7*angle+phase*2);
-  return {x:Math.cos(angle)*radius*1.34,z:Math.sin(angle)*radius*2.6};
+  const shoreline=classic?radius:.896+.061*Math.sin(2*angle+phase)+.139*Math.sin(3*angle-phase)+.040*Math.cos(4*angle+phase);
+  return {x:Math.cos(angle)*Math.min(1,shoreline)*1.34,z:Math.sin(angle)*Math.min(1,shoreline)*(classic?2.6:1.14)};
  });
- return {x,z,outline};
+ const bounds={left:Math.min(...outline.map(p=>p.x)),right:Math.max(...outline.map(p=>p.x)),
+  back:Math.min(...outline.map(p=>p.z)),front:Math.max(...outline.map(p=>p.z))};
+ return {x,z,outline,bounds};
 }
 
 export function wet(point,water){
  const x=point.x-water.x,z=point.z-water.z;
- if(Math.abs(x)>1.34||Math.abs(z)>2.6)return false;
+ const {left,right,back,front}=water.bounds;
+ if(x<left||x>right||z<back||z>front)return false;
  let inside=false;
  for(let i=0,j=water.outline.length-1;i<water.outline.length;j=i++){
   const a=water.outline[i],b=water.outline[j];
@@ -48,11 +52,11 @@ export function wet(point,water){
 }
 
 export class Chase {
- constructor(world,layout,seed,events,pursuit=null){
+ constructor(world,layout,seed,events,pursuit=null,classicWater=false){
   this.world=world;this.events=events;this.people=[];this.selected=new Set();this.lastJoin=-Infinity;
   this.immunity=0;this.slip=0;this.done=false;this.caught=false;this.puddles=new Set();this.notice=null;
   const side=seed===209?-1:1;
-  this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48));
+  this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48),classicWater);
   this.stopDistance=pursuit?.stopDistance??266;
   this.waves=pursuit?.waves??secondWaves;
   this.showOrdinaryReactions=!pursuit;

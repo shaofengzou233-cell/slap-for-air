@@ -1,7 +1,8 @@
-import {TUNING, LEVEL, rng} from './pace-config.js?v=13.11.0';
-import {thirdCourse,walkingPosition} from './third-course.js?v=13.11.0';
-import {seatIsland} from './obstacles.js?v=13.11.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.11.0';
+import {segmentedFinale} from './finale-patterns.js?v=13.12.0';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=13.12.0';
+import {thirdCourse,walkingPosition} from './third-course.js?v=13.12.0';
+import {seatIsland} from './obstacles.js?v=13.12.0';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoCourse, levelTwoResult} from './level-two.js?v=13.12.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
@@ -67,8 +68,7 @@ function beatOffsets(count, spacing, rhythm) {
 export function chapterCourse(level, seed) {
   const variant = Math.max(0, LEVEL_TWO_SEEDS.indexOf(seed));
   if(level===3){
-    const finale=levelTwoCourse(seed).targets.filter(target=>target.finale)
-      .map(target=>({...target,id:'l3-'+target.id}));
+    const finale=segmentedFinale(seed,3,TUNING.startZ);
     return thirdCourse(seed,variant,finale);
   }
   const side = variant === 1 ? -1 : 1;
@@ -138,7 +138,7 @@ export function chapterCourse(level, seed) {
   }
 
   const boost = CHAPTER[level].boost;
-  const finale = levelTwoCourse(seed).targets.filter(target => target.finale).map(target => {
+  const finale = levelTwoCourse(seed,false,{classicFinale:true}).targets.filter(target => target.finale).map(target => {
     const d = target.d + boost - LEVEL.finaleStart;
     return {...target, id:'l'+level+'-'+target.id, d, z:TUNING.startZ-d};
   });
@@ -155,7 +155,7 @@ export function chapterCourse(level, seed) {
 
 export function stageHint(level, distance) {
   if (level === 3 && distance > 23 && distance < 40) return '队伍在横穿 · 看准前进方向';
-  if (level === 3 && distance > 81 && distance < 107) return '两股队伍错开经过 · 留出换边时间';
+  if (level === 3 && distance > 71 && distance < 111) return '留意不同走向 · 给下一簇留出换边时间';
   if (level === 4 && distance > 17 && distance < 47) return '前方缓坡 · 继续左右走位';
   if (level === 4 && distance >= 47 && distance < 65) return '出坡前选一侧 · 两边都有目标';
   if (level === 5 && distance > 88 && distance < 116) return '边缘一掌，还是保住下一段？';

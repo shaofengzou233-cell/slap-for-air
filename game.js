@@ -1,19 +1,20 @@
-import {Chase} from './chase.js?v=13.11.0';
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.11.0';
-import {sweptHand} from './contact.js?v=13.11.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=13.11.0';
-import {World,T} from './world.js?v=13.11.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.11.0';
-import {CHEER_WAV} from './cheer-sample.js?v=13.11.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.11.0';
-import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.11.0';
-import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=13.11.0';
-import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,stageHint} from './chapter.js?v=13.11.0';
-import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=13.11.0';
-import {setChapterTerrain} from './chapter-terrain.js?v=13.11.0';
+import {Chase} from './chase.js?v=13.12.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=13.12.0';
+import {sweptHand} from './contact.js?v=13.12.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=13.12.0';
+import {World,T} from './world.js?v=13.12.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=13.12.0';
+import {CHEER_WAV} from './cheer-sample.js?v=13.12.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=13.12.0';
+import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=13.12.0';
+import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=13.12.0';
+import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,stageHint} from './chapter.js?v=13.12.0';
+import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=13.12.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=13.12.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
-const figureCapacity=Math.max(course(false,1).targets.length,...LEVEL_TWO_SEEDS.flatMap(seed=>[
+// Eight encounters of at most thirteen targets, plus eighteen approach targets and twenty-eight finale targets.
+const figureCapacity=Math.max(150,course(false,1).targets.length,...LEVEL_TWO_SEEDS.flatMap(seed=>[
  levelTwoCourse(seed).targets.length,...[3,4,5].map(stage=>chapterCourse(stage,seed).targets.length),
 ]));
 const dome=new DomeEnding(world,figureCapacity);
@@ -33,7 +34,7 @@ let level=directLevel;
 let previewTwo=level===2&&query.get('devSlice')==='1';
 const seeds=Object.fromEntries(levelButtons.map((_,i)=>{
  const number=i+1;
- return [number,number===1?(level===1?requestedSeed??freshSeed():freshSeed()):
+ return [number,(number===1||number===3)?(level===number?requestedSeed??(number===3?17:freshSeed()):number===3?17:freshSeed()):
   level===number&&LEVEL_TWO_SEEDS.includes(requestedSeed)?requestedSeed:LEVEL_TWO_SEEDS[0]];
 }));
 let boostTuning=TUNING.boost, finaleStart=LEVEL.finaleStart, starting=false, chapterSave=Promise.resolve();
@@ -43,7 +44,7 @@ const starNames=['一星','二星','三星'];
 const starTicks=[...$('#star-meter').querySelectorAll('span')];
 let starGates=CHAPTER[2].gates,maxStarScore=starGates.at(-1);
 const round=new Round(),leverage=new Leverage();let layout,player={x:0,z:TUNING.startZ},steerX=0,sources=[],background=[],routeIndex=0,backgroundIndex=0,swings=[null,null],drag=null,keys=new Set(),lastInput=-10;
-let time=0,last=performance.now(),endAge=0,fromPause='playing',heroLean=0,firstHit=null,events=[],frameTimes=[],maxActors=0,maxDraws=0,maxSources=0,strikeSide=1,boostAt=null,stridePhase,ready=0;
+let time=0,last=performance.now(),endAge=0,fromPause='playing',firstHit=null,events=[],frameTimes=[],maxActors=0,maxDraws=0,maxSources=0,strikeSide=1,boostAt=null,stridePhase,ready=0;
 const fallPivot=new T.Vector3();
 let previousHands=null, previousTorsos=new Map();
 let muted=store.get('air-muted')==='1',audio=null,noiseBuffer=null,crowdBuffer=null,toastTimer=0;
@@ -239,7 +240,7 @@ dome.prepare(finishZ,layout.targets.at(-1)?.corridorX??layout.targets.at(-1)?.x?
 world.lookBackSign.position.set(-.8,3.85,finishZ+18.5);
 world.setObstacles(layout.obstacles??[]);
 world.setEndingBay(finishZ);
-player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;heroLean=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-exitDistance-14.7;chase=level===2&&!short||layout.pursuit?new Chase(world,layout,seed,events,layout.pursuit):null;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
+player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-exitDistance-14.7;chase=level===2&&!short||layout.pursuit?new Chase(world,layout,seed,events,layout.pursuit,level>=4):null;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
 function updateUrl(){
  const url=new URL(location.href);
  url.searchParams.set('seed',seed);
@@ -428,7 +429,7 @@ for(const [i, button] of levelButtons.entries())button.onclick=()=>selectLevel(i
 $('#start').onclick=start;
 $('#again').onclick=start;
 $('#new-round').onclick=()=>{
- seed=level===1?freshSeed():LEVEL_TWO_SEEDS[(LEVEL_TWO_SEEDS.indexOf(seed)+1)%LEVEL_TWO_SEEDS.length];
+ seed=level===1||level===3?freshSeed():LEVEL_TWO_SEEDS[(LEVEL_TWO_SEEDS.indexOf(seed)+1)%LEVEL_TWO_SEEDS.length];
  start();
 };
 $('#restart').onclick=start;$('#back-home').onclick=home;$('#quit').onclick=home;$('#pause').onclick=pause;$('#resume').onclick=resume;$('#segment').onchange=home;$('#mechanism').onchange=home;
@@ -508,7 +509,7 @@ function attackStep(dt,run,poseTime,previousPlayer){
   return;
  }
 
- world.hero.pose(poseTime,{run,stridePhase,lean:-heroLean,ready,swings});
+ world.hero.pose(poseTime,{run,stridePhase,ready,swings});
  const eligible=[0,1].map(i=>ready>.72||!!swings[i]);
  const hands=eligible.map((enabled,i)=>enabled?world.hero.handVolumes(i===0?-1:1):null);
  const torsos=new Map(candidates.map(source=>[source.id,source.actor.torsoVolumes()]));
@@ -645,7 +646,9 @@ function updateHUD(){
   }
   if(!short&&round.distance>finaleStart-8){
    const next=layout.targets.find(target=>target.finale&&target.d>round.distance-.3);
-   if(next)note=['短双排 · 对准中间','斜双排 · 跟着通道横移','密集双排 · 对准中间'][next.group];
+   if(next)note=next.style?(
+    next.style==='diagonal'?'顺着斜排走位':'看准下一簇再切入'
+   ):['短双排 · 对准中间','斜双排 · 跟着通道横移','密集双排 · 对准中间'][next.group];
   }
   if(level>2)note=stageHint(level,round.distance)||note;
   if(round.elapsed<2.6)note=CHAPTER[level].hint+' · '+starGates[0]+' 分即可通关';
@@ -692,7 +695,6 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    actualSpeed=step?(previousPlayer.z-player.z)/step:0;
    round.elapsed+=step;
    round.distance=Math.min(exitDistance,TUNING.startZ-player.z);
-   heroLean=step?(player.x-previousPlayer.x)/TUNING.lateralSpeed/step:0;
    const progress=boostProgress(round.distance,short,boost);
    if(!short&&boostAt===null&&round.distance>=finaleStart){
     boostAt=round.elapsed;
@@ -719,7 +721,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
   if(round.distance>exitDistance-21)dome.showJar();
   if(round.distance>exitDistance-13)dome.fillSpectators();
   if(boostAt!==null)world.lightBoost(Math.max(0,1-(round.elapsed-boostAt)/boost.cueTime));
-  world.hero.pose(time,{run,stridePhase,groundedStride:true,lean:-heroLean+(chase?.slip?Math.sin(chase.slip*15)*.48:0),ready,swings});
+  world.hero.pose(time,{run,stridePhase,groundedStride:true,lean:chase?.slip?Math.sin(chase.slip*15)*.48:0,ready,swings});
   updatePeople(dt);chase?.pose(time);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
  }else if(round.state==='home'){updatePeople(dt);world.hero.pose(time);}else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'&&!chase?.caught){animateEnding(Math.min(elapsed,.05));}
  world.cutaway(player.z);
