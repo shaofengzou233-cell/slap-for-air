@@ -1,23 +1,23 @@
-import {LAST_STAGE,JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=15.0.0';
-import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=15.0.0';
-import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=15.0.0';
-import {Chase} from './chase.js?v=15.0.0';
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=15.0.0';
-import {sweptHand} from './contact.js?v=15.0.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=15.0.0';
-import {World,T} from './world.js?v=15.0.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=15.0.0';
-import {CHEER_WAV} from './cheer-sample.js?v=15.0.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=15.0.0';
-import {blocksPalm,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=15.0.0';
-import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=15.0.0';
-import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=15.0.0';
-import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=15.0.0';
-import {setChapterTerrain} from './chapter-terrain.js?v=15.0.0';
+import {LAST_STAGE,JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=15.1.0';
+import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=15.1.0';
+import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=15.1.0';
+import {Chase} from './chase.js?v=15.1.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=15.1.0';
+import {sweptHand} from './contact.js?v=15.1.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=15.1.0';
+import {World,T} from './world.js?v=15.1.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=15.1.0';
+import {CHEER_WAV} from './cheer-sample.js?v=15.1.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=15.1.0';
+import {blocksPalm,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=15.1.0';
+import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=15.1.0';
+import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=15.1.0';
+import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=15.1.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=15.1.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 // Eight encounters of at most thirteen targets, plus eighteen approach targets and twenty-eight finale targets.
-const figureCapacity=Math.max(180,course(false,1).targets.length,...LEVEL_TWO_SEEDS.flatMap(seed=>[
+const figureCapacity=Math.max(285,course(false,1).targets.length,...LEVEL_TWO_SEEDS.flatMap(seed=>[
  levelTwoCourse(seed).targets.length,...[3,4,5].map(stage=>chapterCourse(stage,seed).targets.length),
 ]));
 const dome=new DomeEnding(world,figureCapacity);
@@ -246,8 +246,9 @@ const finishZ=TUNING.startZ-exitDistance;
 dome.prepare(finishZ,layout.targets.at(-1)?.corridorX??layout.targets.at(-1)?.x??0);
 world.lookBackSign.position.set(-.8,3.85,finishZ+18.5);
 world.setObstacles(layout.obstacles??[]);
+if(level>=6)world.extendStation(finishZ);
 world.setEndingBay(finishZ);
-player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-exitDistance-14.7;chase=level===2&&!short||layout.pursuit?new Chase(world,layout,seed,events,layout.pursuit):null;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
+player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.position.z=TUNING.startZ-exitDistance-14.7;chase=level===2&&!short||layout.pursuit?new Chase(world,layout,seed,events,layout.pursuit,level,()=>tone(215,.065,.046,82)):null;fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
 function updateUrl(){
  const url=new URL(location.href);
  url.searchParams.set('seed',seed);
@@ -486,7 +487,7 @@ function findTarget(side){
  let best=null;
  for(const source of sources){
   if(player.z-source.z<.72||targetSide(source)!==side||!canReach(player,source)||
-   ((layout.ramp||layout.jump)&&Math.abs(groundAt(player.z)+heightInAir()-source.actor.root.position.y)>.42)||blocksPalm(player,source,chase?.obstacles??layout.obstacles??[]))continue;
+   (layout.ramp&&Math.abs(groundAt(player.z)-source.actor.root.position.y)>.42)||blocksPalm(player,source,chase?.obstacles??layout.obstacles??[]))continue;
   if(!best||source.z>best.z)best=source;
  }
  return best;
@@ -510,7 +511,7 @@ function landHit(source,side,attack,contact,palms){
   hand:side<0?'left':'right',throwSide:side,time:round.elapsed,
   palmGap:world.hero.palmPosition(-side).distanceTo(point(source)),
   contact:{part:contact.part,body:contact.body,fraction:contact.fraction,point:contact.point.toArray(),
-   mode:attack?'swing':'edge'},palms,playerX:player.x,finale:source.finale,smokingBeforeHit:true,...(source.walk?.kind==='linear'?{movingTarget:{x:source.x,z:source.z}}:{})});
+   mode:attack?'swing':'edge'},palms,playerX:player.x,...(layout.jump?{airHeight:heightInAir(),jumpPhase:jumpPose()?.jumpProgress}:{}),finale:source.finale,smokingBeforeHit:true,...(source.walk?.kind==='linear'?{movingTarget:{x:source.x,z:source.z}}:{})});
 }
 
 function beginSwing(target,side,dt){
@@ -541,14 +542,16 @@ function attackStep(dt,run,poseTime,previousPlayer){
  }
 
  const candidates=sources.filter(s=>s.active&&Math.abs(s.x-player.x)<2.65&&Math.abs(s.z-player.z)<2.55
-  &&(!(layout.ramp||layout.jump)||Math.abs(groundAt(player.z)+heightInAir()-s.actor.root.position.y)<.83));
+  &&(!layout.ramp||Math.abs(groundAt(player.z)-s.actor.root.position.y)<.83));
  if(!candidates.length){
   previousHands=null;
   previousTorsos.clear();
   return;
  }
 
- world.hero.pose(poseTime,{run,stridePhase,ready,swings});
+ const leap=jumpPose();
+ world.hero.pose(poseTime,{run,stridePhase,ready,swings,
+  ...(leap?{groundedStride:true,lean:chase?.slip?Math.sin(chase.slip*15)*.48:0,...leap}:null)});
  const eligible=[0,1].map(i=>ready>.72||!!swings[i]);
  const hands=eligible.map((enabled,i)=>enabled?world.hero.handVolumes(i===0?-1:1):null);
  const torsos=new Map(candidates.map(source=>[source.id,source.actor.torsoVolumes()]));
@@ -560,7 +563,7 @@ function attackStep(dt,run,poseTime,previousPlayer){
    const torso=torsos.get(source.id);
    const contact=sweptHand(oldHand,hand,previousTorsos.get(source.id)??torso,torso);
    if(!contact)continue;
-   if(layout.courseObstacles?.some(item=>item.height>heightInAir()+.58&&
+   if(layout.courseObstacles?.some(item=>item.height>=contact.point.y-.10&&
     blocksPalm(player,source,[obstacleAt(item,round.elapsed)])))continue;
    if(layout.obstacles?.length){
     const from={x:T.MathUtils.lerp(previousPlayer.x,player.x,contact.fraction),
@@ -661,10 +664,15 @@ function updatePeople(dt){
  for(const b of [...background]){if(!b.ending)b.actor.pose(time,{activity:b.type==='chat'?'chat':'',sit:b.type==='bench'?1:0});if(TUNING.startZ-b.d>player.z+TUNING.retainBehind&&round.state==='playing'){world.removeActor(b.actor);background.splice(background.indexOf(b),1);}}
 }
 const followRunCamera={height:12.55,back:8.05,lookAhead:2.05};
-let actualSpeed=0,activeDash=null,jumpAt=-Infinity,courseContact=null;
+let actualSpeed=0,activeDash=null,jumpAt=-Infinity,jumpLead=1,courseContact=null;
+const jumpPose=()=>{
+ const jumpProgress=(round.elapsed-jumpAt)/JUMP.seconds;
+ return layout.jump&&jumpProgress<=1.13?{jumpProgress,jumpLead,jumpOffset:heightInAir()}:null;
+};
 const heightInAir=(t=round.elapsed)=>jumpHeight(t-jumpAt);
 function startJump(){
  if(round.state!=='playing'||!layout.jump||round.elapsed-jumpAt<JUMP.seconds||groundAt(player.z)>.08)return;
+ jumpLead=Math.sin(stridePhase??time*14)<0?-1:1;
  jumpAt=round.elapsed;
  events.push({kind:'jump-start',time:jumpAt,distance:round.distance,x:player.x});
 }
@@ -804,10 +812,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
   if(round.distance>exitDistance-21)dome.showJar();
   if(round.distance>exitDistance-13)dome.fillSpectators();
   if(boostAt!==null)world.lightBoost(Math.max(0,1-(round.elapsed-boostAt)/boost.cueTime));
-  world.hero.pose(time,{run,stridePhase,groundedStride:true,lean:chase?.slip?Math.sin(chase.slip*15)*.48:0,ready,swings});
-  if(heightInAir()){
-   for(const leg of world.hero.legs){leg.hip.rotation.x=-.42;leg.knee.rotation.x=.74;}
-  }
+  world.hero.pose(time,{run,stridePhase,groundedStride:true,lean:chase?.slip?Math.sin(chase.slip*15)*.48:0,ready,swings,...jumpPose()});
   poseCourseObjects(world,round.elapsed,player.z);
   updatePeople(dt);chase?.pose(time);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
  }else if(round.state==='home'){updatePeople(dt);world.hero.pose(time);}else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'&&!chase?.caught){animateEnding(Math.min(elapsed,.05));}

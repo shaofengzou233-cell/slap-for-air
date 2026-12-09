@@ -94,6 +94,13 @@ export function slidePastCourse(from,to,obstacles,at,before,after,foot=0){
   if(foot>=item.height||Math.max(from.z,position.z)<item.z-item.halfZ-RUNNER_RADIUS||
      Math.min(from.z,position.z)>item.z+item.halfZ+RUNNER_RADIUS)continue;
   const start=at(item,before),end=at(item,after),shift=end.x-start.x;
+  if(binClearance(from,start)<RUNNER_RADIUS-3e-5){
+   // Landing early can place the runner within the expanded footprint. Preserve
+   // their sideways input so they can step off the box without moving through it.
+   position={x:position.x+shift,z:from.z};
+   touched??=item;
+   continue;
+  }
   const relative=slidePastBins(from,{x:position.x-shift,z:position.z},[start]);
   if(!relative.touched)continue;
   const resolved={x:relative.position.x+shift,z:relative.position.z};

@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=15.0.0';
-import {TUNING} from './pace-config.js?v=15.0.0';
-import {floorTop} from './cover-fit.js?v=15.0.0';
+import {makeHeroSurface} from './hero-surface.js?v=15.1.0';
+import {TUNING} from './pace-config.js?v=15.1.0';
+import {floorTop} from './cover-fit.js?v=15.1.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -293,7 +293,24 @@ export class Actor{
     leg.hip.position.x*sinRoll-sole)/cosRoll;
   }
  }
- pose(time,{run=0,stridePhase,groundedStride=false,lean=0,ready=0,swings=[],affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
+ poseJump(progress,lead){
+  const smooth=T.MathUtils.smoothstep;
+  const rising=smooth(progress,0,.18),land=smooth(progress,.66,1);
+  const airborne=rising*(1-land),recoil=Math.sin(Math.PI*smooth(progress,.91,1.13));
+  this.body.rotation.x+=.57*airborne+.14*recoil;
+  this.head.rotation.x-=.19*airborne;
+  this.rig.position.z=.20*airborne;
+  this.rig.position.y-=.106*recoil;
+  for(const leg of this.legs){
+   const forward=leg.side===lead;
+   const hip=(forward?-1.18:1.32)*airborne+(forward?-.36:.30)*land*(1-smooth(progress,1,1.13));
+   const knee=(forward?.58:.79)*airborne+.55*recoil;
+   leg.hip.rotation.x=T.MathUtils.lerp(leg.hip.rotation.x,hip,Math.max(rising*(1-smooth(progress,1,1.13)),recoil));
+   leg.hip.rotation.z=leg.side*.18*airborne;
+   leg.knee.rotation.x=T.MathUtils.lerp(leg.knee.rotation.x,knee,Math.max(rising*(1-smooth(progress,1,1.13)),recoil));
+  }
+ }
+ pose(time,{run=0,stridePhase,groundedStride=false,lean=0,ready=0,swings=[],jumpProgress=-1,jumpLead=1,jumpOffset=0,affected=false,recover=0,activity='',thank=0,hitAge=-1,hitSide=1,heavy=false,sit=0,staff=0}={}){
   const phase=stridePhase??time*(run>1.1?17:14);
   const walk=Math.sin(phase)*Math.min(1,run);
   const pitch=stridePhase===undefined?(run>1.1?.19:run*.115):.115+.075*(run-1)/TUNING.boost.runEffort;
@@ -321,7 +338,8 @@ export class Actor{
    if(sit>0){this.body.position.y-=.33*sit;for(const leg of this.legs){leg.hip.position.y=.85-.33*sit;leg.hip.rotation.x=-Math.PI/2*sit;leg.knee.rotation.x=Math.PI/2*sit;}}
   }
   if(staff){this.arms[0].shoulder.rotation.set(-.7,0,.75);this.arms[0].elbow.rotation.x=-.5;this.arms[1].shoulder.rotation.set(-1.15,0,-.25);this.arms[1].elbow.rotation.x=-.5;this.head.rotation.x=.05*Math.sin(time*2);}
-  if(this.hero&&(ready>0||swings.some(Boolean)))this.posePalms(ready,swings);
+  if(this.hero&&jumpProgress>=0&&jumpProgress<1.13)this.poseJump(jumpProgress,jumpLead);
+  if(this.hero&&(ready>0||swings.some(Boolean)))this.posePalms(ready,swings,jumpOffset);
   if(hitAge>=0){const k=hitAge<.07?Math.sin(hitAge/.07*Math.PI/2):Math.exp(-(hitAge-.07)*3.3),bodyK=T.MathUtils.smoothstep(hitAge,0,.11)*k;this.body.scale.set(1+bodyK*.10,1-bodyK*.10,1);this.head.rotation.z=-hitSide*k*(heavy?.47:.26);this.head.rotation.y=hitSide*k*.28;this.body.rotation.z=-hitSide*bodyK*(heavy?.38:.19);this.body.rotation.x=-bodyK*.13;for(const arm of this.arms){arm.shoulder.rotation.z=arm.side*(.2+bodyK*.8);arm.elbow.rotation.x=-.4;}for(const leg of this.legs){leg.hip.rotation.x=hitAge>.105?Math.sin(hitAge*9)*.35:0;}}
  }
  gripDome(time,grips,weight,run=0,lift=1){
@@ -338,7 +356,7 @@ export class Actor{
    arm.wrist.rotation.x=-.62;
   }
  }
- posePalms(ready,swings){
+ posePalms(ready,swings,jumpOffset=0){
   this.root.updateMatrixWorld(true);
   const relaxed=this.arms.map(arm=>({
    position:arm.wrist.getWorldPosition(new T.Vector3()),
@@ -357,7 +375,7 @@ export class Actor{
    const length=(arm.upper+arm.lower)*this.root.scale.x;
    const spreadYaw=-.08;
    let yaw=spreadYaw, wristLength=length*.994, lift=ready, height=0;
-   let fingerYaw=spreadYaw;
+   let fingerYaw=spreadYaw,fingerDrop=0;
 
    if(attack){
     const target=attack.contact??attack.targetPoint;
@@ -371,7 +389,8 @@ export class Actor{
     const cosine=(distance**2+palmLength**2-extended**2)/(2*distance*palmLength);
     const across=Math.acos(T.MathUtils.clamp(cosine,Math.cos(2.38),Math.cos(.46)));
     const contactFingers=bear-across;
-    const contactRotation=this.flatHand(side,contactFingers);
+    const drop=jumpOffset?T.MathUtils.clamp(-relative.y*.62,0,.62):0;
+    const contactRotation=this.flatHand(side,contactFingers,drop);
     const offset=new T.Vector3(0,-.18,.04).multiplyScalar(arm.hand.scale.y*this.root.scale.x)
      .applyQuaternion(contactRotation);
     const contactWrist=relative.sub(offset);
@@ -381,28 +400,30 @@ export class Actor{
     const release=T.MathUtils.smoothstep(attack.age,attack.impact+.013,attack.duration);
     const finish=T.MathUtils.smoothstep(attack.age,attack.impact,attack.impact+.032);
     yaw=T.MathUtils.lerp(T.MathUtils.lerp(windYaw,strikeYaw,swing)+.22*finish,spreadYaw,release);
-    height=T.MathUtils.clamp(contactWrist.y,-.09,.09)*swing*(1-release);
+    height=T.MathUtils.clamp(contactWrist.y,jumpOffset?-length*.83:-.09,.09)*swing*(1-release);
+    fingerDrop=drop*swing*(1-release);
     wristLength=T.MathUtils.lerp(wristLength,
      T.MathUtils.clamp(contactWrist.length(),length*.982,length*.998),swing*(1-release));
     fingerYaw=T.MathUtils.lerp(T.MathUtils.lerp(spreadYaw,contactFingers,swing)+.19*finish,spreadYaw,release);
     lift=1-(1-ready)*release;
    }
 
-   const axis=new T.Vector3(side*Math.cos(yaw),height/wristLength,-Math.sin(yaw));
+   const pitch=jumpOffset?Math.sqrt(1-Math.min(1,(height/wristLength)**2)):1;
+   const axis=new T.Vector3(side*Math.cos(yaw)*pitch,height/wristLength,-Math.sin(yaw)*pitch);
    const restLength=restVector.length();
    const extend=T.MathUtils.smoothstep(lift,0,.26);
    const raisedWrist=restVector.normalize().lerp(axis.normalize(),lift).normalize()
     .multiplyScalar(T.MathUtils.lerp(restLength,wristLength,extend)).add(shoulder);
    this.solveArm(arm,this.body.worldToLocal(raisedWrist));
    arm.elbow.updateWorldMatrix(true,false);
-   const orientation=this.flatHand(side,fingerYaw).slerp(relaxed[index].rotation,1-lift);
+   const orientation=this.flatHand(side,fingerYaw,fingerDrop).slerp(relaxed[index].rotation,1-lift);
    arm.wrist.quaternion.copy(arm.elbow.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation));
   }
  }
 
- flatHand(side,yaw){
+ flatHand(side,yaw,drop=0){
   // The fingers and palm sit across the movement plane, open toward the camera.
-  const finger=new T.Vector3(side*Math.cos(yaw),.025,-Math.sin(yaw)).normalize();
+  const finger=new T.Vector3(side*Math.cos(yaw),.025-drop,-Math.sin(yaw)).normalize();
   const localY=finger.clone().negate();
   const localX=new T.Vector3().crossVectors(localY,new T.Vector3(0,.96,.28)).normalize();
   const localZ=new T.Vector3().crossVectors(localX,localY);

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.r170.min.js';
-import {floorTop,fitCircle} from './cover-fit.js?v=15.0.0';
+import {floorTop,fitCircle} from './cover-fit.js?v=15.1.0';
 
 const step=.81;
 const slots=[];
@@ -9,6 +9,12 @@ for(let row=-7;row<=7;row++){
  }
 }
 slots.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));
+const overflow=[];
+for(let row=-11;row<=11;row++)for(let column=-11;column<=11;column++){
+ if(Math.abs(row)<=7&&Math.abs(column)<=7)continue;
+ overflow.push({x:(column+(row%2===0?0:.5))*step,z:row*step*Math.sqrt(3)/2});
+}
+slots.push(...overflow.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)));
 const tint={skin:'#e4b084',shoe:'#465465',pants:'#67747e'};
 const coats=['#dca33c','#b46353','#cb8750'];
 const pieces=[

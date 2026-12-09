@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
 export { T };
-import {Actor} from './actors.js?v=15.0.0';
-import {TUNING,LEVEL} from './pace-config.js?v=15.0.0';
+import {Actor} from './actors.js?v=15.1.0';
+import {TUNING,LEVEL} from './pace-config.js?v=15.1.0';
 const mats=new Map(),boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,16,10),cylGeo=new T.CylinderGeometry(1,1,1,12);
 const coloredMaterial=new T.MeshLambertMaterial({vertexColors:true});
 export function mat(color){if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));return mats.get(color);}
@@ -99,13 +99,16 @@ export class World{
    box(canopy,0,6.9,z-3,3.2,.08,6.1,'#c0ced8');for(const x of [-4.3,-1.7,1.7,4.3])box(canopy,x,6.48,z-3,.065,.10,6.1,'#899ba9');
   }
   mergeColored(segment);mergeColored(canopy);
+  this.stationTail=[];
   for(let i=-1;i<17;i++){
    const s=segment.clone(true);s.position.z=-i*24;this.stage.add(s);
    const r=canopy.clone(true);r.position.z=-i*24;this.roof.add(r);
+   if(i===16)this.stationTemplate={segment:s,canopy:r,posts:[]};
    for(const z of [-2,-14]){
     const post=support.clone(true);
     post.position.set(-6.075,0,s.position.z+z);
     this.stage.add(post);this.supports.push(post);
+    if(i===16)this.stationTemplate.posts.push(post);
    }
   }
   for(let i=0;i<15;i++){
@@ -137,6 +140,23 @@ export class World{
   const scenery=new T.Group();for(let i=0;i<18;i++){ball(scenery,-17-(i%3)*3,1.6+(i%4)*.5,-i*12,3,2.8,4,'#819b9c');}mergeColored(scenery);this.stage.add(scenery);
  }
  widenPlatform(){const cache=new Map(),wide=x=>Math.abs(x)<=5.6?x*1.5:x+Math.sign(x)*2.8;for(const root of [this.stage,this.roof])root.traverse(m=>{if(!m.isMesh)return;if(m.geometry.attributes.color){if(!cache.has(m.geometry)){const g=m.geometry.clone(),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setX(i,wide(p.getX(i)));p.needsUpdate=true;g.computeBoundingSphere();cache.set(m.geometry,g);}m.geometry=cache.get(m.geometry);}else m.position.x=wide(m.position.x);});}
+ extendStation(exitZ){
+  const last=Math.max(16,Math.ceil((-exitZ+23)/24)-1);
+  const template=this.stationTemplate;
+  for(let i=17;i<=last;i++){
+   const n=i-17;
+   if(this.stationTail[n])continue;
+   const segment=template.segment.clone(true),roof=template.canopy.clone(true);
+   const offset=-(i-16)*24;
+   segment.position.z+=offset;roof.position.z+=offset;
+   const posts=template.posts.map(post=>{
+    const clone=post.clone(true);clone.position.z+=offset;this.supports.push(clone);
+    return clone;
+   });
+   this.stationTail[n]={segment,roof,posts};
+   this.stage.add(segment,...posts);this.roof.add(roof);
+  }
+ }
  setEndingBay(exitZ){
   // A long-span canopy gives the finishing bay a clear floor for the glass.
   for(const post of this.supports){

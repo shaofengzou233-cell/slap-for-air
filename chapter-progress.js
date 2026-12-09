@@ -1,4 +1,4 @@
-import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=15.0.0';
+import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=15.1.0';
 
 export const CHAPTER_KEY = 'air-chapter-one-v1';
 const LEGACY_KEY = 'air-level-two-short-bench-v4';
@@ -82,7 +82,10 @@ export function saveChapterResult(level, score, test) {
     }
     if (level > 2) {
       const previous = chapter.records[level];
-      if (!previous || score.hits > previous.hits) chapter.records[level] = score;
+      if (!previous || score.hits > previous.hits) {
+        chapter.records[level] = previous?.stars > score.stars
+          ? {...score, stars:previous.stars} : score;
+      }
     }
     return true;
   });

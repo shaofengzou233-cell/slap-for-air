@@ -1,12 +1,12 @@
 // Independent randomness keeps existing approach sections and their actor poses reproducible.
-export function segmentedFinale(seed,level,startZ){
+export function segmentedFinale(seed,level,startZ,extended=false){
  let value=(seed^Math.imul(level,0x9e3779b1))>>>0;
  const random=()=>((value=(Math.imul(value,1664525)+1013904223)>>>0)/4294967296);
  const pick=list=>list[Math.floor(random()*list.length)];
  const between=(low,high)=>low+(high-low)*random();
  const shuffled=list=>[...list].sort((a,b)=>a.order-b.order);
  const four=random()<.45;
- const sizes=level===1?(four?[2,3,3,4]:[3,4,5]):(four?[3,3,4,4]:[4,5,5]);
+ const sizes=extended?(four?[7,8,8,8]:[10,11,11]):level===1?(four?[2,3,3,4]:[3,4,5]):(four?[3,3,4,4]:[4,5,5]);
  const lanes=shuffled([-3.08,-.88,1.12,3.04].map(x=>({x,order:random()})));
  const counts=shuffled(sizes.map(n=>({n,order:random()}))).map(o=>o.n);
  const styles=shuffled(['paired','diagonal','staggered','shifting'].map(style=>({style,order:random()})));
@@ -33,7 +33,7 @@ export function segmentedFinale(seed,level,startZ){
      pose:Math.floor(random()*3),fall:Math.floor(random()*3),phase:random()*3});
     last=Math.max(last,d);
    }
-   if(i<count-1)depth+=level===1?between(2.84,3.43):between(2.42,2.93);
+   if(i<count-1)depth+=extended?between(2.54,2.95):level===1?between(2.84,3.43):between(2.42,2.93);
   }
   depth=last+(level===1?between(6.65,9.2):between(7.55,10.20));
  }
