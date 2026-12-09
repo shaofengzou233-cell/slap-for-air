@@ -1,7 +1,8 @@
-import {World, T} from './world.js?v=14.0.0';
+import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=14.1.0';
+import {World, T} from './world.js?v=14.1.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=14.0.0';
+import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=14.1.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');
@@ -14,7 +15,8 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const query = new URLSearchParams(location.search);
 const bonusRequested = query.get('bonus') === '1';
 const initialChapter = bonusRequested ? readChapter() : null;
-const official = bonusRequested && hasBonus(initialChapter);
+const previousReward=initialChapter?.skinClaims[STAR_DOME_REWARD];
+const official=bonusRequested&&hasBonus(initialChapter);
 let rewardGranted = false;
 const debug = query.has('seed') || query.has('inspect');
 const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -23,7 +25,7 @@ if (bonusRequested) {
   byId('return-link').textContent = '‹ 返回第一章';
   byId('return-link').href = './?level=5';
 }
-if (official) byId('mode-label').textContent = '清风东站 · 第五关奖励';
+if (official||previousReward) byId('mode-label').textContent = '清风东站 · 第五关奖励';
 
 const world = new World(byId('station'));
 const camera = new T.OrthographicCamera();
@@ -217,9 +219,9 @@ function reset() {
   pad.disabled = false;
   pad.textContent = '按住拖动 · 松手扣下';
   delete pad.dataset.held;
-  hint.textContent = official ? '完成扣罩，即可领取本章的大手套。'
-    : initialChapter?.bonusClaimed ? '本章奖励已领取，可以继续独立试玩。'
-    : '圆圈会变大变小，看准再松手。';
+  hint.textContent = official ? '完成扣罩，保底一款手套外观。' : '圆圈会变大变小，看准再松手。';
+  const [,advanced,high]=REWARD_NODES[STAR_DOME_REWARD].tiers;
+  byId('tier-rules').textContent='0–'+(advanced.at-1)+' 人基础 · '+advanced.at+'–'+(high.at-1)+' 人进阶 · '+high.at+' 人起高分';
   for (const cloud of world.smokePool) cloud.life = 0;
   crowdPositions(plan, 0, positions);
   for (const [index, source] of actors.entries()) {
@@ -312,23 +314,36 @@ function land() {
   playLanding();
 }
 
+function displayReward(record){
+  byId('reward-wardrobe').textContent='我的手套';
+  byId('reward-wardrobe').href='./gloves.html?collection=1';
+  byId('caught').textContent=record.hits;
+  byId('reward').querySelector('b').textContent=record.skin?GLOVE_NAMES[record.skin]:'首批手套已集齐';
+  byId('reward-note').textContent=record.tier+'档 · '+(record.skin?'已收藏':'已发放增益')+
+    (record.boost?' · 大手套增益 +1':'');
+  world.hero.setCosmeticGlove(record.skin);
+  world.hero.pose(0,{ready:1});
+  redraw=true;
+}
+
 function showResult() {
   byId('caught').textContent = caught.length;
   controls.hidden = true;
   result.hidden = false;
-  byId('reward').hidden = !official && !caught.length;
-  if (!official) return;
-  byId('reward-note').textContent = '正在领取';
+  byId('reward').hidden=false;
+  if (!official) {
+    byId('reward').querySelector('b').textContent=rewardTier(STAR_DOME_REWARD,caught.length).label+'档';
+    byId('reward-note').textContent='独立试玩 · 不发放收藏';
+    return;
+  }
+  byId('reward').querySelector('b').textContent='手套奖励';
+  byId('reward-note').textContent = '正在保存';
   byId('retry').hidden = true;
   byId('shuffle').hidden = true;
-  void claimBonus().then(granted => {
-    rewardGranted = granted;
-    const note = byId('reward-note');
-    if (granted) note.textContent = '已入背包 · 可在开局前选用';
-    else {
-      byId('reward').querySelector('b').textContent = '大手套';
-      note.textContent = readChapter().bonusClaimed ? '本章奖励已领取' : '本次保存失败，返回选关后可重试';
-    }
+  void claimBonus(caught.length).then(record => {
+    rewardGranted=Boolean(record);
+    if(record)displayReward(record);
+    else byId('reward-note').textContent='本次保存失败，返回选关后可重试';
     byId('finish-chapter').hidden = false;
   });
 }
@@ -447,4 +462,12 @@ addEventListener('resize', aimView);
 updateSoundButton();
 aimView();
 reset();
+if(previousReward){
+ state='result';
+ controls.hidden=true;result.hidden=false;
+ byId('caught').textContent=previousReward.hits;
+ byId('retry').hidden=true;byId('shuffle').hidden=true;
+ byId('finish-chapter').hidden=false;
+ displayReward(previousReward);
+}
 requestAnimationFrame(frame);

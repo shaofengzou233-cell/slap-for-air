@@ -6,7 +6,7 @@
  <meta name="theme-color" content="#193b4a">
  <title>快速扣罩 · 这一巴掌，为了空气</title>
  <link rel="icon" href="./icon.svg" type="image/svg+xml">
- <link rel="stylesheet" href="./quick-dome.css?v=1.2">
+ <link rel="stylesheet" href="./quick-dome.css?v=1.3">
 </head>
 <body>
  <div id="station" aria-hidden="true"></div>
@@ -22,16 +22,18 @@
   <section id="controls" class="panel" aria-label="罩子控制">
    <div class="control-caption">
     <p id="hint" aria-live="polite">圆圈会变大变小，看准再松手。</p>
+    <p id="tier-rules" class="tier-rules"></p>
     <span id="timer" hidden aria-label="剩余秒数">6 秒</span>
    </div>
    <button id="dome-pad" type="button" disabled>站台准备中…</button>
   </section>
   <section id="result" class="panel" aria-labelledby="count" hidden>
    <h2 id="count" aria-live="polite">罩住 <strong id="caught">0</strong> 个烟源</h2>
-   <p id="reward"><b>大手套 ×1</b><span id="reward-note">试玩奖励，暂不入背包</span></p>
+   <p id="reward"><b>手套奖励</b><span id="reward-note">独立试玩</span></p>
    <div class="result-actions">
     <button id="retry" class="primary" type="button">再试一次</button>
     <button id="shuffle" class="secondary" type="button">换一组</button>
+    <a id="reward-wardrobe" class="secondary" href="./gloves.html">试戴外观</a>
     <a id="finish-chapter" class="primary" href="./?level=5" hidden>返回第一章</a>
    </div>
   </section>
@@ -40,6 +42,6 @@
    <a class="primary" href="./quick-dome.html">重新打开</a>
   </div>
  </main>
- <script type="module" src="./quick-dome.js?v=1.11" onerror="document.getElementById('controls').hidden=true;document.getElementById('error').hidden=false"></script>
+ <script type="module" src="./quick-dome.js?v=1.12" onerror="document.getElementById('controls').hidden=true;document.getElementById('error').hidden=false"></script>
 </body>
 </html>

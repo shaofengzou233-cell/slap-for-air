@@ -1,7 +1,7 @@
-import {T,box,mergeColored} from './world.js?v=14.0.0';
-import {TUNING} from './pace-config.js?v=14.0.0';
-import {bridgeLimit,rampHeight,rampGrade} from './chapter.js?v=14.0.0';
-import {floorTop} from './cover-fit.js?v=14.0.0';
+import {T,box,mergeColored} from './world.js?v=14.1.0';
+import {TUNING} from './pace-config.js?v=14.1.0';
+import {bridgeLimit,rampHeight,rampGrade} from './chapter.js?v=14.1.0';
+import {floorTop} from './cover-fit.js?v=14.1.0';
 
 const steel='#547480',rail='#4a6772',deckColor='#aabec2';
 const zAt=d=>TUNING.startZ-d;

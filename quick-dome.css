@@ -56,3 +56,6 @@ h1 { margin: 3px 0 0; font-size: clamp(30px, 6vw, 57px); letter-spacing: -.055em
 .secondary { background: #dceae5; color: #224e52; }
 @media (min-aspect-ratio: 17/13) { .title { margin-left: 28px; } .panel { width: min(360px, 34vw); margin-right: max(12px, env(safe-area-inset-right)); margin-bottom: max(28px, env(safe-area-inset-bottom)); } }
 @media (max-height: 480px) { .title span { display: none; } h1 { font-size: 27px; } #dome-pad { min-height: 49px; } .panel { padding: 8px; } }
+
+.control-caption{flex-wrap:wrap}
+.tier-rules{flex:1 0 100%;font-size:11px;opacity:.84}

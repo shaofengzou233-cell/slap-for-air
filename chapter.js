@@ -1,7 +1,7 @@
-import {segmentedFinale} from './finale-patterns.js?v=14.0.0';
-import {TUNING, LEVEL, rng} from './pace-config.js?v=14.0.0';
-import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=14.0.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoResult} from './level-two.js?v=14.0.0';
+import {segmentedFinale} from './finale-patterns.js?v=14.1.0';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=14.1.0';
+import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=14.1.0';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoResult} from './level-two.js?v=14.1.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},

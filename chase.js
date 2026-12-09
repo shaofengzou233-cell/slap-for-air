@@ -1,6 +1,6 @@
-import {T,box} from './world.js?v=14.0.0';
-import {TUNING} from './pace-config.js?v=14.0.0';
-import {slidePastBins} from './obstacles.js?v=14.0.0';
+import {T,box} from './world.js?v=14.1.0';
+import {TUNING} from './pace-config.js?v=14.1.0';
+import {slidePastBins} from './obstacles.js?v=14.1.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;

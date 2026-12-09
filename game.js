@@ -1,16 +1,17 @@
-import {Chase} from './chase.js?v=14.0.0';
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=14.0.0';
-import {sweptHand} from './contact.js?v=14.0.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=14.0.0';
-import {World,T} from './world.js?v=14.0.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=14.0.0';
-import {CHEER_WAV} from './cheer-sample.js?v=14.0.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=14.0.0';
-import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=14.0.0';
-import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=14.0.0';
-import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=14.0.0';
-import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=14.0.0';
-import {setChapterTerrain} from './chapter-terrain.js?v=14.0.0';
+import {GLOVE_NAMES} from './glove-rewards.js?v=14.1.0';
+import {Chase} from './chase.js?v=14.1.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=14.1.0';
+import {sweptHand} from './contact.js?v=14.1.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=14.1.0';
+import {World,T} from './world.js?v=14.1.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=14.1.0';
+import {CHEER_WAV} from './cheer-sample.js?v=14.1.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=14.1.0';
+import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=14.1.0';
+import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=14.1.0';
+import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=14.1.0';
+import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=14.1.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=14.1.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 // Eight encounters of at most thirteen targets, plus eighteen approach targets and twenty-eight finale targets.
@@ -221,7 +222,7 @@ function fillRoute(){
  maxActors=Math.max(maxActors,world.actors.length);maxSources=Math.max(maxSources,sources.filter(s=>s.active).length);
 }
 let chase;
-function reset(gloves=false){chase?.dispose();chase=null;stopEndingAudio();stopActionAudio();impactIndex=0;world.hero.setGloves(gloves);
+function reset(gloves=false){chase?.dispose();chase=null;stopEndingAudio();stopActionAudio();impactIndex=0;world.hero.setGloves(gloves);world.hero.setCosmeticGlove(readChapter().equippedSkin);
 if(audioTrace){audioTrace.impacts.length=0;audioTrace.peakVoices=0;}dome.reset();boostAt=null;stridePhase=undefined;world.lightBoost(0);ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=level===1?$('#mechanism').value:'auto';
 short=level===1?$('#segment').value==='short':level===2&&previewTwo;
 layout=level===1?course(short,seed):level===2?levelTwoCourse(seed,short):chapterCourse(level,seed);
@@ -287,6 +288,7 @@ function updateLevelUI(){
  const record=level===2?readLevelTwoRecord(store.get(LEVEL_TWO_RECORD)):chapter.records[level];
  $('#best-record').textContent=record?'最好 '+(starNames[record.stars-1]??'未通关')+' · '+record.score+' 分 · '+record.hits+' 个烟源':'';
  show('#best-record',Boolean(record));
+ $('#current-skin').textContent=GLOVE_NAMES[chapter.equippedSkin]??'裸手';
  $('#use-glove').checked=false;
  $('#glove-stock').textContent='库存 '+chapter.gloves;
  show('#glove-option',scored&&chapter.gloves>0&&!testChapter);
@@ -428,6 +430,12 @@ $('#next-level').onclick=async()=>{
  start();
 };
 for(const [i, button] of levelButtons.entries())button.onclick=()=>selectLevel(i+1);
+addEventListener('pageshow',event=>{
+ if(!event.persisted||round.state!=='home')return;
+ chapter=readChapter();
+ world.hero.setCosmeticGlove(chapter.equippedSkin);
+ updateLevelUI();
+});
 $('#start').onclick=start;
 $('#again').onclick=start;
 $('#new-round').onclick=()=>{
@@ -769,7 +777,7 @@ window.airGame={snapshot:()=>({chase:chase?.snapshot()??null,actualSpeed,cameraR
   confetti:dome.confetti.filter(mesh=>mesh.visible).length,endingAudio:endingAudio.size,crowdAudioReady:!!crowdBuffer},
  obstacles:layout.obstacles??[],score:level>1?(chase?.caught?{score:round.hits*100,stars:0,hits:round.hits,next:0}:chapterResult(level,round.hits)):null,
  chapter:{unlocked:chapter.unlocked,recent:readChapter().recent,gloves:readChapter().gloves,
-  equipped:Boolean(world.hero.gloves),ramp:layout.ramp??null,ground:groundAt(player.z),rootY:world.hero.root.position.y,
+  equipped:Boolean(world.hero.gloves),skin:world.hero.cosmeticGlove,ramp:layout.ramp??null,ground:groundAt(player.z),rootY:world.hero.root.position.y,
   handScale:world.hero.arms[0].hand.scale.y,bonusAvailable:canOpenBonus()},
  bestCombo,record:level===2?readLevelTwoRecord(store.get(LEVEL_TWO_RECORD)):readChapter().records[level]??null,
  smokeGroups:[],station:world.stage.id,visibleHitActors:sources.filter(s=>s.state!=='smoking').map(s=>({id:s.id,node:s.actor.root.id,position:s.actor.root.position.toArray()})),
