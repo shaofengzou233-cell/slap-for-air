@@ -83,3 +83,8 @@ body.level-two #stage-note{width:max-content;max-width:calc(100vw - 34px);white-
 
 .wardrobe{display:flex;gap:10px;align-items:center;justify-content:center;padding:4px 0 8px;font-size:13px}
 .wardrobe a{color:#196c69;text-underline-offset:2px}
+
+.second-chapter{margin-top:10px;padding-top:10px;border-top:1px solid #b6c7cb}
+.level-picker{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.level-picker button{padding:7px 2px;font-size:12px}
+.level-picker small{font-size:9px}

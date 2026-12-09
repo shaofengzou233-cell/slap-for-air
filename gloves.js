@@ -1,7 +1,7 @@
-import {readChapter,equipGlove} from './chapter-progress.js?v=14.1.0';
+import {readChapter,equipGlove} from './chapter-progress.js?v=15.0.0';
 import * as T from './vendor/three.r170.min.js';
-import {Actor,makeCosmeticGlove} from './actors.js?v=14.1.0';
-import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=14.1.0';
+import {Actor,makeCosmeticGlove} from './actors.js?v=15.0.0';
+import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=15.0.0';
 
 const canvas=document.querySelector('#preview'),select=document.querySelector('#skin');
 const params=new URLSearchParams(location.search),collection=params.has('collection');
@@ -9,7 +9,7 @@ const button=document.querySelector('#equip'),status=document.querySelector('#sk
 let chapter=readChapter();
 if(collection){
  document.querySelector('#title').textContent='我的手套';
- document.querySelector('#intro').textContent='已收藏 '+chapter.skins.length+' / 8 · 第五关通关后可参加正式扣罩领奖。';
+ document.querySelector('#intro').textContent='已收藏 '+chapter.skins.length+' / 8 · 第五关和第十关通关后可参加正式扣罩领奖。';
 }
 function options(selected){
  select.replaceChildren(new Option('裸手'+(collection&&!chapter.equippedSkin?' · 当前':''),''),
@@ -71,7 +71,7 @@ function choose(){
   if(!owned){
    const tiers=REWARD_NODES[STAR_DOME_REWARD].tiers;
    const tier=tiers.find(item=>item.pool.includes(id));
-   status.textContent='未解锁 · 仅试戴。第五关扣罩'+(tier.at?'达到 '+tier.at+' 人可进入'+tier.label+'档。':'完成即可获得基础档机会。');
+   status.textContent='未解锁 · 仅试戴。正式扣罩'+(tier.at?'达到 '+tier.at+' 人可进入'+tier.label+'档。':'完成即可获得基础档机会。');
   }else status.textContent=already?'当前佩戴 · 仅更换外观':'已收藏，可更换佩戴。';
  }
  paint();

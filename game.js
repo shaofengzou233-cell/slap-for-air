@@ -1,21 +1,23 @@
-import {GLOVE_NAMES} from './glove-rewards.js?v=14.1.0';
-import {Chase} from './chase.js?v=14.1.0';
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=14.1.0';
-import {sweptHand} from './contact.js?v=14.1.0';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=14.1.0';
-import {World,T} from './world.js?v=14.1.0';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=14.1.0';
-import {CHEER_WAV} from './cheer-sample.js?v=14.1.0';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=14.1.0';
-import {blocksPalm,slidePastBins,RUNNER_RADIUS} from './obstacles.js?v=14.1.0';
-import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=14.1.0';
-import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=14.1.0';
-import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=14.1.0';
-import {setChapterTerrain} from './chapter-terrain.js?v=14.1.0';
+import {LAST_STAGE,JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=15.0.0';
+import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=15.0.0';
+import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=15.0.0';
+import {Chase} from './chase.js?v=15.0.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=15.0.0';
+import {sweptHand} from './contact.js?v=15.0.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=15.0.0';
+import {World,T} from './world.js?v=15.0.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=15.0.0';
+import {CHEER_WAV} from './cheer-sample.js?v=15.0.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=15.0.0';
+import {blocksPalm,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=15.0.0';
+import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=15.0.0';
+import {CHAPTER,chapterResult,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=15.0.0';
+import {CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus} from './chapter-progress.js?v=15.0.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=15.0.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 // Eight encounters of at most thirteen targets, plus eighteen approach targets and twenty-eight finale targets.
-const figureCapacity=Math.max(150,course(false,1).targets.length,...LEVEL_TWO_SEEDS.flatMap(seed=>[
+const figureCapacity=Math.max(180,course(false,1).targets.length,...LEVEL_TWO_SEEDS.flatMap(seed=>[
  levelTwoCourse(seed).targets.length,...[3,4,5].map(stage=>chapterCourse(stage,seed).targets.length),
 ]));
 const dome=new DomeEnding(world,figureCapacity);
@@ -25,10 +27,10 @@ const query=new URLSearchParams(location.search);let short=query.get('segment')=
 function freshSeed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
 const requestedSeed=query.has('seed')?normalizeSeed(query.get('seed')):null;
 const testChapter=query.get('test')==='1';
-const levelButtons=['#choose-one','#choose-two','#choose-three','#choose-four','#choose-five'].map($);
+const levelButtons=['#choose-one','#choose-two','#choose-three','#choose-four','#choose-five','#choose-six','#choose-seven','#choose-eight','#choose-nine','#choose-ten'].map($);
 let chapter=readChapter();
 const requestedLevel=Number(query.get('level'));
-const validLevel=Number.isInteger(requestedLevel)&&requestedLevel>=1&&requestedLevel<=5;
+const validLevel=Number.isInteger(requestedLevel)&&requestedLevel>=1&&requestedLevel<=LAST_STAGE;
 const firstLevelLink=!validLevel&&(requestedSeed!==null||query.has('segment')||query.has('mechanism'));
 const directLevel=firstLevelLink?1:validLevel&&(testChapter||requestedLevel<=chapter.unlocked)?requestedLevel:chapter.recent;
 let level=directLevel;
@@ -222,7 +224,7 @@ function fillRoute(){
  maxActors=Math.max(maxActors,world.actors.length);maxSources=Math.max(maxSources,sources.filter(s=>s.active).length);
 }
 let chase;
-function reset(gloves=false){chase?.dispose();chase=null;stopEndingAudio();stopActionAudio();impactIndex=0;world.hero.setGloves(gloves);world.hero.setCosmeticGlove(readChapter().equippedSkin);
+function reset(gloves=false){setCourseObjects(world);chase?.dispose();chase=null;stopEndingAudio();stopActionAudio();impactIndex=0;world.hero.setGloves(gloves);world.hero.setCosmeticGlove(readChapter().equippedSkin);
 if(audioTrace){audioTrace.impacts.length=0;audioTrace.peakVoices=0;}dome.reset();boostAt=null;stridePhase=undefined;world.lightBoost(0);ready=0;strikeSide=1;world.clearActors();round.reset();leverage.reset();variant=level===1?$('#mechanism').value:'auto';
 short=level===1?$('#segment').value==='short':level===2&&previewTwo;
 layout=level===1?course(short,seed):level===2?levelTwoCourse(seed,short):chapterCourse(level,seed);
@@ -231,6 +233,8 @@ finaleStart=boostTuning.start??LEVEL.finaleStart;
 world.boostMarker.parent.position.z=TUNING.startZ-finaleStart;
 setChapterTerrain(world,layout.ramp,layout.dashes);
 activeDash=null;
+jumpAt=-Infinity;courseContact=null;
+setCourseObjects(world,layout.courseObstacles);
 detour=blockedLast=null;combo=bestCombo=0;lastComboHit=-Infinity;scoredResult=null;
 lastTargetDistance=layout.targets.at(-1)?.d??layout.length;
 exitDistance=lastTargetDistance+exitDepth;
@@ -278,7 +282,7 @@ function updateLevelUI(){
   ?'<b>'+settings.hint+'。</b><br>'+starGates[0]+' 分即可通关 · 每个烟源 100 分'
   :'<b>靠近抽烟的人，自动挥掌。</b><br>左右拖动 · 不用点选目标';
  $('#start').textContent=settings?'开始'+settings.name:'开打';
- $('#steer-hint').textContent='左右拖动 · 靠近自动挥掌';
+ $('#steer-hint').textContent=layout.jump?'左右走位 · 上划跳跃（空格）':'左右拖动 · 靠近自动挥掌';
  $('#again').textContent=scored?'重试本关':'再试这局';
  $('#new-round').textContent=scored?'换个布局':'换个队形';
  $('#back-home').textContent=scored?'返回选关':'返回入口';
@@ -292,14 +296,24 @@ function updateLevelUI(){
  $('#use-glove').checked=false;
  $('#glove-stock').textContent='库存 '+chapter.gloves;
  show('#glove-option',scored&&chapter.gloves>0&&!testChapter);
- show('#bonus-home',canOpenBonus());
+ configureRewardLink('#bonus-home',rewardForLevel(level)??Object.keys(REWARD_NODES).find(id=>canOpenBonus(id)));
  show('#next-level',false);
  show('#bonus-result',false);
  for(const id of ['#score-counter','#result-two'])show(id,scored);
  for(const id of ['#dev-settings','#hit-counter','#route-progress','#result-one','#clear-badge','#share','#save-card','#result-note'])show(id,!scored);
 }
-function canOpenBonus(){
- return !testChapter&&location.protocol!=='file:'&&hasBonus(chapter);
+function rewardForLevel(index){
+ return Object.keys(REWARD_NODES).find(id=>REWARD_NODES[id].level===index);
+}
+function canOpenBonus(id=rewardForLevel(level)){
+ return !!id&&!testChapter&&location.protocol!=='file:'&&hasBonus(chapter,id);
+}
+function configureRewardLink(selector,id){
+ const button=$(selector),visible=Boolean(id&&canOpenBonus(id));
+ show(selector,visible);
+ if(!visible)return;
+ button.href='./quick-dome.html?bonus='+id;
+ button.textContent='领取'+REWARD_NODES[id].label+'奖励 · 快速扣罩';
 }
 function setLevel(selected){
  seeds[level]=seed;
@@ -390,7 +404,7 @@ function failedChase(){
 function result(){
  world.hero.setGloves(false);
  round.state='result';uiState();
- show('#next-level',!short&&(level===1||level<5&&scoredResult?.stars>0));
+ show('#next-level',!short&&(level===1||level<LAST_STAGE&&scoredResult?.stars>0));
  show('#bonus-result',false);
  if(level===1){
   $('#result-cleared').textContent=round.hits;
@@ -408,7 +422,7 @@ function result(){
   const completedLevel=level;
   chapterSave=saveChapterResult(level,scoredResult,testChapter).then(()=>{
    chapter=readChapter();
-   if(completedLevel===5&&level===5&&round.state==='result')show('#bonus-result',canOpenBonus());
+   if(completedLevel===level&&round.state==='result')configureRewardLink('#bonus-result',rewardForLevel(level));
   });
  }
  $('#final-score').textContent=score;
@@ -419,7 +433,7 @@ function result(){
 
 }
 $('#next-level').onclick=async()=>{
- if(round.state!=='result'||short||level>=5||(level>1&&!scoredResult?.stars))return;
+ if(round.state!=='result'||short||level>=LAST_STAGE||(level>1&&!scoredResult?.stars))return;
  if(level>1){
   await chapterSave;
   if(round.state!=='result')return;
@@ -445,10 +459,24 @@ $('#new-round').onclick=()=>{
 $('#restart').onclick=start;$('#back-home').onclick=home;$('#quit').onclick=home;$('#pause').onclick=pause;$('#resume').onclick=resume;$('#segment').onchange=home;$('#mechanism').onchange=home;
 $('#sound').onclick=()=>{muted=!muted;store.set('air-muted',muted?'1':'0');soundUI();if(muted){stopEndingAudio();stopActionAudio();}else unlockAudio();};
 const surface=world.renderer.domElement;
-surface.addEventListener('pointerdown',e=>{if(round.state!=='playing'||drag||e.button>0)return;e.preventDefault();unlockAudio();surface.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,goal:steerX};lastInput=time;});
-surface.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){steerX=clamp(drag.goal+(e.clientX-drag.x)/innerWidth*TUNING.touchTravel,-TUNING.laneLimit,TUNING.laneLimit);lastInput=time;}});
+surface.addEventListener('pointerdown',e=>{if(round.state!=='playing'||drag||e.button>0)return;e.preventDefault();unlockAudio();surface.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,goal:steerX,anchorX:e.clientX,anchorY:e.clientY};lastInput=time;});
+surface.addEventListener('pointermove',e=>{
+ if(drag?.id!==e.pointerId)return;
+ if(layout.jump){
+  const dx=e.clientX-drag.anchorX,dy=e.clientY-drag.anchorY;
+  if(isJumpGesture(dx,dy)){
+   startJump();
+   drag.anchorX=e.clientX;drag.anchorY=e.clientY;
+   drag.x=e.clientX;drag.goal=steerX;
+   return;
+  }
+  if(Math.abs(dx)>28||dy>20){drag.anchorX=e.clientX;drag.anchorY=e.clientY;}
+ }
+ steerX=clamp(drag.goal+(e.clientX-drag.x)/innerWidth*TUNING.touchTravel,-TUNING.laneLimit,TUNING.laneLimit);
+ lastInput=time;
+});
 for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(name,e=>{if(drag?.id===e.pointerId){drag=null;lastInput=time;}});
-addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){if(round.state==='playing')e.preventDefault();keys.add(e.code);lastInput=time;}if(e.code==='Escape')round.state==='paused'?resume():pause();});addEventListener('keyup',e=>keys.delete(e.code));document.addEventListener('visibilitychange',()=>{if(document.hidden){stopEndingAudio();pause();}});addEventListener('blur',()=>{resetInput();pause();});
+addEventListener('keydown',e=>{if(layout.jump&&round.state==='playing'&&(e.code==='Space'||e.code==='ArrowUp')){e.preventDefault();if(!e.repeat)startJump();}if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){if(round.state==='playing')e.preventDefault();keys.add(e.code);lastInput=time;}if(e.code==='Escape')round.state==='paused'?resume():pause();});addEventListener('keyup',e=>keys.delete(e.code));document.addEventListener('visibilitychange',()=>{if(document.hidden){stopEndingAudio();pause();}});addEventListener('blur',()=>{resetInput();pause();});
 function targets(){return sources.map(s=>({id:s.id,x:s.x,z:s.z,active:s.active}));}
 function targetSide(source){
  const offset=source.x-player.x;
@@ -458,7 +486,7 @@ function findTarget(side){
  let best=null;
  for(const source of sources){
   if(player.z-source.z<.72||targetSide(source)!==side||!canReach(player,source)||
-   (layout.ramp&&Math.abs(groundAt(player.z)-source.actor.root.position.y)>.42)||blocksPalm(player,source,chase?.obstacles??layout.obstacles??[]))continue;
+   ((layout.ramp||layout.jump)&&Math.abs(groundAt(player.z)+heightInAir()-source.actor.root.position.y)>.42)||blocksPalm(player,source,chase?.obstacles??layout.obstacles??[]))continue;
   if(!best||source.z>best.z)best=source;
  }
  return best;
@@ -513,7 +541,7 @@ function attackStep(dt,run,poseTime,previousPlayer){
  }
 
  const candidates=sources.filter(s=>s.active&&Math.abs(s.x-player.x)<2.65&&Math.abs(s.z-player.z)<2.55
-  &&(!layout.ramp||Math.abs(groundAt(player.z)-s.actor.root.position.y)<.83));
+  &&(!(layout.ramp||layout.jump)||Math.abs(groundAt(player.z)+heightInAir()-s.actor.root.position.y)<.83));
  if(!candidates.length){
   previousHands=null;
   previousTorsos.clear();
@@ -532,6 +560,8 @@ function attackStep(dt,run,poseTime,previousPlayer){
    const torso=torsos.get(source.id);
    const contact=sweptHand(oldHand,hand,previousTorsos.get(source.id)??torso,torso);
    if(!contact)continue;
+   if(layout.courseObstacles?.some(item=>item.height>heightInAir()+.58&&
+    blocksPalm(player,source,[obstacleAt(item,round.elapsed)])))continue;
    if(layout.obstacles?.length){
     const from={x:T.MathUtils.lerp(previousPlayer.x,player.x,contact.fraction),
      z:T.MathUtils.lerp(previousPlayer.z,player.z,contact.fraction)};
@@ -631,7 +661,13 @@ function updatePeople(dt){
  for(const b of [...background]){if(!b.ending)b.actor.pose(time,{activity:b.type==='chat'?'chat':'',sit:b.type==='bench'?1:0});if(TUNING.startZ-b.d>player.z+TUNING.retainBehind&&round.state==='playing'){world.removeActor(b.actor);background.splice(background.indexOf(b),1);}}
 }
 const followRunCamera={height:12.55,back:8.05,lookAhead:2.05};
-let actualSpeed=0,activeDash=null;
+let actualSpeed=0,activeDash=null,jumpAt=-Infinity,courseContact=null;
+const heightInAir=(t=round.elapsed)=>jumpHeight(t-jumpAt);
+function startJump(){
+ if(round.state!=='playing'||!layout.jump||round.elapsed-jumpAt<JUMP.seconds||groundAt(player.z)>.08)return;
+ jumpAt=round.elapsed;
+ events.push({kind:'jump-start',time:jumpAt,distance:round.distance,x:player.x});
+}
 const forwardPace=()=>runSpeed(round.distance,short,boostTuning)+dashSpeed(activeDash?[activeDash]:null,round.distance);
 function followCamera(){
  const c=TUNING.camera;
@@ -666,13 +702,31 @@ function updateHUD(){
   if(level>2)note=stageHint(level,round.distance)||note;
   if(round.elapsed<2.6)note=CHAPTER[level].hint+' · '+starGates[0]+' 分即可通关';
  }
+ const upcoming=layout.courseObstacles?.find(o=>o.d-round.distance>2&&o.d-round.distance<12);
+ if(upcoming)note=upcoming.kind==='cart'?'行李车横穿 · 从空侧通过':'低行李箱 · 上划跳过或绕行';
  $('#stage-note').textContent=chase?.note(round.distance)||note;
  $('#steer-hint').style.opacity=round.elapsed<4?'1':'0';
 }
 function moveRunner(step){
+ const height=heightInAir(round.elapsed+step);
  const next=movementStep(player,step,steerX,forwardPace()*(chase?.slowdown()??1));
+ if(height){
+  const limit=TUNING.lateralSpeed*step*JUMP.airSteer;
+  next.x=player.x+clamp(next.x-player.x,-limit,limit);
+ }
  const edge=world.bridgeLimit?.(next.z);
  if(edge!==undefined)next.x=clamp(next.x,-edge,edge);
+ if(layout.courseObstacles?.length){
+  const moved=slidePastCourse(player,next,layout.courseObstacles,obstacleAt,round.elapsed,round.elapsed+step,height);
+  if(moved.touched&&courseContact!==moved.touched.id){
+   const item=moved.touched;
+   events.push({kind:item.kind+'-contact',id:item.id,time:round.elapsed,distance:round.distance,x:player.x});
+   chase?.stumble(round.elapsed,'player-bump',player);
+  }
+  courseContact=moved.touched?.id??null;
+  return {...moved.position,x:clamp(moved.position.x,-TUNING.laneLimit,TUNING.laneLimit),y:height};
+ }
+ if(layout.jump)return {...next,y:height};
  if(!layout.obstacles?.length)return next;
  if(detour){
   const {bin,side}=detour;
@@ -709,6 +763,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    player=moveRunner(step);
    actualSpeed=step?(previousPlayer.z-player.z)/step:0;
    round.elapsed+=step;
+   if(previousPlayer.y>0&&!player.y)events.push({kind:'jump-land',time:round.elapsed,distance:TUNING.startZ-player.z,x:player.x});
    round.distance=Math.min(exitDistance,TUNING.startZ-player.z);
    if(activeDash&&round.distance>=activeDash.to){
     events.push({kind:'dash-end',time:round.elapsed,distance:round.distance});
@@ -734,7 +789,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    for(const s of sources)if((s.active&&(layout.ramp||s.motion||s.walk))||(s.walk?.kind==='linear'&&s.state==='smoking'))placeSource(s,step);
    leverage.update(player,targets(),round.elapsed,variant==='cut'&&round.distance<finaleStart);
    fillRoute();
-   world.hero.root.position.set(player.x,groundAt(player.z),player.z);
+   world.hero.root.position.set(player.x,groundAt(player.z)+heightInAir(),player.z);
    world.hero.root.rotation.set(Math.atan(world.groundGrade?.(player.z)??0),Math.PI,0);
    const approaching=sources.some(s=>s.active&&player.z-s.z>TUNING.combat.minDepth
     &&player.z-s.z<TUNING.combat.readyDepth&&Math.abs(s.x-player.x)<2.05);
@@ -750,6 +805,10 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
   if(round.distance>exitDistance-13)dome.fillSpectators();
   if(boostAt!==null)world.lightBoost(Math.max(0,1-(round.elapsed-boostAt)/boost.cueTime));
   world.hero.pose(time,{run,stridePhase,groundedStride:true,lean:chase?.slip?Math.sin(chase.slip*15)*.48:0,ready,swings});
+  if(heightInAir()){
+   for(const leg of world.hero.legs){leg.hip.rotation.x=-.42;leg.knee.rotation.x=.74;}
+  }
+  poseCourseObjects(world,round.elapsed,player.z);
   updatePeople(dt);chase?.pose(time);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
  }else if(round.state==='home'){updatePeople(dt);world.hero.pose(time);}else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'&&!chase?.caught){animateEnding(Math.min(elapsed,.05));}
  world.cutaway(player.z);
@@ -765,7 +824,7 @@ $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',te
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
 for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);
 function smokingSnapshot(s){const p=s.actor.smokePoints(),a=s.actor.cigarette.localToWorld(new T.Vector3(.07,-.13,.045)).project(world.camera),b=s.actor.cigarette.localToWorld(new T.Vector3(.42,-.13,.045)).project(world.camera);return{id:s.id,depth:player.z-s.z,phase:p.phase,exhaling:p.exhaling,tip:p.tip.toArray(),mouth:p.mouth.toArray(),cigarettePixels:Math.hypot((a.x-b.x)*innerWidth/2,(a.y-b.y)*innerHeight/2),smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).map(p=>p.type)};}
-window.airGame={snapshot:()=>({chase:chase?.snapshot()??null,actualSpeed,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:TUNING.version,state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,
+window.airGame={snapshot:()=>({chase:chase?.snapshot()??null,actualSpeed,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:TUNING.version,state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,
  endingPose:{hero:world.hero.root.position.toArray(),yaw:world.hero.root.rotation.y,camera:world.camera.position.toArray(),
   cameraRotation:world.camera.quaternion.toArray(),
   domeY:dome.dome.position.y,jar:dome.dome.id,jarScale:dome.dome.scale.x,jarPosition:dome.dome.position.toArray(),

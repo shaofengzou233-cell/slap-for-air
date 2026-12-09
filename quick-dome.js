@@ -1,8 +1,8 @@
-import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=14.1.0';
-import {World, T} from './world.js?v=14.1.0';
+import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=15.0.0';
+import {World, T} from './world.js?v=15.0.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=14.1.0';
+import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=15.0.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');
@@ -13,20 +13,24 @@ const result = byId('result');
 const soundButton = byId('mute');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const query = new URLSearchParams(location.search);
-const bonusRequested = query.get('bonus') === '1';
-const initialChapter = bonusRequested ? readChapter() : null;
-const previousReward=initialChapter?.skinClaims[STAR_DOME_REWARD];
-const official=bonusRequested&&hasBonus(initialChapter);
-let rewardGranted = false;
-const debug = query.has('seed') || query.has('inspect');
-const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-let seed = query.has('seed') ? Number(query.get('seed')) >>> 0 : freshSeed();
-if (bonusRequested) {
-  byId('return-link').textContent = '‹ 返回第一章';
-  byId('return-link').href = './?level=5';
+const bonus=query.get('bonus');
+const requestedNode=bonus==='1'?STAR_DOME_REWARD:bonus;
+const node=requestedNode&&Object.hasOwn(REWARD_NODES,requestedNode)?REWARD_NODES[requestedNode]:null;
+const rewardId=node?requestedNode:STAR_DOME_REWARD;
+const initialChapter=node?readChapter():null;
+const previousReward=initialChapter?.skinClaims[rewardId];
+const official=Boolean(node&&hasBonus(initialChapter,rewardId));
+let rewardGranted=false;
+const debug=query.has('seed')||query.has('inspect');
+const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+let seed=query.has('seed')?Number(query.get('seed'))>>>0:freshSeed();
+if(node){
+ const label=node.chapter===2?'第二章':'第一章';
+ byId('return-link').textContent='‹ 返回'+label;
+ byId('finish-chapter').textContent='返回'+label;
+ byId('return-link').href=byId('finish-chapter').href='./?level='+node.level;
+ if(official||previousReward)byId('mode-label').textContent='清风东站 · '+node.label+'奖励';
 }
-if (official||previousReward) byId('mode-label').textContent = '清风东站 · 第五关奖励';
-
 const world = new World(byId('station'));
 const camera = new T.OrthographicCamera();
 camera.near = .1;
@@ -220,7 +224,7 @@ function reset() {
   pad.textContent = '按住拖动 · 松手扣下';
   delete pad.dataset.held;
   hint.textContent = official ? '完成扣罩，保底一款手套外观。' : '圆圈会变大变小，看准再松手。';
-  const [,advanced,high]=REWARD_NODES[STAR_DOME_REWARD].tiers;
+  const [,advanced,high]=REWARD_NODES[rewardId].tiers;
   byId('tier-rules').textContent='0–'+(advanced.at-1)+' 人基础 · '+advanced.at+'–'+(high.at-1)+' 人进阶 · '+high.at+' 人起高分';
   for (const cloud of world.smokePool) cloud.life = 0;
   crowdPositions(plan, 0, positions);
@@ -332,7 +336,7 @@ function showResult() {
   result.hidden = false;
   byId('reward').hidden=false;
   if (!official) {
-    byId('reward').querySelector('b').textContent=rewardTier(STAR_DOME_REWARD,caught.length).label+'档';
+    byId('reward').querySelector('b').textContent=rewardTier(rewardId,caught.length).label+'档';
     byId('reward-note').textContent='独立试玩 · 不发放收藏';
     return;
   }
@@ -340,7 +344,7 @@ function showResult() {
   byId('reward-note').textContent = '正在保存';
   byId('retry').hidden = true;
   byId('shuffle').hidden = true;
-  void claimBonus(caught.length).then(record => {
+  void claimBonus(caught.length,rewardId).then(record => {
     rewardGranted=Boolean(record);
     if(record)displayReward(record);
     else byId('reward-note').textContent='本次保存失败，返回选关后可重试';

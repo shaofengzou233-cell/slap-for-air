@@ -1,6 +1,7 @@
-import {T,box} from './world.js?v=14.1.0';
-import {TUNING} from './pace-config.js?v=14.1.0';
-import {slidePastBins} from './obstacles.js?v=14.1.0';
+import {obstacleAt} from './second-chapter.js?v=15.0.0';
+import {T,box} from './world.js?v=15.0.0';
+import {TUNING} from './pace-config.js?v=15.0.0';
+import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=15.0.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
@@ -60,7 +61,7 @@ export class Chase {
   this.stopDistance=pursuit?.stopDistance??266;
   this.waves=pursuit?.waves??secondWaves;
   this.showOrdinaryReactions=!pursuit;
-  this.obstacles=layout.obstacles;
+  this.obstacles=layout.obstacles;this.courseObstacles=layout.courseObstacles??[];
   this.root=new T.Group();world.scene.add(this.root);
   this.build();
  }
@@ -122,7 +123,7 @@ export class Chase {
   this.selected.add(source.id);
   this.lastJoin=time;
   source.pursuer=true;
-  this.people.push({source,state:'down',vx:0,age:0,wave:wave.key,slot,lunge:wave.lunge});
+  this.people.push({source,state:'down',vx:0,age:0,wave:wave.key,slot,lunge:wave.lunge,attack:wave.attack});
   this.log('chase-selected',time,{target:source.id,wave:wave.key,slot});
  }
  keeps(source){return this.people.some(person=>person.source===source&&(!this.done||person.age<.64));}
@@ -142,7 +143,7 @@ export class Chase {
    for(const person of this.people)if(person.state!=='out')this.drop(person,time,'chase-stop');
    this.log('escape',time);return;
   }
-  if(wet(player,this.water)&&!this.puddles.has('player')){
+  if(!(player.y>0)&&wet(player,this.water)&&!this.puddles.has('player')){
    this.puddles.add('player');this.stumble(time,'player-slip',player);
   }
   for(const person of this.people){
@@ -164,24 +165,32 @@ export class Chase {
  }
  pounce(person,dt,player,previousPlayer,time){
   const root=person.source.actor.root,p=root.position;
+  const kick=person.attack==='kick';
+  const wind=kick?.64:.44,flight=kick?.43:.34,recovery=kick?.77:.56;
   if(person.state==='windup'){
    p.z-=speed*dt;
-   if(person.age<.44)return;
+   if(person.age<wind)return;
    const strafe=clamp((player.x-previousPlayer.x)/Math.max(dt,.001)*.08,-1.35,1.35);
    person.state='pounce';person.age=0;
    person.origin={x:p.x,z:p.z};
    const x=clamp(player.x+strafe,-laneLimit,laneLimit);
-   person.goal={x:p.x+clamp(x-p.x,-4.8,4.8),z:Math.max(p.z-11.1,player.z-speed*.32-.16)};
+   person.goal={x:p.x+clamp(x-p.x,-4.8,4.8),z:Math.max(p.z-(kick?15:11.1),player.z-speed*(flight-.02)-.16)};
    root.rotation.y=Math.atan2(person.goal.x-p.x,person.goal.z-p.z);
-   this.log('lunge-launch',time,{target:person.source.id,origin:person.origin,goal:person.goal});
+   this.log('lunge-launch',time,{target:person.source.id,origin:person.origin,goal:person.goal,attack:person.attack});
    return;
   }
   if(person.state==='pounce'){
-   const from={x:p.x,z:p.z},t=clamp(person.age/.34,0,1);
-   const y=.92*Math.sin(t*Math.PI);
+   const from={x:p.x,z:p.z},t=clamp(person.age/flight,0,1);
+   const y=(kick?1.16:.92)*Math.sin(t*Math.PI);
    p.set(T.MathUtils.lerp(person.origin.x,person.goal.x,t),y,T.MathUtils.lerp(person.origin.z,person.goal.z,t));
-   if(this.immunity<=0&&crossedBody(from,p,previousPlayer,player)){
-    this.log('caught',time,{target:person.source.id,x:p.x,z:p.z,runner:{...player},lunge:true});this.caught=true;
+   const toe=point=>{
+    const extension=.46;
+    return {x:point.x+Math.sin(root.rotation.y)*extension,z:point.z+Math.cos(root.rotation.y)*extension};
+   };
+   const bodyTouch=Math.abs(y-(player.y??0))<1.33&&crossedBody(from,p,previousPlayer,player);
+   const footTouch=kick&&t>.24&&t<.86&&Math.abs(y+.20-(player.y??0))<1.28&&crossedBody(toe(from),toe(p),previousPlayer,player);
+   if(this.immunity<=0&&(bodyTouch||footTouch)){
+    this.log('caught',time,{target:person.source.id,x:p.x,z:p.z,runner:{...player},lunge:true,attack:person.attack,part:footTouch?'foot':'body'});this.caught=true;
    }
    if(t===1&&!this.caught){
     person.state='recover';person.age=0;person.vx=0;
@@ -191,7 +200,7 @@ export class Chase {
   }
   if(person.state==='recover'){
    p.z-=speed*.30*dt;
-   if(person.age>=.56){person.state='chase';person.age=0;}
+   if(person.age>=recovery){person.state='chase';person.age=0;}
   }
  }
  advance(person,dt,player,previousPlayer,time){
@@ -219,7 +228,9 @@ export class Chase {
   }
   if(person.state==='rising'){
    const riseMove={x:p.x,z:p.z-5.0*dt};
-   p.z=slidePastBins(p,riseMove,this.obstacles).position.z;
+   const moved=slidePastBins(p,riseMove,this.obstacles).position;
+   const safe=slidePastCourse(p,moved,this.courseObstacles,obstacleAt,time-dt,time).position;
+   p.x=safe.x;p.z=safe.z;
    if(this.terrain)p.x=this.lane(p.x,p.z);
    if(person.age<stand)return;
    person.state='chase';person.age=0;p.y=this.ground(p.z);root.rotation.set(0,Math.PI,0);
@@ -229,16 +240,23 @@ export class Chase {
   const gap=p.z-player.z;
   const distance=startZ-player.z;
   if(person.lunge&&distance>=person.lunge[0]&&distance<=person.lunge[1]&&time>=this.lungeUntil&&
-   gap>1.65&&gap<7.1&&Math.abs(player.x-p.x)<3){
+   gap>1.65&&gap<(person.attack==='kick'?8.8:7.1)&&Math.abs(player.x-p.x)<3){
    person.lunge=null;person.state='windup';person.age=0;
    this.lungeUntil=time+2.25;
-   this.log('lunge-windup',time,{target:source.id,x:p.x,z:p.z,gap});
+   this.log('lunge-windup',time,{target:source.id,x:p.x,z:p.z,gap,attack:person.attack});
    return;
   }
   const waterAhead=p.z-this.water.z;
   const nearWater=waterAhead>-1&&waterAhead<10&&Math.abs(p.x-this.water.x)<1.48;
   const offset=offsets[person.slot]*clamp((gap-1.1)/2.5,0,1);
   let goal=player.x+offset;
+  for(const item of this.courseObstacles){
+   const ahead=p.z-item.z;
+   if(ahead<-.45||ahead>4.6)continue;
+   const current=obstacleAt(item,time),left=current.x-current.halfX-RUNNER_RADIUS-.29,right=current.x+current.halfX+RUNNER_RADIUS+.29;
+   if(goal<left||goal>right)continue;
+   goal=(left<-laneLimit||right<=laneLimit&&Math.abs(right-p.x)<Math.abs(left-p.x))?right:left;
+  }
   if(waterAhead>3.1&&waterAhead<4.2&&nearWater)goal+=Math.sign(p.x-this.water.x||p.x)*.25;
   person.vx=T.MathUtils.damp(person.vx,clamp((goal-p.x)*6.4,-10,10),nearWater?1.1:reaction[person.slot],dt);
   // Keep the same forward pace as a clean run. When a runner blocks the path,
@@ -261,10 +279,13 @@ export class Chase {
    if(p.z>=runner.z&&nextZ<runner.z+minimum)nextZ=Math.min(p.z,runner.z+minimum);
    if(Math.abs(nextZ-runner.z)<minimum&&Math.abs(nextX-runner.x)<Math.abs(p.x-runner.x))nextX=p.x;
   }
-  p.set(this.lane(nextX,nextZ),this.ground(nextZ),nextZ);
+  const move=slidePastCourse(p,{x:nextX,z:nextZ},this.courseObstacles,obstacleAt,time-dt,time);
+  if(move.touched&&person.blocker!==move.touched.id)this.log('chase-obstacle',time,{target:source.id,id:move.touched.id});
+  person.blocker=move.touched?.id??null;
+  p.set(this.lane(move.position.x,move.position.z),this.ground(move.position.z),move.position.z);
   root.rotation.y=Math.PI-clamp(person.vx*.050,-.49,.49);
   if(wet(p,this.water)){this.drop(person,time,'chase-slip');return;}
-  if(this.immunity<=0&&gap<2&&Math.abs(p.y-this.ground(player.z))<.79&&crossedBody(from,p,previousPlayer,player)){
+  if(this.immunity<=0&&gap<2&&Math.abs(p.y-this.ground(player.z)-(player.y??0))<.79&&crossedBody(from,p,previousPlayer,player)){
    this.log('caught',time,{target:source.id,x:p.x,z:p.z,runner:{...player}});this.caught=true;
   }
  }
@@ -276,15 +297,19 @@ export class Chase {
    this.anger.position.y+=.68;
    this.anger.material.opacity=clamp((notice.until-this.time)*7,0,1);
   }
-  for(const {source,state,age,braking,groundPose} of this.people){
+  for(const {source,state,age,braking,groundPose,attack} of this.people){
    const actor=source.actor;
    if(state==='down')continue;
    actor.pose(time,{run:['out','rising','windup','pounce','recover'].includes(state)?0:1});
    if(state==='windup'||state==='pounce'||state==='recover'){
-    const lift=state==='pounce'?Math.sin(Math.PI*Math.min(1,age/.34)):0;
-    actor.body.rotation.x=state==='pounce'?.69:state==='recover'?.51*(1-age/.56):.19+Math.min(age/.44,1)*.42;
-    for(const arm of actor.arms){arm.shoulder.rotation.x=state==='pounce'?-1.42:-.52;arm.elbow.rotation.x=-.64;}
-    for(const leg of actor.legs){leg.hip.rotation.x=-lift*.63;leg.knee.rotation.x=.42+lift*.55;}
+    const kick=attack==='kick',flight=kick?.43:.34,recovery=kick?.77:.56,wind=kick?.64:.44;
+    const lift=state==='pounce'?Math.sin(Math.PI*Math.min(1,age/flight)):0;
+    actor.body.rotation.x=state==='pounce'?(kick?-.35:.69):state==='recover'?.51*(1-age/recovery):.19+Math.min(age/wind,1)*.42;
+    for(const arm of actor.arms){arm.shoulder.rotation.x=state==='pounce'?(kick?-.72:-1.42):-.52;arm.elbow.rotation.x=-.64;}
+    for(const [index,leg] of actor.legs.entries()){
+     leg.hip.rotation.x=kick&&index===0?(state==='windup'?-Math.min(1,age/wind)*.82:-1.40*lift):-lift*.63;
+     leg.knee.rotation.x=kick&&index===0&&state==='pounce'?.12:.42+lift*.55;
+    }
    }
    if(state==='rising'){
     const progress=clamp(age/stand,0,1);
@@ -305,7 +330,8 @@ export class Chase {
   }
  }
  note(distance){
-  if(this.people.some(person=>person.state==='windup'))return '小心前扑 · 现在换边';
+  const warning=this.people.find(person=>person.state==='windup');
+  if(warning)return warning.attack==='kick'?'留意飞踢 · 准备换边':'小心前扑 · 现在换边';
   if(this.slip>0)return '地滑 · 正在站稳';
   const waterDistance=startZ-this.water.z;
   if(distance>waterDistance-27&&distance<waterDistance)return '前方有水渍 · 先引过去，再绕开';

@@ -86,3 +86,19 @@ export function slidePastBins(from,to,bins) {
  }
  return {position,touched};
 }
+
+// Sweep each moving obstacle in its own reference frame.
+export function slidePastCourse(from,to,obstacles,at,before,after,foot=0){
+ let position=to,touched=null;
+ for(const item of obstacles){
+  if(foot>=item.height||Math.max(from.z,position.z)<item.z-item.halfZ-RUNNER_RADIUS||
+     Math.min(from.z,position.z)>item.z+item.halfZ+RUNNER_RADIUS)continue;
+  const start=at(item,before),end=at(item,after),shift=end.x-start.x;
+  const relative=slidePastBins(from,{x:position.x-shift,z:position.z},[start]);
+  if(!relative.touched)continue;
+  const resolved={x:relative.position.x+shift,z:relative.position.z};
+  position=Number.isFinite(resolved.x)&&Number.isFinite(resolved.z)?resolved:from;
+  touched??=item;
+ }
+ return {position,touched};
+}

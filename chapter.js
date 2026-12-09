@@ -1,12 +1,14 @@
-import {segmentedFinale} from './finale-patterns.js?v=14.1.0';
-import {TUNING, LEVEL, rng} from './pace-config.js?v=14.1.0';
-import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=14.1.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoResult} from './level-two.js?v=14.1.0';
+import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=15.0.0';
+import {segmentedFinale} from './finale-patterns.js?v=15.0.0';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=15.0.0';
+import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=15.0.0';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoResult} from './level-two.js?v=15.0.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
   3:{name:'第三关', title:'迎面交汇', description:'赶上前面步行的队伍，再切到横穿人群前方。', hint:'朝队伍将要到的位置切入', gates:[4700,9400,11500], boost:LEVEL.finaleStart},
   4:{name:'第四关', title:'高架廊桥', description:'从上行通道登桥，穿过桥面，从另一端下到站台。', hint:'对准入口 · 上桥后走到另一端', gates:[4100,9100,9700], boost:191},
+  ...SECOND_CHAPTER,
   5:{name:'第五关', title:'冲刺脱身', description:'踩上箭头加速，留意身后准备前扑的追赶者。', hint:'踩箭头加速 · 看准预备动作换边', gates:[4300,8500,9200], boost:208},
 });
 
@@ -72,6 +74,7 @@ export function chapterBoost(level) {
 }
 
 export function chapterCourse(level, seed) {
+  if(level>=6)return secondChapterCourse(level,seed);
   const variant = Math.max(0, LEVEL_TWO_SEEDS.indexOf(seed));
   if(level===3){
     const finale=segmentedFinale(seed,3,TUNING.startZ);

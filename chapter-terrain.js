@@ -1,7 +1,7 @@
-import {T,box,mergeColored} from './world.js?v=14.1.0';
-import {TUNING} from './pace-config.js?v=14.1.0';
-import {bridgeLimit,rampHeight,rampGrade} from './chapter.js?v=14.1.0';
-import {floorTop} from './cover-fit.js?v=14.1.0';
+import {T,box,mergeColored} from './world.js?v=15.0.0';
+import {TUNING} from './pace-config.js?v=15.0.0';
+import {bridgeLimit,rampHeight,rampGrade} from './chapter.js?v=15.0.0';
+import {floorTop} from './cover-fit.js?v=15.0.0';
 
 const steel='#547480',rail='#4a6772',deckColor='#aabec2';
 const zAt=d=>TUNING.startZ-d;
@@ -72,12 +72,16 @@ function dashMarkers(dashes){
 }
 
 export function setChapterTerrain(world,ramp,dashes=[]){
- if(ramp&&!world.chapterDeck){
+ world.chapterDecks??=new Map();
+ if(world.chapterDeck)world.chapterDeck.visible=false;
+ if(ramp&&!world.chapterDecks.has(ramp)){
   world.chapterDeck=bridgeMesh(ramp);
   world.sign(world.chapterDeck,'上行廊桥','↑   通过两端出入口',2.85,.61,0,3.2,zAt(ramp.start-2),'#305965','#efffff',125);
   world.scene.add(world.chapterDeck);
+  world.chapterDecks.set(ramp,world.chapterDeck);
  }
- if(world.chapterDeck)world.chapterDeck.visible=Boolean(ramp);
+ world.chapterDeck=world.chapterDecks.get(ramp)??null;
+ if(world.chapterDeck)world.chapterDeck.visible=true;
  world.bridgeOcclusion=ramp?[zAt(ramp.start+ramp.up+ramp.deck+ramp.down+3),zAt(ramp.start-3)]:null;
  world.groundHeight=ramp?(z,x=0)=>Math.abs(x)<=bridgeLimit(ramp,TUNING.startZ-z)+.34?
   rampHeight(ramp,TUNING.startZ-z):0:null;

@@ -8,7 +8,10 @@ const tiers=Object.freeze([
  {at:7,label:'进阶',pool:Object.freeze(['nails','cat'])},
  {at:11,label:'高分',pool:Object.freeze(['tiger','jelly'])},
 ]);
-export const REWARD_NODES=Object.freeze({[STAR_DOME_REWARD]:Object.freeze({level:5,tiers})});
+export const REWARD_NODES=Object.freeze({
+ [STAR_DOME_REWARD]:Object.freeze({level:5,chapter:1,label:'第五关',tiers}),
+ 'station-ten':Object.freeze({level:10,chapter:2,label:'第十关',tiers}),
+});
 
 export function rewardTier(id,hits){
  return REWARD_NODES[id]?.tiers.findLast(tier=>hits>=tier.at);
