@@ -1,5 +1,5 @@
-import {T,box,mergeColored} from './world.js?v=15.1.0';
-import {obstacleAt} from './second-chapter.js?v=15.1.0';
+import {T,box,mergeColored} from './world.js?v=16.0.0';
+import {obstacleAt} from './second-chapter.js?v=16.0.0';
 
 export function setCourseObjects(world,obstacles=[]){
  for(const item of world.courseObjects??[]){
@@ -7,7 +7,7 @@ export function setCourseObjects(world,obstacles=[]){
   item.root.traverse(node=>{if(node.isMesh)node.geometry.dispose();});
   if(item.worker)world.removeActor(item.worker);
  }
- world.courseObjects=obstacles.map(obstacle=>{
+ world.courseObjects=obstacles.filter(item=>item.kind!=='lift').map(obstacle=>{
   const root=new T.Group();
   const {kind,halfX,height,halfZ}=obstacle;
   let worker=null;
@@ -15,6 +15,10 @@ export function setCourseObjects(world,obstacles=[]){
    box(root,0,height/2,0,halfX*2,height,halfZ*2,'#567486');
    for(const side of [-1,1])box(root,halfX*.61*side,height+.007,0,.115,.014,halfZ*1.97,'#efbf63');
    box(root,0,height+.025,0,.36,.045,.081,'#263e4d');
+  }else if(kind==='seat'){
+   box(root,0,.41,0,halfX*2,.20,halfZ*2,'#587d92');
+   box(root,0,.87,0,.16,.71,halfZ*2,'#517c94');
+   for(const z of [-halfZ+.24,halfZ-.24])box(root,0,.22,z,halfX*1.72,.40,.13,'#728994');
   }else{
    box(root,0,.32,0,2.14,.18,1.11,'#4e7677');
    box(root,-.82,.55,0,.075,.42,1.08,'#52737d');

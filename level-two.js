@@ -1,6 +1,6 @@
-import {segmentedFinale} from './finale-patterns.js?v=15.1.0';
-import {TUNING,LEVEL,rng} from './pace-config.js?v=15.1.0';
-import {binObstacle,seatIsland} from './obstacles.js?v=15.1.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.0.0';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=16.0.0';
+import {binObstacle,seatIsland} from './obstacles.js?v=16.0.0';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
 export const LEVEL_TWO_RECORD = 'air-level-two-short-bench-v4';

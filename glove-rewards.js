@@ -11,6 +11,8 @@ const tiers=Object.freeze([
 export const REWARD_NODES=Object.freeze({
  [STAR_DOME_REWARD]:Object.freeze({level:5,chapter:1,label:'第五关',tiers}),
  'station-ten':Object.freeze({level:10,chapter:2,label:'第十关',tiers}),
+ 'station-fifteen':Object.freeze({level:15,chapter:3,label:'第十五关',tiers}),
+ 'station-twenty':Object.freeze({level:20,chapter:3,label:'第二十关',tiers}),
 });
 
 export function rewardTier(id,hits){

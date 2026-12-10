@@ -1,8 +1,8 @@
-import {LEVEL,TUNING,rng} from './pace-config.js?v=15.1.0';
-import {segmentedFinale} from './finale-patterns.js?v=15.1.0';
-import {thirdLayoutIssues} from './third-course.js?v=15.1.0';
+import {LEVEL,TUNING,rng} from './pace-config.js?v=16.0.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.0.0';
+import {thirdLayoutIssues} from './third-course.js?v=16.0.0';
 
-export const LAST_STAGE=10;
+
 export const SECOND_CHAPTER=Object.freeze({
  6:{name:'第六关',title:'行李通道',description:'看行李车的走向，切进空出来的一侧。',hint:'看准车尾 · 两边都有路',gates:[6500,13200,17800],boost:269},
  7:{name:'第七关',title:'跳还是绕',description:'上划越过低箱或水洼，也可走旁边。',hint:'左右拖动 · 上划短跳',gates:[6600,13400,17400],boost:272,jump:true},
@@ -32,8 +32,8 @@ export function obstacleAt(obstacle,time){
  return {...obstacle,x:from+(to-from)*u};
 }
 
-export function secondChapterCourse(level,seed){
- const rules=SECOND_CHAPTER[level],spec=SPANS[level],random=rng(seed ^ Math.imul(level,0x9e3779b1));
+export function secondChapterCourse(level,seed,rules=SECOND_CHAPTER[level],spec=SPANS[level]){
+ const random=rng(seed ^ Math.imul(level,0x9e3779b1));
  const between=(a,b)=>a+random()*(b-a),sign=()=>random()<.5?-1:1;
  const pick=list=>list[Math.floor(random()*list.length)];
  const zAt=d=>TUNING.startZ-d;
@@ -46,10 +46,23 @@ export function secondChapterCourse(level,seed){
   halfX:.94,halfZ:.48,corner:.12,height:.40}));
  const waterX=level===7||level===8?sign()*.77:sign()*3.25;
  const previewPadCount=d=>(spec.dash&&d>spec.dash+12?1:0)+(spec.lastDash&&d>spec.lastDash+12?1:0);
- const blockers=[...carts,...bags];
+ const lifts=(spec.lifts??[]).map((d,i)=>({id:'lift-'+i,kind:'lift',d,z:zAt(d),x:pick([-2.45,0,2.45]),
+  halfX:1.49,halfZ:1.54,corner:.08,height:2.65,opening:1.74}));
+ const seats=(spec.seats??[]).map((d,i)=>({id:'bench-'+i,kind:'seat',d,z:zAt(d),x:sign()*.60,halfX:.82,halfZ:2.30,corner:.14,height:1.26}));
+ const palms=(spec.palms??[]).map((d,i)=>{
+  const lift=lifts.find(item=>d-item.d>0&&d-item.d<16);
+  return {id:'palm-'+i,d,z:zAt(d),x:lift?lift.x*.76:sign()*1.80};
+ });
+ const blockers=[...carts,...bags,...lifts,...seats];
  const targets=[];
  const add=(section,d,x,opts)=>targets.push({section,d,x,...opts});
  [0,.68,-.43,1.21].forEach((x,i)=>add('opening',5.2+i*3.55,x));
+ // Protect the crosswalk after each lift from randomly generated groups.
+ for(const [i,near] of (spec.exitCross??[]).entries()){
+  const d=near+7.7,direction=sign(),span=3.55,duration=2*span/between(2.1,2.85);
+  const start=d/TUNING.speed+.56*(i+1)-duration*.51;
+  add('exit-cross-'+i,d,-direction*span,{walk:{kind:'linear',dx:direction*span*2,dz:0,start,end:start+duration}});
+ }
  const bridge=spec.bridge??null;
  for(let start=21;start<rules.boost-11;start+=11.05){
   const sector=targets.length;
@@ -58,13 +71,14 @@ export function secondChapterCourse(level,seed){
    targets.length=sector;
    let mood=pick(['double','scatter','cross','forward','slant']);
    const pos=start+between(-.22,.23);
-   const maxX=bridge&&start>113&&start<183?2.12:4.55;
+   const maxX=bridge&&(level===8?start>113&&start<183:start>bridge.start-12&&start<bridge.start+bridge.up+bridge.deck+bridge.down+10)?2.12:4.55;
    const center=sign()*between(1.6,maxX-.45);
    const section='encounter-'+Math.round(start);
    const dashes=previewPadCount(pos);
    const nearCase=bags.find(bag=>Math.abs(bag.d-pos)<9);
    const landing=bags.find(bag=>bag.d>=pos-1&&bag.d<=pos+9);
    const stationary=(at,x,opts)=>{
+    if(level>=11&&blockers.some(o=>Math.abs(o.d-at)<o.halfZ+.56&&Math.abs(x-o.x)<o.halfX+.40))return;
     if(blockers.some(o=>Math.abs(o.d-at)<1.30+(o.kind==='cart'?.58:0)))at+=2.00;
     if(blockers.some(o=>Math.abs(o.d-at)<1.13))at+=1.82;
     add(section,at,x,opts);
@@ -95,6 +109,14 @@ export function secondChapterCourse(level,seed){
    valid=thirdLayoutIssues(targets).length===0;
   }
   if(!valid)targets.length=sector;
+ }
+ for(const pad of palms){
+  for(let i=0;i<7;i++){
+   const d=pad.d+3.4+i*5.8,x=(i%2===0?1:-1)*(3.3+random()*1.15);
+   if(blockers.some(o=>Math.abs(o.d-d)<o.halfZ+.8&&Math.abs(o.x-x)<o.halfX+.65))continue;
+   targets.push({d,x,section:'palm-window-'+pad.id});
+   if(thirdLayoutIssues(targets).length)targets.pop();
+  }
  }
  // The edge and exit of a box each give a different opportunity during the leap.
  for(const [index,bag] of bags.entries()){
@@ -133,7 +155,7 @@ export function secondChapterCourse(level,seed){
   for(const [i,d] of spec.kicks.entries())waves.unshift({key:'kick-'+i,from:d-13,to:d-2,max:1,cap:4,lunge:[d,d+17],attack:'kick'});
  }
  return {id:'second-chapter-'+level,number:1,seed,length:finale.at(-1).d+4,ramp:bridge,targets:[...ordinary,...finale],
-  obstacles:[],courseObstacles:blockers,jump:rules.jump??false,
+  obstacles:[],courseObstacles:blockers,...(level>=11?{lifts,palms}:{}),jump:rules.jump??false,
   dashes:[spec.dash,spec.lastDash].filter(Boolean).map(from=>({from,to:from+35,x:sign()*2.0,width:1.62})),
   pursuit:{waterX,waterDistance:spec.water,stopDistance:rules.boost-8,waves,bridge,airborne:true}};
 }

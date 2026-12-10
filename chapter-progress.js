@@ -1,4 +1,4 @@
-import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=15.1.0';
+import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=16.0.0';
 
 export const CHAPTER_KEY = 'air-chapter-one-v1';
 const LEGACY_KEY = 'air-level-two-short-bench-v4';
@@ -16,7 +16,7 @@ export function readChapter() {
   try {
     const chapter = parse(localStorage.getItem(CHAPTER_KEY));
     const legacy = parse(localStorage.getItem(LEGACY_KEY));
-    const unlocked = Math.min(10, Math.max(legacy?.stars > 0 ? 3 : 2, count(chapter?.unlocked),chapter?.records?.[5]?.stars>0?6:0));
+    const unlocked = Math.min(20, Math.max(legacy?.stars > 0 ? 3 : 2, count(chapter?.unlocked),chapter?.records?.[5]?.stars>0?6:0,chapter?.records?.[10]?.stars>0?11:0,chapter?.records?.[15]?.stars>0?16:0));
     const skins=Array.isArray(chapter?.skins)?[...new Set(chapter.skins.filter(id=>Object.hasOwn(GLOVE_NAMES,id)))]:[];
     const skinClaims=Object.fromEntries(Object.keys(REWARD_NODES).flatMap(id=>{
       const record=chapter?.skinClaims?.[id];
@@ -76,9 +76,9 @@ export function beginChapterLevel(level, use, test) {
 export function saveChapterResult(level, score, test) {
   if (test) return Promise.resolve(false);
   return changeChapter(chapter => {
-    if (score.stars > 0) chapter.unlocked = Math.max(chapter.unlocked, Math.min(10, level + 1));
+    if (score.stars > 0) chapter.unlocked = Math.max(chapter.unlocked, Math.min(20, level + 1));
     for (const [key, value] of Object.entries(chapter.records)) {
-      if (+key < 3 || +key > 10 || !value || typeof value !== 'object') delete chapter.records[key];
+      if (+key < 3 || +key > 20 || !value || typeof value !== 'object') delete chapter.records[key];
     }
     if (level > 2) {
       const previous = chapter.records[level];

@@ -5,7 +5,7 @@ export function segmentedFinale(seed,level,startZ,extended=false){
  const pick=list=>list[Math.floor(random()*list.length)];
  const between=(low,high)=>low+(high-low)*random();
  const shuffled=list=>[...list].sort((a,b)=>a.order-b.order);
- const four=random()<.45;
+ const four=random()<.45&&level!==4;
  const sizes=extended?(four?[7,8,8,8]:[10,11,11]):level===1?(four?[2,3,3,4]:[3,4,5]):(four?[3,3,4,4]:[4,5,5]);
  const lanes=shuffled([-3.08,-.88,1.12,3.04].map(x=>({x,order:random()})));
  const counts=shuffled(sizes.map(n=>({n,order:random()}))).map(o=>o.n);

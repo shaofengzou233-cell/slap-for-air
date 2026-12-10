@@ -1,8 +1,8 @@
-import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=15.1.0';
-import {World, T} from './world.js?v=15.1.0';
+import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=16.0.0';
+import {World, T} from './world.js?v=16.0.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=15.1.0';
+import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=16.0.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');
@@ -25,7 +25,7 @@ const debug=query.has('seed')||query.has('inspect');
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let seed=query.has('seed')?Number(query.get('seed'))>>>0:freshSeed();
 if(node){
- const label=node.chapter===2?'第二章':'第一章';
+ const label=['','第一章','第二章','第三章'][node.chapter];
  byId('return-link').textContent='‹ 返回'+label;
  byId('finish-chapter').textContent='返回'+label;
  byId('return-link').href=byId('finish-chapter').href='./?level='+node.level;

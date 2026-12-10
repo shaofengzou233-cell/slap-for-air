@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=15.1.0';
-import {TUNING} from './pace-config.js?v=15.1.0';
-import {floorTop} from './cover-fit.js?v=15.1.0';
+import {makeHeroSurface} from './hero-surface.js?v=16.0.0';
+import {TUNING} from './pace-config.js?v=16.0.0';
+import {floorTop} from './cover-fit.js?v=16.0.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -16,11 +16,11 @@ function bake(group,key){
  for(const {g,c} of parts){pos.set(g.attributes.position.array,at);norm.set(g.attributes.normal.array,at);for(let j=0;j<g.attributes.position.array.length;j+=3)colors.set([c.r,c.g,c.b],at+j);at+=g.attributes.position.array.length;g.dispose();}
  const out=new T.BufferGeometry();out.setAttribute('position',new T.BufferAttribute(pos,3));out.setAttribute('normal',new T.BufferAttribute(norm,3));out.setAttribute('color',new T.BufferAttribute(colors,3));out.computeBoundingSphere();geometries.set(key,out);group.clear();group.add(new T.Mesh(out,vertexMaterial));
 }
-const palette={hero:{shirt:'#31b6b1',sleeve:'#31b6b1',skin:'#31b6b1',pants:'#31b6b1',hair:'#31b6b1'},normal:{shirt:'#c97648',sleeve:'#c97648',skin:'#d4a17c',pants:'#495264',hair:'#45423d'},heavy:{shirt:'#654e64',sleeve:'#654e64',skin:'#d2a07b',pants:'#333e50',hair:'#34373d'},bench:{shirt:'#9a96b4',sleeve:'#9a96b4',skin:'#ddb28b',pants:'#53606b',hair:'#b4b8ad'},queue:{shirt:'#7292ab',sleeve:'#7292ab',skin:'#b98565',pants:'#547779',hair:'#413b39'},chat:{shirt:'#a8a9bd',sleeve:'#a8a9bd',skin:'#dfad87',pants:'#625466',hair:'#664739'},phone:{shirt:'#b5a4c5',sleeve:'#b5a4c5',skin:'#dbad8a',pants:'#606881',hair:'#746273'},staff:{shirt:'#284b70',sleeve:'#284b70',skin:'#dcaa85',pants:'#23364c',hair:'#303a42'}};
+const palette={hero:{shirt:'#31b6b1',sleeve:'#31b6b1',skin:'#31b6b1',pants:'#31b6b1',hair:'#31b6b1'},normal:{shirt:'#c97648',sleeve:'#c97648',skin:'#e5aa62',pants:'#495264',hair:'#45423d'},heavy:{shirt:'#654e64',sleeve:'#654e64',skin:'#d2a07b',pants:'#333e50',hair:'#34373d'},bench:{shirt:'#9a96b4',sleeve:'#9a96b4',skin:'#ddb28b',pants:'#53606b',hair:'#b4b8ad'},queue:{shirt:'#7292ab',sleeve:'#7292ab',skin:'#b98565',pants:'#547779',hair:'#413b39'},chat:{shirt:'#a8a9bd',sleeve:'#a8a9bd',skin:'#dfad87',pants:'#625466',hair:'#664739'},phone:{shirt:'#b5a4c5',sleeve:'#b5a4c5',skin:'#dbad8a',pants:'#606881',hair:'#746273'},staff:{shirt:'#284b70',sleeve:'#284b70',skin:'#dcaa85',pants:'#23364c',hair:'#303a42'}};
 function armGeometry(key,upper,lower,colors){
  if(geometries.has(key))return geometries.get(key);
  const pos=[],skin=[],weights=[],rgb=[],uv=[],indices=[],rings=24,sides=14,L=upper+lower;
- for(let j=0;j<=rings;j++){const d=j/rings*L;const radius=(j===0?.175:j===rings?.079:.11+.045*Math.exp(-Math.pow((d-.17)/.2,2))-.012*Math.exp(-Math.pow((d-upper)/.12,2)))*(key==='arm-hero'?.54:1);const c=new T.Color(d<upper*.65?colors.sleeve:colors.skin);
+ for(let j=0;j<=rings;j++){const d=j/rings*L;const radius=(j===0?.175:j===rings?.079:.11+.045*Math.exp(-Math.pow((d-.17)/.2,2))-.012*Math.exp(-Math.pow((d-upper)/.12,2)))*(key.startsWith('arm-normal')?.66:1);const c=new T.Color(d<(colors.longSleeve?L-.085:upper*.65)?colors.sleeve:colors.skin);
   let blend=T.MathUtils.smoothstep(d,upper-.14,upper+.14),wrist=T.MathUtils.smoothstep(d,L-.13,L);
   for(let k=0;k<=sides;k++){const a=k/sides*Math.PI*2;pos.push(Math.cos(a)*radius,-d,Math.sin(a)*radius);skin.push(0,1,2,0);weights.push(1-blend,blend*(1-wrist),blend*wrist,0);rgb.push(c.r,c.g,c.b);uv.push(k/sides,j/rings);
    if(j<rings&&k<sides){const n=j*(sides+1)+k;indices.push(n,n+sides+1,n+1,n+1,n+sides+1,n+sides+2);}
@@ -191,9 +191,9 @@ const blendedSoleCorrection=.008;
 
 export class Actor{
  constructor(kind='normal',variant=0){
-  this.variant=variant;this.kind=kind;this.hero=kind==='hero';this.citizen=['bench','queue','chat','phone'].includes(kind);this.colors=kind==='normal'?{...palette.normal,shirt:['#dca33c','#b46353','#cb8750'][variant%3],sleeve:['#dca33c','#b46353','#cb8750'][variant%3]}:palette[kind];const c=this.colors;this.root=new T.Group();this.root.name='actor-'+kind;
+  this.variant=variant;this.kind=kind;this.hero=kind==='hero';this.citizen=['bench','queue','chat','phone'].includes(kind);this.colors=kind==='normal'?{...palette.normal,shirt:['#b95544','#d6a228','#bf7155'][variant%3],sleeve:['#b95544','#d6a228','#bf7155'][variant%3],longSleeve:variant%3===2}:palette[kind];const c=this.colors;this.root=new T.Group();this.root.name='actor-'+kind;
   this.rig=new T.Group();this.root.add(this.rig);this.body=new T.Group();this.body.position.y=this.hero?1.03:.85;this.rig.add(this.body);
-  const broad=kind==='heavy'?1.35:this.hero?.55:kind==='normal'?[.81,.90,.98][variant%3]:1;this.width=broad;
+  const broad=kind==='heavy'?1.35:this.hero?.55:kind==='normal'?.66:1;this.width=broad;
   if(!this.hero){
    const silhouette=[[0,-.15],[.23,-.12],[.3,-.05],[.32,.15],[.34,.36],[.27,.49],[.13,.54],[0,.55]];
    const outline=silhouette.map(([radius,height])=>new T.Vector2(radius*broad,height));
@@ -203,9 +203,18 @@ export class Actor{
    torso.scale.z=.75;
    this.body.add(torso);
    ell(this.body,0,.55,0,.095,.14,.096,c.skin);
-   for(const side of [-1,1])ell(this.body,side*.32*broad,.38,0,.14,.119,.13,c.sleeve);
+   for(const side of [-1,1])ell(this.body,side*.32*broad,.38,0,kind==='normal'?.090:.14,kind==='normal'?.087:.119,kind==='normal'?.080:.13,c.sleeve);
    if(kind==='heavy'){ell(this.body,0,.33,.24,.28,.17,.065,'#e3c9a2');box(this.body,0,-.04,.2,.52,.09,.06,'#333641');}
-   else if(kind==='normal'){box(this.body,0,.19,.234,.023,.43,.025,'#f4dfbb');ell(this.body,-.145,.17,.217,.054,.060,.015,'#e3bb87');}
+   else if(kind==='normal'){
+    if(variant%3===2){
+     box(this.body,0,.24,.165,.013,.34,.010,'#f1d5b3');
+     box(this.body,-.085,.075,.145,.054,.013,.020,'#b44d41').rotation.z=.32;
+     box(this.body,.085,.075,.145,.054,.013,.020,'#b44d41').rotation.z=-.32;
+    }else{
+     const neck=ell(this.body,0,.494,0,.101,.028,.079,variant%3===0?'#8f3e35':'#a98026');
+     neck.rotation.x=.18;
+    }
+   }
    else if(kind==='staff'){box(this.body,0,.34,.24,.05,.29,.02,'#deb65d');box(this.body,-.18,.33,.25,.15,.065,.02,'#f3e7c8');}
    else {box(this.body,0,.1,.225,.028,.48,.015,'#f6e4c4');if(kind==='chat'){const strap=box(this.body,.02,.17,.24,.055,.6,.03,'#624d42');strap.rotation.z=-.5;ell(this.body,.27,-.03,.21,.14,.19,.08,'#9b7761');}}
    bake(this.body,'body-'+kind+(kind==='normal'?c.shirt:''));
@@ -224,7 +233,7 @@ export class Actor{
   this.legs=[];
   for(const side of [-1,1]){
    const hip=new T.Group(),knee=new T.Group();
-   hip.position.set(side*(this.hero?.108:.143),this.hero?.9:.85,0);
+   hip.position.set(side*(this.hero?.108:kind==='normal'?.091:.143),this.hero?.9:.85,0);
    knee.position.y=this.hero?-.409:-.36;
    this.rig.add(hip);hip.add(knee);
    if(!this.hero){
@@ -232,8 +241,9 @@ export class Actor{
     hip.add(thigh);knee.add(lower);
     ell(thigh,0,-.19,0,.12,.294,.13,c.pants);
     ell(lower,0,-.19,0,.101,.267,.11,c.pants);
-    ell(lower,0,-.41,.08,.15,.10,.24,'#53606b');
-    box(lower,0,-.465,.08,.28,.035,.4,'#727c78');
+    ell(lower,0,-.41,.08,.15,.10,.24,kind==='normal'?'#ce964e':'#53606b');
+    box(lower,0,-.465,.08,.28,.035,.4,kind==='normal'?'#9d6f3c':'#727c78');
+    if(kind==='normal'){thigh.scale.set(.63,1,.66);lower.scale.set(.65,1,.68);}
     bake(thigh,'thigh-'+kind);bake(lower,'shin-'+kind);
    }
    this.legs.push({hip,knee,side});
@@ -447,7 +457,7 @@ export class Actor{
   this.gloves=active;
   for(const arm of this.arms){
    const palm=arm.hand.children[0];
-   const size=1.72*(active?1.14:1);
+   const size=1.72*Math.max(this.temporaryPalm??1,active?1.14:1);
    arm.hand.scale.set(size*arm.side,size,size);
    if(active&&!arm.cuff){
     arm.bareMaterial=palm.material;
@@ -464,6 +474,13 @@ export class Actor{
   }
  }
 
+ setTemporaryPalm(scale=1){
+  if((this.temporaryPalm??1)===scale)return;
+  this.temporaryPalm=scale;
+  const size=1.72*Math.max(scale,this.gloves?1.14:1);
+  for(const arm of this.arms)arm.hand.scale.set(size*arm.side,size,size);
+ }
+
  handVolumes(side){
   const hand=this.arms[side>0?0:1].hand;
   hand.updateWorldMatrix(true,false);
@@ -474,8 +491,8 @@ export class Actor{
   const body=this.body;
   body.updateWorldMatrix(true,false);
   return [
-   capsuleOn(body,'upper torso',new T.Vector3(0,.21,0),new T.Vector3(0,.38,0),.206),
-   capsuleOn(body,'shoulders',new T.Vector3(-.29*this.width,.37,0),new T.Vector3(.29*this.width,.37,0),.127),
+   capsuleOn(body,'upper torso',new T.Vector3(0,.21,0),new T.Vector3(0,.38,0),this.kind==='normal'?.156:.206),
+   capsuleOn(body,'shoulders',new T.Vector3(-.29*this.width,.37,0),new T.Vector3(.29*this.width,.37,0),this.kind==='normal'?.112:.127),
   ];
  }
 

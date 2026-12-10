@@ -88,3 +88,5 @@ body.level-two #stage-note{width:max-content;max-width:calc(100vw - 34px);white-
 .level-picker{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .level-picker button{padding:7px 2px;font-size:12px}
 .level-picker small{font-size:9px}
+
+#third-picker{margin:9px 0 0;padding-top:7px}#third-picker summary{margin-bottom:7px}#power-note{position:absolute;top:157px;left:50%;transform:translateX(-50%);background:#d6f5e9ed;color:#146c60;padding:5px 12px;border-radius:18px;font-size:12px;white-space:nowrap}#power-note:empty{display:none}@keyframes palm-expiring{50%{opacity:.40}}#power-note.expiring{animation:palm-expiring .35s ease infinite}@media(prefers-reduced-motion:reduce){#power-note.expiring{animation:none}}

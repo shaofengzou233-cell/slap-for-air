@@ -1,14 +1,16 @@
-import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=15.1.0';
-import {segmentedFinale} from './finale-patterns.js?v=15.1.0';
-import {TUNING, LEVEL, rng} from './pace-config.js?v=15.1.0';
-import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=15.1.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoResult} from './level-two.js?v=15.1.0';
+import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=16.0.0';
+import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=16.0.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.0.0';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=16.0.0';
+import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=16.0.0';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoResult} from './level-two.js?v=16.0.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
   3:{name:'第三关', title:'迎面交汇', description:'赶上前面步行的队伍，再切到横穿人群前方。', hint:'朝队伍将要到的位置切入', gates:[5100,9700,12300], boost:LEVEL.finaleStart},
-  4:{name:'第四关', title:'高架廊桥', description:'从上行通道登桥，穿过桥面，从另一端下到站台。', hint:'对准入口 · 上桥后走到另一端', gates:[4500,9300,10000], boost:191},
+  4:{name:'第四关', title:'坡道接力', description:'上桥连掌，从坡顶选一侧下坡，两路在站台汇合。', hint:'坡顶看两侧 · 选一条跑到底', gates:[4100,7500,8500], boost:191},
   ...SECOND_CHAPTER,
+  ...THIRD_CHAPTER,
   5:{name:'第五关', title:'冲刺脱身', description:'踩上箭头加速，留意身后准备前扑的追赶者。', hint:'踩箭头加速 · 看准预备动作换边', gates:[4900,8800,9700], boost:208},
 });
 
@@ -73,38 +75,89 @@ export function chapterBoost(level) {
   return level === 1 ? TUNING.boost : level === 2 ? LEVEL_TWO_BOOST : {...LEVEL_TWO_BOOST, start:CHAPTER[level].boost};
 }
 
+// Each row is a distance along the platform and the center of a short double.
+const SKYBRIDGE_ROWS = {
+ opening:[[5.45,0,1],[9,.35],[13,.72],[17.4,2.15],[21,2.45],[25,2.6],[29,2.4],[33,2.12]],
+ climb:[[36,2.08],[39,2.08],[42,2.08],[45,2.08],[48,2.08],[51,2.08],[54,2.08]],
+ crest:[[57,2.18],[60,2.36],[63,2.64],[66,2.77],[69,2.71],[73,2.53],[77,2.33],[80,2.13]],
+ lower:[[114,1.13],[118,.65],[122,-.3],[126,-1.2],[130,-2.34],[134,-2.75],
+  [139,-3.02,1],[143,-2.7],[147,-2.08],[151,-1.1],[155,.65],[159,2.27],
+  [163,2.8],[168,3.1,1],[173,2.55],[177,2.4],[181,2.18],[185,2.02]],
+};
+const DESCENT_PATTERNS = [
+ {easy:[84,88,93,98,103,108], dense:[89,92,95,98,101,104,108,111]},
+ {easy:[85,89,94,99,104,108], dense:[88,92,95,98,102,105,109,111.6]},
+ {easy:[84.5,89,93,98,103,107], dense:[90,93,96,99,102,105,108.5,111.5]},
+];
+
+function skybridgeCourse(seed,variant) {
+ const random=rng(seed ^ 0xd4b63ac1);
+ const sign=random()<.5?-1:1;
+ const denseSide=random()<.5?-1:1;
+ const pattern=DESCENT_PATTERNS[Math.floor(random()*DESCENT_PATTERNS.length)];
+ const targets=[];
+ function row(section,d,lane,count=2,branch){
+  const depth=d+(random()-.5)*.24;
+  const center=lane+(random()-.5)*.12;
+  for(const side of count===1?[0]:[-1,1]){
+   const at=depth+(side===1?random()*.14:0);
+   targets.push({
+    section,branch,d:at,z:TUNING.startZ-at,x:center+side*.74,corridorX:center,
+    ...(count===2?{rank:section+'-'+d,row:side}:{}),
+    type:'normal',motion:0,pose:Math.floor(random()*3),phase:random()*TUNING.smoke.cycle,fall:Math.floor(random()*3),
+   });
+  }
+ }
+ for(const section of ['opening','climb','crest']){
+  for(const [d,x,count] of SKYBRIDGE_ROWS[section])row(section,d,x*sign,count);
+ }
+ for(const [branch,side] of [['easy',-denseSide],['dense',denseSide]]){
+  pattern[branch].forEach((d,index)=>{
+   const lane=branch==='easy'?2.11:2.13+.13*Math.sin(index*1.8);
+   row('descent-'+branch,d,lane*side,branch==='dense'&&(index===0||index===pattern.dense.length-1)?1:2,branch);
+  });
+ }
+ for(const [d,x,count] of SKYBRIDGE_ROWS.lower)row('merge',d,x*sign,count);
+ const boost=CHAPTER[4].boost;
+ const finale=segmentedFinale(seed,4,TUNING.startZ).map(target=>{
+  const d=target.d+boost-LEVEL.finaleStart;
+  return {...target,d,z:TUNING.startZ-d};
+ });
+ const ordinary=targets.sort((a,b)=>a.d-b.d).map((target,index)=>({...target,id:'l4-'+(index+1)}));
+ return {id:'qingfeng-slope-relay',seed,number:variant+1,length:finale.at(-1).d+4,
+  targets:[...ordinary,...finale],obstacles:[],ramp:RAMP,dashes:[],
+ };
+}
+
 export function chapterCourse(level, seed) {
+  if(level>=11)return thirdChapterCourse(level,seed);
   if(level>=6)return secondChapterCourse(level,seed);
   const variant = Math.max(0, LEVEL_TWO_SEEDS.indexOf(seed));
   if(level===3){
     const finale=segmentedFinale(seed,3,TUNING.startZ);
     return thirdCourse(seed,variant,finale);
   }
+  if(level===4)return skybridgeCourse(seed,variant);
   const random=rng(seed ^ Math.imul(level,1061));
   const jitter=span=>(random()-.5)*span;
   const pick=list=>list[Math.floor(random()*list.length)];
   const side=()=>pick([-1,1]);
-  const bridge=level===4?RAMP:null;
   const targets=[];
   const add=(section,d,x,extra={})=>targets.push({section,d,x,...extra});
   const openingSide=side();
   for(const [i,x] of [0,.52,1.22,-.56].entries())add('opening',5.45+i*3.9,x*openingSide);
-  const windows=bridge
-   ?[['station',22,4.2],['funnel',34,1.65],['climb',46,1.24],['bridge-entry',58,1.7],
-     ['bridge-main',70,3.38],['bridge-exit',82,2.3],['descend',94,1.30],['lower-exit',106,1.4],
-     ['platform',118,3.5],['near-water',130,2.1],['return',143,3.8],['release',157,3.75],['approach',174,3.7]]
-   :[['first-dash',19,3.1],['dash-chain',35,2.6],['dash-exit',49,3],['follow',62,3.4],
+  const windows=[['first-dash',19,3.1],['dash-chain',35,2.6],['dash-exit',49,3],['follow',62,3.4],
      ['first-lunge',76,3.45],['escape-lane',90,3.45],['puddle',104,2.25],['clear-puddle',118,3.7],
      ['second-dash-lead',132,2.2],['second-dash',146,3.35],['dash-lunge',160,3.35],
      ['release',174,3.5],['return',188,3.75]];
-  const waterX=side()*3.15,waterDistance=bridge?135:109;
-  for(const [index,[section,start,width]] of windows.entries()){
+  const waterX=side()*3.15,waterDistance=109;
+  for(const [section,start,width] of windows){
    const boundary=targets.length;
    let valid=false;
    for(let attempt=0;attempt<38&&!valid;attempt++){
     targets.length=boundary;
     const mood=pick(['cross','scatter','staggered','forward']);
-    const avoidPuddle=section==='near-water'||section==='puddle';
+    const avoidPuddle=section==='puddle';
     const center=avoidPuddle?-Math.sign(waterX)*1.72:side()*(.78+random()*(width-.62));
     const rankSpacing=2.65+random()*1.05;
     const d=start+jitter(.68);
@@ -115,7 +168,7 @@ export function chapterCourse(level, seed) {
      for(const row of [-1,1]){
       const loose=order==='loose'&&row===1;
       const x=lane+row*(loose?1.08+random()*.42:.70+random()*.10);
-      const edge=bridgeLimit(bridge,depth)-.32;
+      const edge=TUNING.laneLimit-.32;
       add(section,depth+(row===1?(loose?.64+random()*.49:random()*.24):0),Math.max(-edge,Math.min(edge,x)),{
        corridorX:loose?undefined:lane,rank:loose?undefined:section+'-'+rank,row,
       });
@@ -123,7 +176,7 @@ export function chapterCourse(level, seed) {
     }
     const depth=d+6.35+jitter(.52);
     const direction=side();
-    const arrival=at=>at/TUNING.speed-(bridge?0:at>146?.92:at>23?.51:0);
+    const arrival=at=>at/TUNING.speed-(at>146?.92:at>23?.51:0);
     const traveler=(at,sign,compact=false)=>{
      const span=Math.min(width+(compact?-.28:.55),compact?2.64:3.60);
      const velocity=2.10+random()*.78;
@@ -137,16 +190,14 @@ export function chapterCourse(level, seed) {
      const startAt=Math.max(0,arrival(depth)-1.7);
      add(section,depth,center*.61,{walk:{kind:'linear',dx:0,dz:-2.9,start:startAt,end:startAt+duration}});
     }else add(section,depth,center*.68+jitter(.86));
-    if(index<12||!bridge){
-     const late=d+9.64+jitter(.48);
-     if(mood==='cross'&&!avoidPuddle&&random()<.42)traveler(late,-direction,true);
-     else add(section,late,avoidPuddle?-Math.sign(waterX)*1.1:side()*(width*.55+random()*.56));
-    }
+    const late=d+9.64+jitter(.48);
+    if(mood==='cross'&&!avoidPuddle&&random()<.42)traveler(late,-direction,true);
+    else add(section,late,avoidPuddle?-Math.sign(waterX)*1.1:side()*(width*.55+random()*.56));
     valid=thirdLayoutIssues(targets).length===0;
    }
    if(!valid)throw new Error('Invalid '+section+' for seed '+seed);
   }
-  add('before-finale',bridge?185:202,.2);
+  add('before-finale',202,.2);
   const boost=CHAPTER[level].boost;
   const finale=segmentedFinale(seed,level,TUNING.startZ).map(target=>{
    const d=target.d+boost-LEVEL.finaleStart;
@@ -156,23 +207,21 @@ export function chapterCourse(level, seed) {
    ...target,id:'l'+level+'-'+(index+1),z:TUNING.startZ-target.d,type:'normal',motion:0,
    pose:Math.floor(random()*3),phase:random()*TUNING.smoke.cycle,fall:Math.floor(random()*3),
   }));
-  const waves=bridge
-   ?[{key:'bridge',from:62,to:85,max:1,cap:1},{key:'lower',from:117,to:133,max:2,cap:2}]
-   :[{key:'first-follow',from:60,to:75,max:1,cap:1},
+  const waves=[{key:'first-follow',from:60,to:75,max:1,cap:1},
      {key:'first-lunge',from:76,to:86,max:1,cap:2,lunge:[86,103]},
      {key:'second-lunge',from:128,to:145,max:1,cap:3,lunge:[148,179]}];
-  const dashes=bridge?[]:[{from:19.5,to:54.5,x:0,width:2.15},{from:140.5,to:176.5,x:side()*2.72,width:1.48}];
-  return {id:bridge?'qingfeng-skybridge':'qingfeng-dash',seed,number:variant+1,
-   length:finale.at(-1).d+4,targets:[...ordinary,...finale],obstacles:[],ramp:bridge,dashes,
-   pursuit:{waterX,waterDistance,stopDistance:boost-8,waves,bridge},
+  const dashes=[{from:19.5,to:54.5,x:0,width:2.15},{from:140.5,to:176.5,x:side()*2.72,width:1.48}];
+  return {id:'qingfeng-dash',seed,number:variant+1,
+   length:finale.at(-1).d+4,targets:[...ordinary,...finale],obstacles:[],ramp:null,dashes,
+   pursuit:{waterX,waterDistance,stopDistance:boost-8,waves,bridge:null},
   };
 }
 
 export function stageHint(level, distance) {
   if (level === 3 && distance > 23 && distance < 40) return '队伍在横穿 · 看准前进方向';
   if (level === 3 && distance > 71 && distance < 111) return '留意不同走向 · 给下一簇留出换边时间';
-  if(level===4&&distance>19&&distance<34)return '前方上行通道 · 对准入口';
-  if(level===4&&distance>=57&&distance<86)return '廊桥 · 从另一端下到站台';
+  if(level===4&&distance>19&&distance<35)return '前方上坡 · 顺着双排走';
+  if(level===4&&distance>=69&&distance<86)return '下坡有两路 · 选一侧';
   if(level===5&&((distance>11&&distance<21)||(distance>126&&distance<141)))return '踩亮色箭头 · 短距离冲刺';
   return '';
 }
