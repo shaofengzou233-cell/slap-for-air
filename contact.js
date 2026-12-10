@@ -62,7 +62,7 @@ export function sweptHand(previous,current,oldTorso,torso){
  let first=null;
  for(const [i,part] of current.entries()){
   for(const [j,body] of torso.entries()){
-   const hit=sweptCapsules(previous[i],part,oldTorso[j],body);
+   const hit=sweptCapsules(previous[i],part,oldTorso[j]??body,body);
    if(hit&&(!first||hit.fraction<first.fraction))first={...hit,part:part.name,body:body.name};
    if(first?.fraction===0)return first;
   }

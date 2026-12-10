@@ -1,8 +1,8 @@
-import {LIFT} from './third-chapter.js?v=16.1.0';
-import {obstacleAt} from './second-chapter.js?v=16.1.0';
-import {T,box} from './world.js?v=16.1.0';
-import {TUNING} from './pace-config.js?v=16.1.0';
-import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.1.0';
+import {LIFT} from './third-chapter.js?v=16.1.1';
+import {obstacleAt} from './second-chapter.js?v=16.1.1';
+import {T,box} from './world.js?v=16.1.1';
+import {TUNING} from './pace-config.js?v=16.1.1';
+import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.1.1';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
@@ -137,16 +137,20 @@ export class Chase {
   const section=this.waves.find(entry=>source.d>=entry.from&&source.d<entry.to);
   const crowd=this.people.filter(p=>p.state!=='out');
   const advanced=section?.lunge&&!this.advancedUsed.has(section.key);
-  const max=pursuitLimits[this.level]??4;
+  const normalMax=pursuitLimits[this.level]??4;
   const from=followStarts[this.level]??43;
   const growth=clamp((source.d-from)/(this.stopDistance-from-8)*(this.level>=18?1.2:1),0,1);
-  const cap=Math.min(max,Math.max(section?.cap??1,2+Math.floor((max-1)*growth)));
+  const nearLift=this.courseObstacles.some(item=>item.kind==='lift'&&
+   item.d-source.d>=LIFT.recruitTail&&item.d-source.d<=LIFT.recruitLead);
+  const max=nearLift?Math.max(normalMax,LIFT.recruitLimit):normalMax;
+  const extra=nearLift?LIFT.recruitExtra:0;
+  const cap=Math.min(max,Math.max(section?.cap??1,2+Math.floor((normalMax-1)*growth))+extra);
   const reserve=!advanced&&this.waves.some(w=>w.lunge&&!this.advancedUsed.has(w.key)&&source.d<w.to);
   const eligible=section||source.d>=from&&source.d<this.stopDistance-8;
   const inWave=section?crowd.filter(p=>p.wave===section.key).length:0;
   const selected=eligible&&!this.done&&!this.selected.has(source.id)&&
    crowd.length<Math.min(max,cap-(reserve?1:0))&&
-   (!section||advanced||inWave<Math.max(2,section.max))&&time-this.lastJoin>=.51;
+   (!section||advanced||inWave<Math.max(2,section.max)+extra)&&time-this.lastJoin>=(nearLift?LIFT.recruitInterval:.51);
   // One expression at a time, including ordinary hit reactions.
   const noticeFree=selected||time>=(this.notice?.until??0)+1.05;
   if(!this.done&&noticeFree&&(this.showOrdinaryReactions||selected))this.notice={source,until:time+(selected?.42:.49)};
@@ -173,7 +177,7 @@ export class Chase {
   for(const person of group){
    const p=person.source.actor.root.position;
    const preferred=(p.x-item.x>=0)?1:0;
-   const side=sides[preferred].length>sides[1-preferred].length+2?1-preferred:preferred;
+   const side=sides[preferred].length>sides[1-preferred].length+1?1-preferred:preferred;
    sides[side].push(person);
   }
   for(const [i,people] of sides.entries()){
@@ -182,7 +186,7 @@ export class Chase {
     const rank=people.length-index-1;
     const p=person.source.actor.root.position;
     person.form={item,side,rank,entered:time,phase:0,from:{x:p.x,z:p.z,time},
-     x:item.x+side*(.72+(rank%2)*.37),z:item.z-item.halfZ-2.0-rank*1.87};
+     x:item.x+side*(.72+(rank%2)*.37),z:item.z-item.halfZ-2.0-rank*LIFT.rankGap};
     if(!['down','rising','pounce','trip'].includes(person.state)){person.state='form';person.age=0;person.vx=0;}
    }
   }
@@ -224,7 +228,7 @@ export class Chase {
    person.state='chase';person.age=0;person.form=null;
    return;
   }
-  const rate=Math.min(1,speed*dt/Math.max(.001,dist));
+  const rate=Math.min(1,speed*LIFT.routePace*dt/Math.max(.001,dist));
   const moved=this.courseMovement(person,{x:p.x+dx*rate,z:p.z+dz*rate},dt,time,player);
   p.set(moved.x,this.ground(moved.z),moved.z);
   if(dist>.12)person.source.actor.root.rotation.y=Math.atan2(dx,dz);
@@ -241,7 +245,7 @@ export class Chase {
   }).sort((a,b)=>a.source.actor.root.position.z-b.source.actor.root.position.z)[0];
   if(!chosen)return;
   const p=chosen.source.actor.root.position;
-  chosen.attack=window.attack;chosen.state='windup';chosen.age=0;
+  chosen.attack=window.attack;chosen.state='windup';chosen.age=0;chosen.lockedX=undefined;
   this.windowUsed.add(window);this.lungeUntil=time+2.25;
   this.log('lunge-windup',time,{target:chosen.source.id,x:p.x,z:p.z,gap:p.z-player.z,attack:chosen.attack});
  }
@@ -307,19 +311,28 @@ export class Chase {
   const limit=this.terrain?(this.world.bridgeLimit?.(z)??laneLimit):laneLimit;
   return clamp(x,-limit,limit);
  }
+ attackTiming(attack){
+  const kick=attack==='kick';
+  if(this.level>=11)return kick?{wind:.82,flight:.43,recovery:.77}:{wind:.70,flight:.34,recovery:.56};
+  return kick?{wind:.64,flight:.43,recovery:.77}:{wind:.44,flight:.34,recovery:.56};
+ }
  pounce(person,dt,player,previousPlayer,time){
   const root=person.source.actor.root,p=root.position;
   const kick=person.attack==='kick';
-  const wind=kick?.64:.44,flight=kick?.43:.34,recovery=kick?.77:.56;
+  const {wind,flight,recovery}=this.attackTiming(person.attack);
   if(person.state==='windup'){
    const advance=this.courseMovement(person,{x:p.x,z:p.z-speed*dt},dt,time,player);
    p.x=advance.x;p.z=advance.z;
+   if(this.level>=11&&person.age>=.19&&person.lockedX===undefined){
+    person.lockedX=clamp(player.x,p.x-4.8,p.x+4.8);
+    this.log('lunge-lock',time,{target:person.source.id,x:person.lockedX,attack:person.attack});
+   }
    if(person.state==='trip'||person.age<wind)return;
    const strafe=clamp((player.x-previousPlayer.x)/Math.max(dt,.001)*.08,-1.35,1.35);
    person.state='pounce';person.age=0;
    person.origin={x:p.x,z:p.z};
-   const x=clamp(player.x+strafe,-laneLimit,laneLimit);
-   person.goal={x:p.x+clamp(x-p.x,-4.8,4.8),z:Math.max(p.z-(kick?15:11.1),player.z-speed*(flight-.02)-.16)};
+   const x=person.lockedX??clamp(player.x+strafe,-laneLimit,laneLimit);
+   person.goal={x:person.lockedX??p.x+clamp(x-p.x,-4.8,4.8),z:Math.max(p.z-(kick?15:11.1),player.z-speed*(flight-.02)-.16)};
    root.rotation.y=Math.atan2(person.goal.x-p.x,person.goal.z-p.z);
    this.log('lunge-launch',time,{target:person.source.id,origin:person.origin,goal:person.goal,attack:person.attack});
    return;
@@ -502,7 +515,7 @@ export class Chase {
   for(const {source,state,age,braking,groundPose,attack,trip,form} of this.people){
    const actor=source.actor;
    if(state==='down')continue;
-   actor.pose(time,{run:['out','rising','windup','pounce','recover','trip'].includes(state)?0:state==='search'?0:state==='form'?.78:1});
+   actor.pose(time,{run:['out','rising','windup','pounce','recover','trip'].includes(state)?0:state==='search'?0:state==='form'?1.15:1});
    if(state==='chase'){for(const arm of actor.arms){arm.shoulder.rotation.z=arm.side*.13;arm.elbow.rotation.x=-.62;}}
    if(state==='search'){
     const look=Math.sin(age*7.8+form.side*.65);
@@ -530,13 +543,30 @@ export class Chase {
     for(const leg of actor.legs){leg.hip.rotation.x=-.62*bend;leg.knee.rotation.x=1.15*bend;}
    }
    if(state==='windup'||state==='pounce'||state==='recover'){
-    const kick=attack==='kick',flight=kick?.43:.34,recovery=kick?.77:.56,wind=kick?.64:.44;
+    const kick=attack==='kick',{wind,flight,recovery}=this.attackTiming(attack);
     const lift=state==='pounce'?Math.sin(Math.PI*Math.min(1,age/flight)):0;
     actor.body.rotation.x=state==='pounce'?(kick?-.35:.69):state==='recover'?.51*(1-age/recovery):.19+Math.min(age/wind,1)*.42;
     for(const arm of actor.arms){arm.shoulder.rotation.x=state==='pounce'?(kick?-.72:-1.42):-.52;arm.elbow.rotation.x=-.64;}
     for(const [index,leg] of actor.legs.entries()){
      leg.hip.rotation.x=kick&&index===0?(state==='windup'?-Math.min(1,age/wind)*.82:-1.40*lift):-lift*.63;
      leg.knee.rotation.x=kick&&index===0&&state==='pounce'?.12:.42+lift*.55;
+    }
+    if(this.level>=11&&state==='windup'){
+     const brace=T.MathUtils.smoothstep(age,0,wind*.62);
+     actor.rig.position.y-=brace*.31;
+     actor.body.rotation.x=.21+brace*.52;
+     for(const leg of actor.legs){leg.hip.rotation.x-=brace*.56;leg.knee.rotation.x+=brace*.72;}
+    }
+    if(this.level>=11&&!kick&&state==='pounce'){
+     const phase=clamp(age/flight,0,1);
+     const spin=T.MathUtils.smoothstep(phase,.05,.91)*Math.PI*2;
+     const tuck=Math.sin(phase*Math.PI);
+     actor.rig.rotation.x=spin;
+     actor.rig.position.y=.83*(1-Math.cos(spin));
+     actor.rig.position.z=-.83*Math.sin(spin);
+     actor.body.rotation.x=.18*tuck;
+     for(const arm of actor.arms){arm.shoulder.rotation.x=-.9*tuck;arm.elbow.rotation.x=-1.23*tuck;}
+     for(const leg of actor.legs){leg.hip.rotation.x=-1.3*tuck;leg.knee.rotation.x=1.66*tuck;}
     }
    }
    if(state==='rising'){
@@ -559,7 +589,10 @@ export class Chase {
  }
  note(distance){
   const warning=this.people.find(person=>person.state==='windup');
-  if(warning)return warning.attack==='kick'?'留意飞踢 · 准备换边':'小心前扑 · 现在换边';
+  if(warning){
+   if(this.level>=11&&warning.lockedX!==undefined)return '扑击方向已锁定 · 现在横移';
+   return warning.attack==='kick'?'留意飞踢 · 准备换边':this.level>=11?'追兵压低身体 · 准备横移':'小心前扑 · 现在换边';
+  }
   if(this.slip>0)return '地滑 · 正在站稳';
   const waterDistance=startZ-this.water.z;
   if(distance>waterDistance-27&&distance<waterDistance)return '前方有水渍 · 先引过去，再绕开';

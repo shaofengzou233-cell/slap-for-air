@@ -1,4 +1,4 @@
-import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=16.1.0';
+import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=16.1.1';
 
 export const CHAPTER_KEY = 'air-chapter-one-v1';
 export const TEST_CHAPTER_KEY=CHAPTER_KEY+'-test';

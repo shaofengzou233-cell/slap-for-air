@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=16.1.0';
-import {TUNING} from './pace-config.js?v=16.1.0';
-import {floorTop} from './cover-fit.js?v=16.1.0';
+import {makeHeroSurface} from './hero-surface.js?v=16.1.1';
+import {TUNING} from './pace-config.js?v=16.1.1';
+import {floorTop} from './cover-fit.js?v=16.1.1';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -395,8 +395,10 @@ export class Actor{
     // target is met farther along the open palm while the elbow stays extended.
     const distance=Math.max(.001,Math.hypot(relative.x,relative.z));
     const palmLength=.18*arm.hand.scale.y*this.root.scale.x;
+    const vertical=jumpOffset?Math.min(length*.78,Math.max(0,-relative.y)*.76):0;
     const extended=length*.99;
-    const cosine=(distance**2+palmLength**2-extended**2)/(2*distance*palmLength);
+    const horizontal=Math.sqrt(Math.max(.04,extended**2-vertical**2));
+    const cosine=(distance**2+palmLength**2-horizontal**2)/(2*distance*palmLength);
     const across=Math.acos(T.MathUtils.clamp(cosine,Math.cos(2.38),Math.cos(.46)));
     const contactFingers=bear-across;
     const drop=jumpOffset?T.MathUtils.clamp(-relative.y*.62,0,.62):0;
@@ -413,7 +415,7 @@ export class Actor{
     height=T.MathUtils.clamp(contactWrist.y,jumpOffset?-length*.83:-.09,.09)*swing*(1-release);
     fingerDrop=drop*swing*(1-release);
     wristLength=T.MathUtils.lerp(wristLength,
-     T.MathUtils.clamp(contactWrist.length(),length*.982,length*.998),swing*(1-release));
+     T.MathUtils.clamp(contactWrist.length(),length*(jumpOffset?.66:.982),length*.998),swing*(1-release));
     fingerYaw=T.MathUtils.lerp(T.MathUtils.lerp(spreadYaw,contactFingers,swing)+.19*finish,spreadYaw,release);
     lift=1-(1-ready)*release;
    }
@@ -487,12 +489,13 @@ export class Actor{
   return handVolumes.map(({name,a,b,r})=>capsuleOn(hand,name,a,b,r));
  }
 
- torsoVolumes(){
+ torsoVolumes(airborne=false){
   const body=this.body;
   body.updateWorldMatrix(true,false);
   return [
    capsuleOn(body,'upper torso',new T.Vector3(0,.21,0),new T.Vector3(0,.38,0),this.kind==='normal'?.156:.206),
    capsuleOn(body,'shoulders',new T.Vector3(-.29*this.width,.37,0),new T.Vector3(.29*this.width,.37,0),this.kind==='normal'?.112:.127),
+   ...(airborne?[capsuleOn(this.head,'head',new T.Vector3(0,.055,0),new T.Vector3(0,.165,0),this.kind==='heavy'?.205:.190)]:[]),
   ];
  }
 

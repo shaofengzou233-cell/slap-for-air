@@ -1,8 +1,8 @@
-import {segmentedFinale} from './finale-patterns.js?v=16.1.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.1.1';
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
- version:'16.1.0-chapter-one',speed:12.5,finaleSpeed:18.5,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
+ version:'16.1.1-chapter-one',speed:12.5,finaleSpeed:18.5,startZ:4,laneLimit:6.1,lateralSpeed:38,keyboardSpeed:30,touchTravel:28,heroScale:.92,
  simulationStep:1/120,previewDistance:54,retainBehind:13,
  quick:{prepare:.013,impact:.048,duration:.113},
  heavy:{prepare:.027,impact:.066,duration:.124},

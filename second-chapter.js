@@ -1,7 +1,7 @@
-import {LEVEL,TUNING,rng} from './pace-config.js?v=16.1.0';
-import {segmentedFinale} from './finale-patterns.js?v=16.1.0';
-import {rhythmPhrases,phraseActors} from './course-rhythm.js?v=16.1.0';
-import {thirdLayoutIssues} from './third-course.js?v=16.1.0';
+import {LEVEL,TUNING,rng} from './pace-config.js?v=16.1.1';
+import {segmentedFinale} from './finale-patterns.js?v=16.1.1';
+import {rhythmPhrases,phraseActors} from './course-rhythm.js?v=16.1.1';
+import {thirdLayoutIssues} from './third-course.js?v=16.1.1';
 
 
 export const SECOND_CHAPTER=Object.freeze({
