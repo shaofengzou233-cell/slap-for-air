@@ -1,6 +1,7 @@
-import {LEVEL,TUNING,rng} from './pace-config.js?v=16.0.0';
-import {segmentedFinale} from './finale-patterns.js?v=16.0.0';
-import {thirdLayoutIssues} from './third-course.js?v=16.0.0';
+import {LEVEL,TUNING,rng} from './pace-config.js?v=16.1.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.1.0';
+import {rhythmPhrases,phraseActors} from './course-rhythm.js?v=16.1.0';
+import {thirdLayoutIssues} from './third-course.js?v=16.1.0';
 
 
 export const SECOND_CHAPTER=Object.freeze({
@@ -64,55 +65,30 @@ export function secondChapterCourse(level,seed,rules=SECOND_CHAPTER[level],spec=
   add('exit-cross-'+i,d,-direction*span,{walk:{kind:'linear',dx:direction*span*2,dz:0,start,end:start+duration}});
  }
  const bridge=spec.bridge??null;
- for(let start=21;start<rules.boost-11;start+=11.05){
+ for(const phrase of rhythmPhrases(level,seed,21,rules.boost-8)){
   const sector=targets.length;
-  let valid=false;
-  for(let attempt=0;attempt<55&&!valid;attempt++){
+  const {from,span}=phrase;
+  const maxX=bridge&&from<bridge.start+bridge.up+bridge.deck+bridge.down+10&&from+span>bridge.start-10?2.12:4.75;
+  const arrival=d=>d/TUNING.speed-previewPadCount(d)*.54;
+  for(let attempt=0;attempt<24;attempt++){
    targets.length=sector;
-   let mood=pick(['double','scatter','cross','forward','slant']);
-   const pos=start+between(-.22,.23);
-   const maxX=bridge&&(level===8?start>113&&start<183:start>bridge.start-12&&start<bridge.start+bridge.up+bridge.deck+bridge.down+10)?2.12:4.55;
-   const center=sign()*between(1.6,maxX-.45);
-   const section='encounter-'+Math.round(start);
-   const dashes=previewPadCount(pos);
-   const nearCase=bags.find(bag=>Math.abs(bag.d-pos)<9);
-   const landing=bags.find(bag=>bag.d>=pos-1&&bag.d<=pos+9);
-   const stationary=(at,x,opts)=>{
-    if(level>=11&&blockers.some(o=>Math.abs(o.d-at)<o.halfZ+.56&&Math.abs(x-o.x)<o.halfX+.40))return;
-    if(blockers.some(o=>Math.abs(o.d-at)<1.30+(o.kind==='cart'?.58:0)))at+=2.00;
-    if(blockers.some(o=>Math.abs(o.d-at)<1.13))at+=1.82;
-    add(section,at,x,opts);
-   };
-   const follow=side=>Math.max(-maxX,Math.min(maxX,side));
-   for(let i=0;i<3;i++){
-    const at=pos+i*between(2.72,3.17),lane=follow(center+(mood==='slant'?i*sign()*.47:between(-.38,.38)));
-    if(mood==='scatter'&&i===1){
-     stationary(at,lane+between(-.30,.30));
-     stationary(at+1.02,follow(-lane*.81));
-    }else{
-     for(const row of [-1,1])stationary(at+(row>0?between(.02,.17):0),follow(lane+row*.73),{
-      row,corridorX:lane,rank:section+'-'+i,
-     });
-    }
+   const group=phraseActors(phrase,random,maxX,arrival);
+   for(const target of group){
+    if(palms.some(pad=>target.walk?Math.abs(pad.d-target.d)<3.0:
+      Math.abs(pad.d-target.d)<2.1&&Math.abs(pad.x-target.x)<1.45))continue;
+    if(blockers.some(o=>target.walk?Math.abs(o.d-target.d)<2.6:
+      Math.abs(o.d-target.d)<o.halfZ+.80&&Math.abs(o.x-target.x)<o.halfX+.47))continue;
+    const targetInside=target.walk&&(Math.abs(target.x+target.walk.dx)>maxX||target.d-target.walk.dz>=rules.boost-3);
+    if(!targetInside)targets.push(target);
    }
-   if(mood==='cross'||mood==='forward'||landing){
-    const at=landing?landing.d+4.9+between(0,.55):pos+8.55+between(-.32,.42);
-    if(blockers.every(o=>Math.abs(o.d-at)>2.26)){
-     const direction=sign(),span=Math.min(maxX,between(2.75,3.65));
-     const dx=mood==='forward'&&!nearCase?0:direction*2*span,dz=dx?0:-2.1;
-     const duration=Math.hypot(dx,dz)/(dx?between(2.10,2.89):between(.92,1.34));
-     const arrival=at/TUNING.speed-dashes*.54;
-     const begin=Math.max(0,arrival-duration*between(.40,.64));
-     add(section,at,dx?-direction*span:center*.78,{walk:{kind:'linear',dx,dz,start:begin,end:begin+duration}});
-    }
-   }else if(!blockers.some(o=>Math.abs(o.d-(pos+8.73))<2.12))stationary(pos+8.73,follow(-center*.73));
-   valid=thirdLayoutIssues(targets).length===0;
+   if(thirdLayoutIssues(targets).length===0)break;
+   if(attempt===23)targets.length=sector;
   }
-  if(!valid)targets.length=sector;
  }
  for(const pad of palms){
   for(let i=0;i<7;i++){
-   const d=pad.d+3.4+i*5.8,x=(i%2===0?1:-1)*(3.3+random()*1.15);
+   const side=(i%2===0?1:-1)*Math.sign(pad.x||1);
+   const d=pad.d+3.5+i*5.8,x=Math.max(-5.25,Math.min(5.25,pad.x+side*(2.45+random()*.42)));
    if(blockers.some(o=>Math.abs(o.d-d)<o.halfZ+.8&&Math.abs(o.x-x)<o.halfX+.65))continue;
    targets.push({d,x,section:'palm-window-'+pad.id});
    if(thirdLayoutIssues(targets).length)targets.pop();
@@ -157,5 +133,5 @@ export function secondChapterCourse(level,seed,rules=SECOND_CHAPTER[level],spec=
  return {id:'second-chapter-'+level,number:1,seed,length:finale.at(-1).d+4,ramp:bridge,targets:[...ordinary,...finale],
   obstacles:[],courseObstacles:blockers,...(level>=11?{lifts,palms}:{}),jump:rules.jump??false,
   dashes:[spec.dash,spec.lastDash].filter(Boolean).map(from=>({from,to:from+35,x:sign()*2.0,width:1.62})),
-  pursuit:{waterX,waterDistance:spec.water,stopDistance:rules.boost-8,waves,bridge,airborne:true}};
+  pursuit:{waterX,waterDistance:spec.water,stopDistance:rules.boost-8,waves,bridge,airborne:true,...(spec.attackWindows?{attackWindows:spec.attackWindows}:{})}};
 }

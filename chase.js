@@ -1,8 +1,8 @@
-import {LIFT} from './third-chapter.js?v=16.0.0';
-import {obstacleAt} from './second-chapter.js?v=16.0.0';
-import {T,box} from './world.js?v=16.0.0';
-import {TUNING} from './pace-config.js?v=16.0.0';
-import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.0.0';
+import {LIFT} from './third-chapter.js?v=16.1.0';
+import {obstacleAt} from './second-chapter.js?v=16.1.0';
+import {T,box} from './world.js?v=16.1.0';
+import {TUNING} from './pace-config.js?v=16.1.0';
+import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.1.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
@@ -18,7 +18,7 @@ const secondWaves=[
 ];
 const offsets=[0,-.78,.83,1.43,-1.56,2.13,-2.26,2.86,-3.04,3.55];
 const reaction=[5.5,4.92,5.84,5.18,4.81,5.06,4.63,5.42,4.75,5.01];
-export const pursuitLimits=Object.freeze([0,0,4,4,5,5,6,6,7,8,10,10,10,10,10,10,10,10,10,10,10]);
+export const pursuitLimits=Object.freeze([0,0,4,4,5,5,6,6,7,8,10,6,7,7,8,8,8,9,9,10,10]);
 const followStarts=[0,0,37,151,56,72,90,43,45,48,50];
 const bodyWidth=.53, bodyDepth=.83;
 const up=new T.Vector3(0,1,0);
@@ -64,6 +64,8 @@ export class Chase {
   this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48));
   this.stopDistance=pursuit?.stopDistance??266;
   this.waves=pursuit?.waves??secondWaves;
+  this.attackWindows=pursuit?.attackWindows??[];
+  this.windowUsed=new Set();this.exitRecoveryUntil=0;
   this.level=level;this.advancedUsed=new Set();this.waterSound=waterSound;this.lastSplash=-Infinity;
   this.showOrdinaryReactions=!pursuit;
   this.obstacles=layout.obstacles;this.courseObstacles=layout.courseObstacles??[];
@@ -108,6 +110,18 @@ export class Chase {
   this.anger=new T.Sprite(new T.SpriteMaterial({map:face,transparent:true,depthWrite:false}));
   this.anger.scale.set(.84,.84,1);this.anger.visible=false;
   root.add(this.anger);
+  if(this.level>=11){
+   const tile=document.createElement('canvas');tile.width=tile.height=96;
+   const label=tile.getContext('2d');
+   label.font='800 68px sans-serif';label.textAlign='center';label.textBaseline='middle';
+   label.lineJoin='round';label.lineWidth=9;label.strokeStyle='#264554';label.strokeText('?',48,51);
+   label.fillStyle='#fff4bf';label.fillText('?',48,51);
+   const question=new T.CanvasTexture(tile);question.colorSpace=T.SRGBColorSpace;
+   this.questions=Array.from({length:3},()=>{
+    const sprite=new T.Sprite(new T.SpriteMaterial({map:question,transparent:true,depthWrite:false}));
+    sprite.visible=false;root.add(sprite);return sprite;
+   });
+  }
   for(const side of [-1,1])box(root,side*2.65,.055,startZ-this.stopDistance,4.5,.015,.09,'#73bbad');
  }
  dispose(){
@@ -125,7 +139,7 @@ export class Chase {
   const advanced=section?.lunge&&!this.advancedUsed.has(section.key);
   const max=pursuitLimits[this.level]??4;
   const from=followStarts[this.level]??43;
-  const growth=clamp((source.d-from)/(this.stopDistance-from-8),0,1);
+  const growth=clamp((source.d-from)/(this.stopDistance-from-8)*(this.level>=18?1.2:1),0,1);
   const cap=Math.min(max,Math.max(section?.cap??1,2+Math.floor((max-1)*growth)));
   const reserve=!advanced&&this.waves.some(w=>w.lunge&&!this.advancedUsed.has(w.key)&&source.d<w.to);
   const eligible=section||source.d>=from&&source.d<this.stopDistance-8;
@@ -148,26 +162,88 @@ export class Chase {
   this.log('chase-selected',time,{target:source.id,wave,slot,count:crowd.length+1,advanced:Boolean(advanced)});
  }
  enterLift(item,runner,time){
-  this.hiddenLift=item;
-  let count=0;
-  for(const p of this.people){
-   if(p.state==='out')continue;
-   const root=p.source.actor.root.position;
-   if(root.z<item.z-item.halfZ-.4||root.z-runner.z>14)continue;
-   p.routeLift=item;
-   p.liftSide=Math.sign(root.x-item.x)||((p.slot%2)?-1:1);
-   p.liftStart={x:root.x,z:root.z,time};
-   count++;
+  const group=this.people.filter(person=>{
+   const root=person.source.actor.root.position;
+   return ['chase','windup','pounce','recover','rising','down','trip'].includes(person.state)&&
+    root.z>=item.z-item.halfZ-.4&&root.z-runner.z<=LIFT.followDepth;
+  }).sort((a,b)=>a.source.actor.root.position.z-b.source.actor.root.position.z);
+  const running=group.filter(p=>p.state!=='down'&&p.state!=='trip').map(p=>p.source.id);
+  this.hiddenLift={item,group};
+  const sides=[[],[]];
+  for(const person of group){
+   const p=person.source.actor.root.position;
+   const preferred=(p.x-item.x>=0)?1:0;
+   const side=sides[preferred].length>sides[1-preferred].length+2?1-preferred:preferred;
+   sides[side].push(person);
   }
-  return count;
+  for(const [i,people] of sides.entries()){
+   const side=i===0?-1:1;
+   for(const [index,person] of people.entries()){
+    const rank=people.length-index-1;
+    const p=person.source.actor.root.position;
+    person.form={item,side,rank,entered:time,phase:0,from:{x:p.x,z:p.z,time},
+     x:item.x+side*(.72+(rank%2)*.37),z:item.z-item.halfZ-2.0-rank*1.87};
+    if(!['down','rising','pounce','trip'].includes(person.state)){person.state='form';person.age=0;person.vx=0;}
+   }
+  }
+  return running;
+ }
+ liftProgress(item){
+  const group=this.hiddenLift?.item===item?this.hiddenLift.group:[];
+  const remaining=group.filter(p=>['form','search','rising','down','pounce','recover','trip'].includes(p.state));
+  return {eligible:remaining.length,ready:remaining.filter(p=>p.state==='search').map(p=>p.source.id)};
  }
  exitLift(item,time){
   this.hiddenLift=null;
+  this.exitRecoveryUntil=time+LIFT.exitSearchSeconds+.46;
   for(const p of this.people){
-   if(p.searchLift!==item.id||p.state!=='search')continue;
-   p.searchUntil=Math.max(p.searchUntil,time+LIFT.exitSearchSeconds);
-   p.source.counterUntil=p.searchUntil;
+   if(p.form?.item!==item)continue;
+   p.form.exited=time;
+   if(p.state==='search'){
+    p.searchUntil=time+LIFT.exitSearchSeconds;
+    p.source.counterUntil=p.searchUntil;
+   }
   }
+ }
+ advanceFormation(person,dt,time,player){
+  const f=person.form,p=person.source.actor.root.position,item=f.item;
+  const sideX=item.x+f.side*(item.halfX+RUNNER_RADIUS+.32),front=item.z-item.halfZ-.56;
+  if(f.phase===0&&Math.abs(p.x-sideX)<.14)f.phase=1;
+  if(f.phase<=1&&p.z<=front+.05)f.phase=2;
+  const x=f.phase<2?sideX:f.x,z=f.phase===0?Math.min(p.z,item.z+item.halfZ+.52):f.phase===1?front:f.z;
+  const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz);
+  if(f.phase===2&&dist<.16){
+   person.state='search';person.age=0;
+   person.searchUntil=f.exited?Math.max(time+.32,f.exited+LIFT.exitSearchSeconds):Infinity;
+   if(f.exited)person.source.counterUntil=person.searchUntil;
+   this.log('lift-form',time,{target:person.source.id,id:item.id,from:f.from,
+    x:p.x,z:p.z,side:f.side,rank:f.rank,runnerZ:player.z});
+   return;
+  }
+  if(f.exited&&time-f.exited>.58){
+   person.state='chase';person.age=0;person.form=null;
+   return;
+  }
+  const rate=Math.min(1,speed*dt/Math.max(.001,dist));
+  const moved=this.courseMovement(person,{x:p.x+dx*rate,z:p.z+dz*rate},dt,time,player);
+  p.set(moved.x,this.ground(moved.z),moved.z);
+  if(dist>.12)person.source.actor.root.rotation.y=Math.atan2(dx,dz);
+ }
+ startWindowAttack(distance,time,player){
+  if(this.hiddenLift||time<this.lungeUntil||time<this.exitRecoveryUntil||
+   this.people.some(p=>p.state==='windup'||p.state==='pounce'))return;
+  const window=this.attackWindows.find(w=>distance>=w.from&&distance<w.to&&!this.windowUsed.has(w));
+  if(!window||this.courseObstacles.some(o=>o.d>=distance-1&&o.d<distance+11))return;
+  const chosen=this.people.filter(p=>{
+   if(p.state!=='chase')return false;
+   const root=p.source.actor.root.position,gap=root.z-player.z;
+   return gap>2.05&&gap<(window.attack==='kick'?10.2:8.4)&&Math.abs(root.x-player.x)<3.45;
+  }).sort((a,b)=>a.source.actor.root.position.z-b.source.actor.root.position.z)[0];
+  if(!chosen)return;
+  const p=chosen.source.actor.root.position;
+  chosen.attack=window.attack;chosen.state='windup';chosen.age=0;
+  this.windowUsed.add(window);this.lungeUntil=time+2.25;
+  this.log('lunge-windup',time,{target:chosen.source.id,x:p.x,z:p.z,gap:p.z-player.z,attack:chosen.attack});
  }
  counter(source,time){
   const i=this.people.findIndex(p=>p.source===source&&p.state!=='out');
@@ -196,6 +272,7 @@ export class Chase {
   if(!(player.y>0)&&this.ground(player.z)<.07&&wet(player,this.water)&&!this.puddles.has('player')){
    this.puddles.add('player');this.stumble(time,'player-slip',player);this.splash(player,time);
   }
+  this.startWindowAttack(distance,time,player);
   for(const person of this.people){
    this.advance(person,dt,player,previousPlayer,time);
    this.checkWater(person,time);
@@ -279,7 +356,7 @@ export class Chase {
    const move=this.courseMovement(person,{x:p.x,z:p.z-speed*.30*dt},dt,time,player);
    p.x=move.x;p.z=move.z;
    if(person.state==='trip')return;
-   if(person.age>=recovery){person.state='chase';person.age=0;}
+   if(person.age>=recovery){person.state=person.form?'form':'chase';person.age=0;}
   }
  }
  courseMovement(person,to,dt,time,player,foot=0){
@@ -314,10 +391,10 @@ export class Chase {
    this.log('chase-rise',time,{target:source.id,wave:person.wave,x:p.x,z:p.z});
   }
   person.age+=dt;
+  if(person.state==='form'){this.advanceFormation(person,dt,time,player);return;}
   if(person.state==='search'){
-   p.z-=speed*LIFT.searchPace*dt;
-   if(time>=person.searchUntil&&!this.hiddenLift){
-    person.state='chase';person.age=0;person.routeLift=null;
+   if(time>=person.searchUntil){
+    person.state='chase';person.age=0;person.form=null;
     root.rotation.y=Math.PI;
    }
    return;
@@ -331,7 +408,7 @@ export class Chase {
     this.log('chase-trip-end',time,{target:source.id,id:trip.id,gap:p.z-player.z,previousGap:trip.gap,
      lost:person.age-(trip.z-p.z)/speed});
     person.tripCooldown=time+.55;
-    person.state='chase';person.age=0;person.trip=null;
+    person.state=person.form?'form':'chase';person.age=0;person.trip=null;
    }
    return;
   }
@@ -346,8 +423,9 @@ export class Chase {
    p.x=safe.x;p.z=safe.z;
    if(this.terrain)p.x=this.lane(p.x,p.z);
    if(person.age<stand)return;
-   person.state='chase';person.age=0;p.y=this.ground(p.z);root.rotation.set(0,Math.PI,0);
+   person.state=person.form?'form':'chase';person.age=0;p.y=this.ground(p.z);root.rotation.set(0,Math.PI,0);
    this.log('chase-run',time,{target:source.id,x:p.x,z:p.z});
+   if(person.state==='form')return;
   }
   const from={x:p.x,z:p.z};
   const gap=p.z-player.z;
@@ -363,11 +441,6 @@ export class Chase {
   const nearWater=waterAhead>-.8&&waterAhead<6.8&&Math.abs(p.x-this.water.x)<1.6;
   const offset=offsets[person.slot]*clamp((gap-1.1)/2.5,0,1);
   let goal=player.x+offset,detouring=false;
-  const lift=person.routeLift;
-  if(lift){
-   goal=lift.x+person.liftSide*(lift.halfX+RUNNER_RADIUS+.25);
-   if(Math.abs(goal)>laneLimit)goal=lift.x-person.liftSide*(lift.halfX+RUNNER_RADIUS+.25);
-  }
   for(const item of this.courseObstacles){
    const ahead=p.z-item.z;
    const isCase=item.kind==='case';
@@ -387,7 +460,7 @@ export class Chase {
   const {position,touched}=slidePastBins(p,next,this.obstacles);
   if(touched&&position.z>=p.z-.013)person.vx+=Math.sign(p.x-touched.x||goal-touched.x||1)*21*dt;
   // A protected runner can move away while the follower brakes at close range.
-  const holdBack=!lift&&!this.hiddenLift&&(this.immunity>0||Math.abs(position.x-player.x)>bodyWidth*.9);
+  const holdBack=!this.hiddenLift&&(this.immunity>0||Math.abs(position.x-player.x)>bodyWidth*.9);
   const steppedZ=Math.max(position.z,next.z);
   let nextZ=holdBack?Math.min(p.z,Math.max(steppedZ,player.z+.65)):steppedZ;
   let nextX=position.x;
@@ -404,14 +477,6 @@ export class Chase {
   const move=this.courseMovement(person,{x:nextX,z:nextZ},dt,time,player);
   p.set(this.lane(move.x,move.z),this.ground(move.z),move.z);
   if(person.state==='trip')return;
-  if(lift&&p.z<lift.z-lift.halfZ-2.16){
-   person.state='search';person.age=0;person.searchLift=lift.id;person.vx=0;
-   person.searchUntil=time+LIFT.searchSeconds;
-   if(!this.hiddenLift)source.counterUntil=person.searchUntil;
-   this.log('lift-pass',time,{target:source.id,id:lift.id,from:person.liftStart,
-    x:p.x,z:p.z,side:person.liftSide,runnerZ:player.z});
-   return;
-  }
   root.rotation.y=Math.PI-clamp(person.vx*.050,-.49,.49);
   if(this.checkWater(person,time))return;
   if(!this.hiddenLift&&this.immunity<=0&&gap<2&&Math.abs(p.y-this.ground(player.z)-(player.y??0))<.79&&crossedBody(from,p,previousPlayer,player)){
@@ -432,15 +497,28 @@ export class Chase {
    this.anger.position.y+=.68;
    this.anger.material.opacity=clamp((notice.until-this.time)*7,0,1);
   }
-  for(const {source,state,age,braking,groundPose,attack,trip} of this.people){
+  let questionIndex=0;
+  for(const marker of this.questions??[])marker.visible=false;
+  for(const {source,state,age,braking,groundPose,attack,trip,form} of this.people){
    const actor=source.actor;
    if(state==='down')continue;
-   actor.pose(time,{run:['out','rising','windup','pounce','recover','trip'].includes(state)?0:state==='search'?.30:1});
+   actor.pose(time,{run:['out','rising','windup','pounce','recover','trip'].includes(state)?0:state==='search'?0:state==='form'?.78:1});
    if(state==='chase'){for(const arm of actor.arms){arm.shoulder.rotation.z=arm.side*.13;arm.elbow.rotation.x=-.62;}}
    if(state==='search'){
-    actor.root.rotation.y=Math.PI+Math.sin(T.MathUtils.smoothstep(age,0,.18)*Math.PI*.5)*.85;
-    actor.head.rotation.y=1.12;
-    actor.body.rotation.x=.10;
+    const look=Math.sin(age*7.8+form.side*.65);
+    actor.root.rotation.y=Math.PI+look*.48;
+    actor.head.rotation.y=look*.98;
+    actor.body.rotation.x=.08;
+    const marker=this.questions?.[questionIndex];
+    const pop=age-.04-(form.rank%3)*.08;
+    if(marker&&pop>0&&pop<.78){
+     questionIndex++;
+     actor.head.getWorldPosition(marker.position);
+     marker.position.y+=.57+Math.sin(Math.min(1,pop/.24)*Math.PI)*.12;
+     marker.scale.setScalar(.47+Math.sin(Math.min(1,pop/.2)*Math.PI)*.17);
+     marker.material.opacity=Math.min(1,pop*14,(.78-pop)*9);
+     marker.visible=true;
+    }
    }
    if(state==='trip'){
     const fall=T.MathUtils.smoothstep(age,0,.14),rise=T.MathUtils.smoothstep(age,.22,tripSeconds);

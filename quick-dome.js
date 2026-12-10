@@ -1,8 +1,8 @@
-import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=16.0.0';
-import {World, T} from './world.js?v=16.0.0';
+import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=16.1.0';
+import {World, T} from './world.js?v=16.1.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimBonus} from './chapter-progress.js?v=16.0.0';
+import {readChapter, hasBonus, claimRewards, rewardProgress} from './chapter-progress.js?v=16.1.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');
@@ -13,23 +13,29 @@ const result = byId('result');
 const soundButton = byId('mute');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const query = new URLSearchParams(location.search);
+const test=query.get('test')==='1';
 const bonus=query.get('bonus');
 const requestedNode=bonus==='1'?STAR_DOME_REWARD:bonus;
 const node=requestedNode&&Object.hasOwn(REWARD_NODES,requestedNode)?REWARD_NODES[requestedNode]:null;
 const rewardId=node?requestedNode:STAR_DOME_REWARD;
-const initialChapter=node?readChapter():null;
-const previousReward=initialChapter?.skinClaims[rewardId];
-const official=Boolean(node&&hasBonus(initialChapter,rewardId));
+const ticket=query.has('ticket')?Number(query.get('ticket')):null;
+const initialChapter=node||ticket!==null?readChapter(test):null;
+const previousReward=ticket!==null?initialChapter?.ticketClaims[ticket]:node?initialChapter?.skinClaims[rewardId]:null;
+const official=ticket!==null?rewardProgress(initialChapter).pending.includes(ticket):Boolean(node&&hasBonus(initialChapter,rewardId));
 let rewardGranted=false;
 const debug=query.has('seed')||query.has('inspect');
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let seed=query.has('seed')?Number(query.get('seed'))>>>0:freshSeed();
-if(node){
- const label=['','第一章','第二章','第三章'][node.chapter];
- byId('return-link').textContent='‹ 返回'+label;
- byId('finish-chapter').textContent='返回'+label;
- byId('return-link').href=byId('finish-chapter').href='./?level='+node.level;
- if(official||previousReward)byId('mode-label').textContent='清风东站 · '+node.label+'奖励';
+if(initialChapter){
+ const requested=Number(query.get('return'));
+ const level=Number.isInteger(requested)&&requested>=1&&requested<=20?requested:node?.level??initialChapter.recent;
+ const backUrl=new URL('./',location.href);
+ backUrl.searchParams.set('level',level);
+ if(test)backUrl.searchParams.set('test','1');
+ byId('return-link').textContent='‹ 返回第'+level+'关';
+ byId('finish-chapter').textContent='返回第'+level+'关';
+ byId('return-link').href=byId('finish-chapter').href=backUrl.href;
+ if(official||previousReward)byId('mode-label').textContent=(test?'测试奖励 · ':'清风东站 · ')+(ticket!==null?'五局扣罩奖励':node.label+'奖励');
 }
 const world = new World(byId('station'));
 const camera = new T.OrthographicCamera();
@@ -321,10 +327,11 @@ function land() {
 function displayReward(record){
   byId('reward-wardrobe').textContent='我的手套';
   byId('reward-wardrobe').href='./gloves.html?collection=1';
+  byId('reward-wardrobe').hidden=test;
   byId('caught').textContent=record.hits;
   byId('reward').querySelector('b').textContent=record.skin?GLOVE_NAMES[record.skin]:'首批手套已集齐';
   byId('reward-note').textContent=record.tier+'档 · '+(record.skin?'已收藏':'已发放增益')+
-    (record.boost?' · 大手套增益 +1':'');
+    (record.boost?' · 大手套增益 +1':'')+(record.fixed?' · 关卡奖励 '+(GLOVE_NAMES[record.fixed.skin]??'大手套增益'):'')+(test?' · 仅保存到测试收藏':'');
   world.hero.setCosmeticGlove(record.skin);
   world.hero.pose(0,{ready:1});
   redraw=true;
@@ -344,7 +351,7 @@ function showResult() {
   byId('reward-note').textContent = '正在保存';
   byId('retry').hidden = true;
   byId('shuffle').hidden = true;
-  void claimBonus(caught.length,rewardId).then(record => {
+  void claimRewards(caught.length,{id:node?rewardId:null,ticket,test}).then(record => {
     rewardGranted=Boolean(record);
     if(record)displayReward(record);
     else byId('reward-note').textContent='本次保存失败，返回选关后可重试';

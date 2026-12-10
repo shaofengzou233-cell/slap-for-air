@@ -1,6 +1,8 @@
-import {segmentedFinale} from './finale-patterns.js?v=16.0.0';
-import {TUNING,LEVEL,rng} from './pace-config.js?v=16.0.0';
-import {binObstacle,seatIsland} from './obstacles.js?v=16.0.0';
+import {rephrase} from './course-rhythm.js?v=16.1.0';
+import {thirdLayoutIssues} from './third-course.js?v=16.1.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.1.0';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=16.1.0';
+import {binObstacle,seatIsland} from './obstacles.js?v=16.1.0';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
 export const LEVEL_TWO_RECORD = 'air-level-two-short-bench-v4';
@@ -111,8 +113,11 @@ export function levelTwoCourse(seed=17,slice=false,{classicFinale=false}={}) {
  }));
  const finale=classicFinale?levelTwoFinale(seed):segmentedFinale(seed,2,TUNING.startZ);
  const length=slice?SLICE_LENGTH:LEVEL.length;
- return {id:'qingfeng-two-'+(variant+1)+(slice?'-slice':''),number:variant+1,seed,length,
-  obstacles:obstacles.filter(bin=>bin.d<length),targets:slice?ordinary.filter(target=>target.d<length):[...ordinary,...finale]};
+ const full={id:'qingfeng-two-'+(variant+1),number:variant+1,seed,length:LEVEL.length,
+  obstacles,targets:[...ordinary,...finale]};
+ const result=classicFinale?full:rephrase(full,2,seed,[[73,90],[181,207],[234,260]],targets=>thirdLayoutIssues(targets).length===0);
+ return slice?{...result,id:result.id+'-slice',length,obstacles:result.obstacles.filter(bin=>bin.d<length),
+  targets:result.targets.filter(target=>target.d<length)}:result;
 }
 
 function levelTwoFinale(seed){

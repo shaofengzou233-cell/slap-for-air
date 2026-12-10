@@ -1,8 +1,8 @@
-import {secondChapterCourse} from './second-chapter.js?v=16.0.0';
+import {secondChapterCourse} from './second-chapter.js?v=16.1.0';
 
 export const LAST_STAGE=20;
-export const LIFT=Object.freeze({halfX:1.49,halfZ:1.54,height:2.65,opening:1.74,minHold:.24,maxHold:1.17,openSeconds:.16,searchSeconds:.98,exitSearchSeconds:.72,searchPace:.16});
-export const FREE_PALM=Object.freeze({seconds:4,scale:1.25});
+export const LIFT=Object.freeze({halfX:1.49,halfZ:1.54,height:2.65,opening:1.74,minHold:.24,maxHold:1.72,openSeconds:.16,exitSearchSeconds:1.06,readyShare:.65,followDepth:17.3});
+export const FREE_PALM=Object.freeze({seconds:4,scale:1.72,bloom:.18,release:.14});
 const rows=[
  ['进梯反击','进梯藏身 · 出门自己换边',330,[107],[],[],[36,144],169,null,null],
  ['出口截击','出梯时看清横穿方向',338,[98,219],[],[61,178],[35],173,null,[97,218]],
@@ -24,9 +24,16 @@ export const THIRD_CHAPTER=Object.freeze(Object.fromEntries(rows.map(([title,hin
  i+11,{name:'第'+numerals[i]+'关',title,hint,description:hint.replaceAll(' · ','，')+'。',boost,gates:gates[i],jump:true},
 ])));
 
+// Distance windows allow an actual follower to attack once the lane is clear.
+const attacks=[
+ [[61,89],[154,205]],[[59,81],[142,194]],[[76,112],[172,220]],
+ [[61,96],[177,229]],[[52,70],[169,186],[254,309]],[[56,72],[149,193],[274,318]],
+ [[70,97],[145,181],[267,307]],[[67,91],[161,174],[281,326]],
+ [[56,83],[145,167],[248,311]],[[73,95],[163,196],[282,323]],
+];
 export function thirdChapterCourse(level,seed){
  const [, , ,lifts,palms,bags,carts,water,bridge,exitCross]=rows[level-11];
  const seats=level===15?[76,193]:level===20?[225]:level===18?[171]:[];
  return secondChapterCourse(level,seed,THIRD_CHAPTER[level],{lifts,palms,bags,carts,water,bridge,seats,exitCross,
-  kicks:level===20?[181,301]:level===13?[192]:undefined});
+  attackWindows:attacks[level-11].map(([from,to],i)=>({from,to,attack:level>=15&&i===1||level===20&&i===2?'kick':'pounce'}))});
 }

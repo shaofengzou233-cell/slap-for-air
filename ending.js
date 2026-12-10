@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {mergeColored} from './world.js?v=16.0.0';
-import {domeAspect,boxMetric,posedBounds,floorTop} from './cover-fit.js?v=16.0.0';
-import {ResultFigures} from './result-figures.js?v=16.0.0';
+import {mergeColored} from './world.js?v=16.1.0';
+import {domeAspect,boxMetric,posedBounds,floorTop} from './cover-fit.js?v=16.1.0';
+import {ResultFigures} from './result-figures.js?v=16.1.0';
 
 const radius=4.3;
 export const DOME_TIMING=Object.freeze({release:1.11,turnEnd:1.72,land:1.98,cheer:.14});

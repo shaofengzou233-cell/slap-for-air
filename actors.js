@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=16.0.0';
-import {TUNING} from './pace-config.js?v=16.0.0';
-import {floorTop} from './cover-fit.js?v=16.0.0';
+import {makeHeroSurface} from './hero-surface.js?v=16.1.0';
+import {TUNING} from './pace-config.js?v=16.1.0';
+import {floorTop} from './cover-fit.js?v=16.1.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -52,7 +52,7 @@ function capsuleOn(node,name,a,b,r){
  const matrix=node.matrixWorld,e=matrix.elements;
  return {name,a:a.clone().applyMatrix4(matrix),b:b.clone().applyMatrix4(matrix),r:r*Math.hypot(e[4],e[5],e[6])};
 }
-function makeHand(kind,skin){
+export function makeHand(kind,skin,key=kind){
  const g=new T.Group(),wide=kind==='hero'?1.72:.65;
  const shape=new T.Shape();shape.moveTo(-.065,0);shape.bezierCurveTo(-.13,-.08,-.14,-.16,-.105,-.23);shape.bezierCurveTo(-.06,-.26,.075,-.26,.11,-.22);shape.bezierCurveTo(.14,-.15,.11,-.04,.065,0);shape.closePath();
  const palm=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.055,bevelSize:.035,bevelThickness:.025,bevelSegments:3,curveSegments:8,steps:1}),material(skin));palm.position.z=-.03;g.add(palm);
@@ -63,7 +63,7 @@ function makeHand(kind,skin){
  }
  const thumb=new T.Mesh(new T.CapsuleGeometry(.045,.10,4,10),material(skin));
  thumb.position.set(thumbLayout.x,thumbLayout.y,thumbLayout.z);thumb.rotation.z=thumbLayout.angle;g.add(thumb);
- bake(g,'hand-'+kind);g.scale.set(wide,wide,wide);return g;
+ bake(g,'hand-'+key);g.scale.set(wide,wide,wide);return g;
 }
 const jellyMaterial=new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false,shininess:100});
 const roundDetail=new T.SphereGeometry(1,10,8);

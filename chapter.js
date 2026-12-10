@@ -1,9 +1,10 @@
-import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=16.0.0';
-import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=16.0.0';
-import {segmentedFinale} from './finale-patterns.js?v=16.0.0';
-import {TUNING, LEVEL, rng} from './pace-config.js?v=16.0.0';
-import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=16.0.0';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS, levelTwoResult} from './level-two.js?v=16.0.0';
+import {rephrase} from './course-rhythm.js?v=16.1.0';
+import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=16.1.0';
+import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=16.1.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.1.0';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=16.1.0';
+import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=16.1.0';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS} from './level-two.js?v=16.1.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
@@ -63,12 +64,21 @@ export function crossing(target, elapsed) {
   };
 }
 
-export function chapterResult(level, hits) {
-  if (level === 2) return levelTwoResult(hits);
-  const score = hits * 100;
-  const gates = CHAPTER[level].gates;
-  const stars = gates.filter(gate => score >= gate).length;
-  return {score, stars, hits, next: stars === 3 ? 0 : gates[stars] - score};
+// Rates are based on the seeded full course; chapter.gates also supports old score callers.
+const STAR_RATIOS=[
+ [.48,.68,.79],[.53,.69,.80],[.52,.70,.80],[.55,.71,.81],[.56,.72,.81],
+ [.57,.73,.82],[.58,.74,.82],[.59,.74,.83],[.60,.75,.83],[.61,.76,.83],
+ [.62,.77,.84],[.63,.77,.84],[.64,.78,.85],[.65,.79,.84],[.65,.79,.85],
+ [.66,.79,.85],[.66,.80,.86],[.67,.80,.86],[.68,.775,.815],
+];
+export function chapterStarGates(level,layout){
+ return STAR_RATIOS[level-2]?.map(part=>Math.round(layout.targets.length*part)*100)??CHAPTER[2].gates;
+}
+
+export function chapterResult(level,hits,gates=CHAPTER[level].gates){
+ const score=hits*100;
+ const stars=gates.filter(gate=>score>=gate).length;
+ return {score,stars,hits,next:stars===3?0:gates[stars]-score};
 }
 
 export function chapterBoost(level) {
@@ -129,15 +139,17 @@ function skybridgeCourse(seed,variant) {
  };
 }
 
+const validLayout=targets=>thirdLayoutIssues(targets).length===0;
+
 export function chapterCourse(level, seed) {
   if(level>=11)return thirdChapterCourse(level,seed);
   if(level>=6)return secondChapterCourse(level,seed);
   const variant = Math.max(0, LEVEL_TWO_SEEDS.indexOf(seed));
   if(level===3){
     const finale=segmentedFinale(seed,3,TUNING.startZ);
-    return thirdCourse(seed,variant,finale);
+    return rephrase(thirdCourse(seed,variant,finale),3,seed,[[56,83],[111,134],[168,215],[232,256]],validLayout);
   }
-  if(level===4)return skybridgeCourse(seed,variant);
+  if(level===4)return rephrase(skybridgeCourse(seed,variant),4,seed,[[130,184]],validLayout);
   const random=rng(seed ^ Math.imul(level,1061));
   const jitter=span=>(random()-.5)*span;
   const pick=list=>list[Math.floor(random()*list.length)];
@@ -211,10 +223,11 @@ export function chapterCourse(level, seed) {
      {key:'first-lunge',from:76,to:86,max:1,cap:2,lunge:[86,103]},
      {key:'second-lunge',from:128,to:145,max:1,cap:3,lunge:[148,179]}];
   const dashes=[{from:19.5,to:54.5,x:0,width:2.15},{from:140.5,to:176.5,x:side()*2.72,width:1.48}];
-  return {id:'qingfeng-dash',seed,number:variant+1,
+  const result={id:'qingfeng-dash',seed,number:variant+1,
    length:finale.at(-1).d+4,targets:[...ordinary,...finale],obstacles:[],ramp:null,dashes,
    pursuit:{waterX,waterDistance,stopDistance:boost-8,waves,bridge:null},
   };
+  return rephrase(result,5,seed,[[62,74],[89,104],[156,188]],validLayout,d=>d/TUNING.speed-(d>146?.92:d>23?.51:0));
 }
 
 export function stageHint(level, distance) {
