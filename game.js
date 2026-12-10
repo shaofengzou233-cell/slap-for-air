@@ -1,9 +1,9 @@
-import {LAST_STAGE,LIFT,FREE_PALM} from './third-chapter.js?v=16.2.0';
+import {LAST_STAGE,LIFT,FREE_PALM} from './third-chapter.js?v=16.2.1';
 import {setChapterProps,drawChapterProps} from './lift-scene.js?v=16.2.0';
 import {JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=16.2.0';
 import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=16.2.0';
 import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=16.2.0';
-import {Chase} from './chase.js?v=16.2.0';
+import {Chase} from './chase.js?v=16.2.1';
 import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=16.2.0';
 import {sweptHand} from './contact.js?v=16.2.0';
 import {DomeEnding,DOME_TIMING} from './ending.js?v=16.2.0';
@@ -13,9 +13,9 @@ import {CHEER_WAV} from './cheer-sample.js?v=16.2.0';
 import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=16.2.0';
 import {blocksPalm,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.2.0';
 import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=16.2.0';
-import {CHAPTER,chapterResult,chapterStarGates,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=16.2.0';
+import {CHAPTER,chapterResult,chapterStarGates,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=16.2.1';
 import {CHAPTER_KEY,TEST_CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus,markTutorial,rewardProgress,WINS_PER_TICKET} from './chapter-progress.js?v=16.2.0';
-import {setChapterTerrain} from './chapter-terrain.js?v=16.2.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=16.2.1';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 // Eight encounters of at most thirteen targets, plus eighteen approach targets and twenty-eight finale targets.

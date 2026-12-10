@@ -1,4 +1,4 @@
-import {LIFT} from './third-chapter.js?v=16.2.0';
+import {LIFT} from './third-chapter.js?v=16.2.1';
 import {obstacleAt} from './second-chapter.js?v=16.2.0';
 import {T,box} from './world.js?v=16.2.0';
 import {TUNING} from './pace-config.js?v=16.2.0';
@@ -182,17 +182,13 @@ export class Chase {
   }
   for(const [i,people] of sides.entries()){
    const side=i===0?-1:1;
-   for(const [index,person] of people.entries()){
-    // The earliest arrivals take the back pockets. Later runners fill across
-    // the exit so the group stays shallow as the headcount goes up.
-    const slot=people.length-index-1;
-    const frontCount=Math.ceil(people.length*.60);
-    const rank=slot<frontCount?0:1;
-    const column=rank?slot-frontCount:slot;
+   for(const [column,person] of people.entries()){
+    // First arrivals cross to the middle; later arrivals fill the edges.
+    // A shallow stagger lets shoulders overlap without stacking silhouettes.
     const p=person.source.actor.root.position;
-    const stagger=(column%2)*.21+(side>0?.15:0);
-    person.form={item,side,rank,entered:time,phase:0,from:{x:p.x,z:p.z,time},
-     x:item.x+side*(.25+column*LIFT.crowdSpacing+rank*.19),z:item.z-item.halfZ-2.0-rank*LIFT.rankGap-stagger};
+    const stagger=((column+i)%2)*LIFT.crowdStagger+column*.035;
+    person.form={item,side,column,entered:time,phase:0,from:{x:p.x,z:p.z,time},
+     x:item.x+side*((column+.5)*LIFT.crowdSpacing),z:item.z-item.halfZ-2.0-stagger};
     if(!['down','rising','pounce','trip'].includes(person.state)){person.state='form';person.age=0;person.vx=0;}
    }
   }
@@ -227,7 +223,7 @@ export class Chase {
    person.searchUntil=f.exited?Math.max(time+.32,f.exited+LIFT.exitSearchSeconds):Infinity;
    if(f.exited)person.source.counterUntil=person.searchUntil;
    this.log('lift-form',time,{target:person.source.id,id:item.id,from:f.from,
-    x:p.x,z:p.z,side:f.side,rank:f.rank,runnerZ:player.z});
+    x:p.x,z:p.z,side:f.side,column:f.column,runnerZ:player.z});
    return;
   }
   if(f.exited&&time-f.exited>.58){
@@ -529,7 +525,7 @@ export class Chase {
     actor.head.rotation.y=look*.98;
     actor.body.rotation.x=.08;
     const marker=this.questions?.[questionIndex];
-    const pop=age-.04-(form.rank%3)*.08;
+    const pop=age-.04-(form.column%3)*.08;
     if(marker&&pop>0&&pop<.78){
      questionIndex++;
      actor.head.getWorldPosition(marker.position);

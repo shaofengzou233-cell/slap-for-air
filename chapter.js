@@ -1,5 +1,5 @@
 import {rephrase} from './course-rhythm.js?v=16.2.0';
-import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=16.2.0';
+import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=16.2.1';
 import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=16.2.0';
 import {segmentedFinale} from './finale-patterns.js?v=16.2.0';
 import {TUNING, LEVEL, rng} from './pace-config.js?v=16.2.0';
