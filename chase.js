@@ -1,8 +1,8 @@
-import {LIFT} from './third-chapter.js?v=16.1.1';
-import {obstacleAt} from './second-chapter.js?v=16.1.1';
-import {T,box} from './world.js?v=16.1.1';
-import {TUNING} from './pace-config.js?v=16.1.1';
-import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.1.1';
+import {LIFT} from './third-chapter.js?v=16.1.2';
+import {obstacleAt} from './second-chapter.js?v=16.1.2';
+import {T,box} from './world.js?v=16.1.2';
+import {TUNING} from './pace-config.js?v=16.1.2';
+import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.1.2';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
@@ -183,10 +183,16 @@ export class Chase {
   for(const [i,people] of sides.entries()){
    const side=i===0?-1:1;
    for(const [index,person] of people.entries()){
-    const rank=people.length-index-1;
+    // The earliest arrivals take the back pockets. Later runners fill across
+    // the exit so the group stays shallow as the headcount goes up.
+    const slot=people.length-index-1;
+    const frontCount=Math.ceil(people.length*.60);
+    const rank=slot<frontCount?0:1;
+    const column=rank?slot-frontCount:slot;
     const p=person.source.actor.root.position;
+    const stagger=(column%2)*.21+(side>0?.15:0);
     person.form={item,side,rank,entered:time,phase:0,from:{x:p.x,z:p.z,time},
-     x:item.x+side*(.72+(rank%2)*.37),z:item.z-item.halfZ-2.0-rank*LIFT.rankGap};
+     x:item.x+side*(.25+column*LIFT.crowdSpacing+rank*.19),z:item.z-item.halfZ-2.0-rank*LIFT.rankGap-stagger};
     if(!['down','rising','pounce','trip'].includes(person.state)){person.state='form';person.age=0;person.vx=0;}
    }
   }

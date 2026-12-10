@@ -1,4 +1,4 @@
-import {TUNING, rng} from './pace-config.js?v=16.1.1';
+import {TUNING, rng} from './pace-config.js?v=16.1.2';
 
 const interval=(time,start,end)=>Math.min(1,Math.max(0,(time-start)/(end-start)));
 

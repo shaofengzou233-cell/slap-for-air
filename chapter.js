@@ -1,10 +1,10 @@
-import {rephrase} from './course-rhythm.js?v=16.1.1';
-import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=16.1.1';
-import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=16.1.1';
-import {segmentedFinale} from './finale-patterns.js?v=16.1.1';
-import {TUNING, LEVEL, rng} from './pace-config.js?v=16.1.1';
-import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=16.1.1';
-import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS} from './level-two.js?v=16.1.1';
+import {rephrase} from './course-rhythm.js?v=16.1.2';
+import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=16.1.2';
+import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=16.1.2';
+import {segmentedFinale} from './finale-patterns.js?v=16.1.2';
+import {TUNING, LEVEL, rng} from './pace-config.js?v=16.1.2';
+import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=16.1.2';
+import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS} from './level-two.js?v=16.1.2';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},

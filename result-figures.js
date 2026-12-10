@@ -1,5 +1,5 @@
 import * as T from './vendor/three.r170.min.js';
-import {floorTop,fitCircle} from './cover-fit.js?v=16.1.1';
+import {floorTop,fitCircle} from './cover-fit.js?v=16.1.2';
 
 const step=.81;
 // Sort one complete triangular lattice so every prefix fills a disk.

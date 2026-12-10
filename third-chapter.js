@@ -1,7 +1,7 @@
-import {secondChapterCourse} from './second-chapter.js?v=16.1.1';
+import {secondChapterCourse} from './second-chapter.js?v=16.1.2';
 
 export const LAST_STAGE=20;
-export const LIFT=Object.freeze({halfX:1.49,halfZ:1.54,height:2.65,opening:1.74,minHold:.24,maxHold:1.62,openSeconds:.16,exitSearchSeconds:1.06,readyShare:.80,followDepth:17.3,routePace:1.34,rankGap:1.64,recruitLead:62,recruitTail:4,recruitExtra:4,recruitLimit:8,recruitInterval:.40,exitHopSeconds:.46,exitHopHeight:.52});
+export const LIFT=Object.freeze({halfX:1.49,halfZ:1.54,height:2.65,opening:1.74,minHold:.24,maxHold:1.62,openSeconds:.16,exitSearchSeconds:1.06,readyShare:.80,followDepth:17.3,routePace:1.34,rankGap:1.46,crowdSpacing:.43,recruitLead:62,recruitTail:4,recruitExtra:4,recruitLimit:8,recruitInterval:.40,exitHopSeconds:.46,exitHopHeight:.52});
 export const FREE_PALM=Object.freeze({seconds:4,scale:1.72,bloom:.18,release:.14});
 const rows=[
  ['进梯反击','进梯藏身 · 出门自己换边',330,[107],[],[],[36,144],169,null,null],

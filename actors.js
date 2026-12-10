@@ -1,7 +1,7 @@
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=16.1.1';
-import {TUNING} from './pace-config.js?v=16.1.1';
-import {floorTop} from './cover-fit.js?v=16.1.1';
+import {makeHeroSurface} from './hero-surface.js?v=16.1.2';
+import {TUNING} from './pace-config.js?v=16.1.2';
+import {floorTop} from './cover-fit.js?v=16.1.2';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});

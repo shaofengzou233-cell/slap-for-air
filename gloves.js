@@ -1,7 +1,7 @@
-import {readChapter,equipGlove} from './chapter-progress.js?v=16.1.1';
+import {readChapter,equipGlove} from './chapter-progress.js?v=16.1.2';
 import * as T from './vendor/three.r170.min.js';
-import {Actor,makeCosmeticGlove} from './actors.js?v=16.1.1';
-import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=16.1.1';
+import {Actor,makeCosmeticGlove} from './actors.js?v=16.1.2';
+import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=16.1.2';
 
 const canvas=document.querySelector('#preview'),select=document.querySelector('#skin');
 const params=new URLSearchParams(location.search),collection=params.has('collection');
