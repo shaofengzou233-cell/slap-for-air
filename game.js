@@ -1,21 +1,21 @@
-import {LAST_STAGE,LIFT,FREE_PALM} from './third-chapter.js?v=16.1.2';
-import {setChapterProps,drawChapterProps} from './lift-scene.js?v=16.1.2';
-import {JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=16.1.2';
-import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=16.1.2';
-import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=16.1.2';
-import {Chase} from './chase.js?v=16.1.2';
-import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=16.1.2';
-import {sweptHand} from './contact.js?v=16.1.2';
-import {DomeEnding,DOME_TIMING} from './ending.js?v=16.1.2';
-import {World,T} from './world.js?v=16.1.2';
-import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=16.1.2';
-import {CHEER_WAV} from './cheer-sample.js?v=16.1.2';
-import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=16.1.2';
-import {blocksPalm,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.1.2';
-import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=16.1.2';
-import {CHAPTER,chapterResult,chapterStarGates,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=16.1.2';
-import {CHAPTER_KEY,TEST_CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus,rewardProgress,WINS_PER_TICKET} from './chapter-progress.js?v=16.1.2';
-import {setChapterTerrain} from './chapter-terrain.js?v=16.1.2';
+import {LAST_STAGE,LIFT,FREE_PALM} from './third-chapter.js?v=16.2.0';
+import {setChapterProps,drawChapterProps} from './lift-scene.js?v=16.2.0';
+import {JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=16.2.0';
+import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=16.2.0';
+import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=16.2.0';
+import {Chase} from './chase.js?v=16.2.0';
+import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=16.2.0';
+import {sweptHand} from './contact.js?v=16.2.0';
+import {DomeEnding,DOME_TIMING} from './ending.js?v=16.2.0';
+import {World,T} from './world.js?v=16.2.0';
+import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=16.2.0';
+import {CHEER_WAV} from './cheer-sample.js?v=16.2.0';
+import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=16.2.0';
+import {blocksPalm,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.2.0';
+import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=16.2.0';
+import {CHAPTER,chapterResult,chapterStarGates,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=16.2.0';
+import {CHAPTER_KEY,TEST_CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus,markTutorial,rewardProgress,WINS_PER_TICKET} from './chapter-progress.js?v=16.2.0';
+import {setChapterTerrain} from './chapter-terrain.js?v=16.2.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
 // Eight encounters of at most thirteen targets, plus eighteen approach targets and twenty-eight finale targets.
@@ -25,10 +25,13 @@ const figureCapacity=Math.max(330,course(false,1).targets.length,...LEVEL_TWO_SE
 const dome=new DomeEnding(world,figureCapacity);
 const exitDepth=.63, finishCrowdPreview=29;
 let exitDistance=0,lastTargetDistance=0,endingCutoff=0;
-const query=new URLSearchParams(location.search);let short=query.get('segment')==='short',variant=query.get('mechanism')==='cut'?'cut':'auto';$('#segment').value=short?'short':'full';$('#mechanism').value=variant;
+const query=new URLSearchParams(location.search);
+const devMode=query.get('dev')==='1'||query.get('test')==='1';
+$('#developer-tools').hidden=!devMode;
+let short=devMode&&query.get('segment')==='short',variant=devMode&&query.get('mechanism')==='cut'?'cut':'auto';$('#segment').value=short?'short':'full';$('#mechanism').value=variant;
 function freshSeed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
 const requestedSeed=query.has('seed')?normalizeSeed(query.get('seed')):null;
-const testChapter=query.get('test')==='1';
+const testChapter=devMode;
 const levelButtons=['#choose-one','#choose-two','#choose-three','#choose-four','#choose-five','#choose-six','#choose-seven','#choose-eight','#choose-nine','#choose-ten'].map($).concat([...document.querySelectorAll('[data-upper-level]')]);
 let chapter=readChapter(testChapter);
 const requestedLevel=Number(query.get('level'));
@@ -36,7 +39,7 @@ const validLevel=Number.isInteger(requestedLevel)&&requestedLevel>=1&&requestedL
 const firstLevelLink=!validLevel&&(requestedSeed!==null||query.has('segment')||query.has('mechanism'));
 const directLevel=firstLevelLink?1:validLevel&&(testChapter||requestedLevel<=chapter.unlocked)?requestedLevel:chapter.recent;
 let level=directLevel;
-let previewTwo=level===2&&query.get('devSlice')==='1';
+let previewTwo=level===2&&devMode&&query.get('devSlice')==='1';
 const seeds=Object.fromEntries(levelButtons.map((_,i)=>{
  const number=i+1;
  return [number,number===2?
@@ -190,7 +193,7 @@ function flushImpacts(){
 }
 function toast(s){clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),1400);}
 function resetInput(){drag=null;keys.clear();}
-function uiState(){for(const id of ['home','hud','steer-hint','pause-screen','result','pause'])show('#'+id,false);if(round.state==='home')show('#home');if(round.state==='playing'||round.state==='ending'){show('#hud',round.state==='playing');show('#pause');show('#steer-hint',round.state==='playing');}if(round.state==='paused')show('#pause-screen');if(round.state==='result')show('#result');document.body.classList.toggle('playing',round.state!=='home');document.body.classList.toggle('result-open',round.state==='result');}
+function uiState(){if(round.state!=='playing')show('#gesture-guide',false);for(const id of ['home','hud','steer-hint','pause-screen','result','pause'])show('#'+id,false);if(round.state==='home')show('#home');if(round.state==='playing'||round.state==='ending'){show('#hud',round.state==='playing');show('#pause');show('#steer-hint',round.state==='playing');}if(round.state==='paused')show('#pause-screen');if(round.state==='result')show('#result');document.body.classList.toggle('playing',round.state!=='home');document.body.classList.toggle('result-open',round.state==='result');}
 const groundAt=(z,x=0)=>world.groundHeight?.(z,x)??0;
 function point(s){
  const {x,y,z}=s.actor.root.position;
@@ -272,17 +275,27 @@ function setStarGates(){
  $('#star-meter').setAttribute('aria-valuemax',maxStarScore);
  for(const [i,tick] of starTicks.entries())tick.style.left=starGates[i]/maxStarScore*100+'%';
 }
+function stageRecord(stage){
+ if(stage===2&&!testChapter)return chapter.records[2]??readLevelTwoRecord(store.get(LEVEL_TWO_RECORD));
+ return chapter.records[stage]??(Object.values(chapter.runs).includes(stage)?{stars:1}:null);
+}
 function updateLevelUI(){
  chapter=readChapter(testChapter);
  const scored=level>=2;
  const settings=CHAPTER[level];
+ const record=stageRecord(level);
  if(level>=11)$('#third-picker').open=true;
  document.body.classList.toggle('level-two',scored);
  for(const [i, button] of levelButtons.entries()){
   const available=i+1<=chapter.unlocked||testChapter;
   button.disabled=!available;
   button.setAttribute('aria-pressed',String(i+1===level));
-  if(i>=2)button.querySelector('small').textContent=available?CHAPTER[i+1].title:'待解锁';
+  const record=stageRecord(i+1);
+  const subtitle=button.querySelector('small');
+  subtitle.textContent=available?(i===0?'站台连掌':CHAPTER[i+1].title):'待解锁';
+  button.classList.toggle('map-current',available&&i+1===chapter.unlocked);
+  button.dataset.stars=record?.stars?'★'.repeat(record.stars)+'☆'.repeat(3-record.stars):'';
+
  }
  const label='清风东站 · '+(settings?settings.name:'第一关');
  $('#home-level-label').textContent=label;
@@ -294,17 +307,16 @@ function updateLevelUI(){
  $('#home-instruction').innerHTML=scored
   ?'<b>'+settings.hint+'。</b><br>'+starGates[0]+' 分即可通关 · 每个烟源 100 分'
   :'<b>靠近抽烟的人，自动挥掌。</b><br>左右拖动 · 不用点选目标';
- $('#start').textContent=settings?'开始'+settings.name:'开打';
+ $('#start').textContent=settings?(level===chapter.recent&&record?'继续挑战 · ':'开始')+settings.name:'开打';
  $('#steer-hint').textContent=layout.jump?'左右走位 · 上划跳跃（空格）':'左右拖动 · 靠近自动挥掌';
  $('#again').textContent=scored?'重试本关':'再试这局';
  $('#new-round').textContent=scored?'换个布局':'换个队形';
- $('#back-home').textContent=scored?'返回选关':'返回入口';
- $('#quit').textContent=scored?'返回选关':'返回入口';
+ $('#back-home').textContent='返回地图';
+ $('#quit').textContent='返回地图';
  $('#test-levels').href=testChapter?'./':'?test=1';
  $('#test-levels').textContent=testChapter?'返回正式选关':'测试选关';
- const record=level===2?readLevelTwoRecord(store.get(LEVEL_TWO_RECORD)):chapter.records[level];
  $('#best-record').textContent=record?'最好 '+(starNames[record.stars-1]??'未通关')+' · '+record.score+' 分 · '+record.hits+' 个烟源':'';
- show('#best-record',Boolean(record));
+ show('#best-record',Number.isFinite(record?.score));
  $('#current-skin').textContent=GLOVE_NAMES[chapter.equippedSkin]??'裸手';
  $('#use-glove').checked=false;
  $('#glove-stock').textContent='库存 '+chapter.gloves;
@@ -322,9 +334,11 @@ function configureRewardLink(selector,preferred){
  chapter=readChapter(testChapter);
  const {part,pending}=rewardProgress(chapter);
  const label=testChapter?'测试奖励':'奖励';
+ const fixed=Object.keys(REWARD_NODES).filter(key=>hasBonus(chapter,key));
+ const waiting=Math.max(fixed.length,pending.length);
  $(selector==='#bonus-home'?'#reward-progress-home':'#reward-progress-result').textContent=
-  label+'进度 '+part+'/'+WINS_PER_TICKET+(pending.length?' · 待玩奖励 ×'+pending.length:'');
- const id=[preferred,...Object.keys(REWARD_NODES)].filter(Boolean).find(key=>hasBonus(chapter,key));
+  label+'进度 '+part+'/'+WINS_PER_TICKET+(waiting?' · 待领取 ×'+waiting:'');
+ const id=fixed.includes(preferred)?preferred:fixed.at(-1);
  const ticket=pending[0];
  const button=$(selector);
  show(selector,Boolean(id||ticket));
@@ -339,8 +353,9 @@ function configureRewardLink(selector,preferred){
  if(ticket)url.searchParams.set('ticket',ticket);
  if(testChapter)url.searchParams.set('test','1');
  url.searchParams.set('return',level);
+ if(selector==='#bonus-result'&&!short&&(level===1||scoredResult?.stars)&&level<LAST_STAGE)url.searchParams.set('next',level+1);
  button.href=url.href;
- button.textContent=ticket?'玩一次扣罩奖励':('领取'+REWARD_NODES[id].label+'奖励 · 快速扣罩');
+ button.textContent=ticket?'领取扣罩奖励':('领取'+REWARD_NODES[id].label+'奖励 · 快速扣罩');
 }
 function setLevel(selected){
  seeds[level]=seed;
@@ -419,6 +434,20 @@ function animateEnding(dt){
  }
  if((level===1||scoredResult.stars>0)&&previousAge<land+cheer&&endAge>=land+cheer)events.push({kind:'cheer',time:endAge,audible:celebrate()});
 }
+function setResultActions(won,canContinue=won){
+ const bonus=$('#bonus-result'),again=$('#again'),next=$('#next-level');
+ const reward=won&&!bonus.classList.contains('hidden');
+ show('#bonus-result',reward);
+ show('#next-level',Boolean(canContinue&&!reward&&level<LAST_STAGE));
+ again.classList.toggle('primary',!won);
+ again.classList.toggle('secondary',won);
+ if(!won)again.textContent='重试';
+ else again.textContent='重玩';
+ const back=$('#back-home');
+ back.classList.toggle('primary',won&&!reward&&level===LAST_STAGE);
+ back.classList.toggle('text-button',!(won&&!reward&&level===LAST_STAGE));
+ show('#defer-reward',Boolean(reward&&canContinue&&level<LAST_STAGE));
+}
 function failedChase(){
  round.state='result';resetInput();stopActionAudio();world.hero.setGloves(false);world.hero.setTemporaryPalm();uiState();
  show('#next-level',false);show('#bonus-result',false);
@@ -428,21 +457,26 @@ function failedChase(){
  $('#final-hits').textContent=round.hits;
  $('#star-gap').textContent='被追近时，先绕开障碍。';
  configureRewardLink('#bonus-result',rewardForLevel(level));
+ setResultActions(false);
 }
 
 function result(){
  world.hero.setGloves(false);world.hero.setTemporaryPalm();
  round.state='result';uiState();
- show('#next-level',!short&&(level===1||level<LAST_STAGE&&scoredResult?.stars>0));
+ const won=level===1||scoredResult?.stars>0;
+ show('#next-level',false);
+ $('#again').classList.remove('primary');
+ $('#again').classList.add('secondary');
+ show('#defer-reward',false);
  show('#bonus-result',false);
  const completedLevel=level,savedRun=runId;
  if(!short){
   const outcome=scoredResult??{score:round.hits*100,stars:1,hits:round.hits};
   chapterSave=saveChapterResult(completedLevel,outcome,testChapter,savedRun).then(saved=>{
    if(!saved&&round.state==='result')toast('本局记录未能保存');
-   if(runId===savedRun&&completedLevel===level&&round.state==='result')configureRewardLink('#bonus-result',rewardForLevel(level));
+   if(runId===savedRun&&completedLevel===level&&round.state==='result'){configureRewardLink('#bonus-result',rewardForLevel(level));setResultActions(won,saved&&won);}
   });
- }else configureRewardLink('#bonus-result',rewardForLevel(level));
+ }else setResultActions(won,false);
  if(level===1){
   $('#result-cleared').textContent=round.hits;
   $('#result-total').textContent=layout.targets.length;
@@ -473,6 +507,7 @@ $('#next-level').onclick=async()=>{
  updateLevelUI();
  start();
 };
+$('#defer-reward').onclick=()=>$('#next-level').onclick();
 for(const [i, button] of levelButtons.entries())button.onclick=()=>selectLevel(i+1);
 addEventListener('pageshow',event=>{
  if(!event.persisted||round.state!=='home')return;
@@ -503,10 +538,11 @@ surface.addEventListener('pointermove',e=>{
   if(Math.abs(dx)>28||dy>20){drag.anchorX=e.clientX;drag.anchorY=e.clientY;}
  }
  steerX=clamp(drag.goal+(e.clientX-drag.x)/innerWidth*TUNING.touchTravel,-TUNING.laneLimit,TUNING.laneLimit);
+ if(Math.abs(e.clientX-drag.x)>22)learn('steer');
  lastInput=time;
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(name,e=>{if(drag?.id===e.pointerId){drag=null;lastInput=time;}});
-addEventListener('keydown',e=>{if(layout.jump&&round.state==='playing'&&(e.code==='Space'||e.code==='ArrowUp')){e.preventDefault();if(!e.repeat)startJump();}if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){if(round.state==='playing')e.preventDefault();keys.add(e.code);lastInput=time;}if(e.code==='Escape')round.state==='paused'?resume():pause();});addEventListener('keyup',e=>keys.delete(e.code));document.addEventListener('visibilitychange',()=>{if(document.hidden){stopEndingAudio();pause();}});addEventListener('blur',()=>{resetInput();pause();});
+addEventListener('keydown',e=>{if(layout.jump&&round.state==='playing'&&(e.code==='Space'||e.code==='ArrowUp')){e.preventDefault();if(!e.repeat)startJump();}if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){if(round.state==='playing'){e.preventDefault();learn('steer');}keys.add(e.code);lastInput=time;}if(e.code==='Escape')round.state==='paused'?resume():pause();});addEventListener('keyup',e=>keys.delete(e.code));document.addEventListener('visibilitychange',()=>{if(document.hidden){stopEndingAudio();pause();}});addEventListener('blur',()=>{resetInput();pause();});
 function targets(){return sources.map(s=>({id:s.id,x:s.x,z:s.z,active:s.active}));}
 const attackable=source=>source.active||source.counterUntil>round.elapsed&&!source.countered;
 const usableCourseObstacles=()=>layout.courseObstacles??[];
@@ -730,6 +766,7 @@ function startJump(){
  jumpLead=Math.sin(stridePhase??time*14)<0?-1:1;
  liftHop=false;
  jumpAt=round.elapsed;
+ learn('jump');
  events.push({kind:'jump-start',time:jumpAt,distance:round.distance,x:player.x});
 }
 const forwardPace=()=>runSpeed(round.distance,short,boostTuning)+dashSpeed(activeDash?[activeDash]:null,round.distance);
@@ -742,7 +779,28 @@ function followCamera(){
  world.camera.position.set(cameraX+(reduced?0:world.cameraKick),sideView.height+groundAt(player.z),player.z+sideView.back);
  world.camera.lookAt(cameraX,c.lookHeight+groundAt(layout.ramp?player.z:player.z-sideView.lookAhead),player.z-sideView.lookAhead);
 }
+const tutorials={steer:['↔','左右拖动'],jump:['↑','向上滑跳过行李箱'],lift:['⇥','对准门口自动进梯'],palm:['✋','跑过金色手掌']};
+const learned=new Set();
+function learn(id){
+ if(learned.has(id)||chapter.tutorials[id])return;
+ learned.add(id);void markTutorial(id,testChapter);
+}
+function showGesture(){
+ let clue=level===1&&round.distance<25?'steer':null;
+ const close=at=>at-round.distance>=4&&at-round.distance<=24;
+ if(layout.courseObstacles?.some(o=>close(o.d)&&o.kind==='case'))clue='jump';
+ if(layout.lifts?.some(o=>close(o.d)))clue='lift';
+ if(layout.palms?.some(o=>close(o.d)))clue='palm';
+ const showClue=clue&&!learned.has(clue)&&!chapter.tutorials[clue]&&!testChapter;
+ show('#gesture-guide',Boolean(showClue));
+ if(showClue){
+  const [icon,caption]=tutorials[clue];
+  $('#gesture-guide span').textContent=icon;
+  $('#gesture-guide b').textContent=caption;
+ }
+}
 function updateHUD(){
+ showGesture();
  $('#cleared').textContent=round.hits;
  $('#total').textContent=layout.targets.length;
  $('#route-fill').style.width=round.distance/exitDistance*100+'%';
@@ -772,7 +830,7 @@ function updateHUD(){
   lift:'通门电梯 · 对准入口或两侧绕行',seat:'前方座椅 · 从两侧通过',
  })[upcoming.kind]??note;
  $('#stage-note').textContent=liftRun?'追赶者正在从外侧经过':chase?.note(round.distance)||note;
- $('#steer-hint').style.opacity=round.elapsed<4?'1':'0';
+ $('#steer-hint').style.opacity=round.elapsed<4&&$('#gesture-guide').classList.contains('hidden')?'1':'0';
 }
 let liftRun=null,liftSeconds=0,palmClock=0,palmUntil=0,palmScale=1,palmFx=null;
 const usedLifts=new Set(),spentPalms=new Set();
@@ -800,6 +858,7 @@ function tickPalm(step){
  if(!liftRun)palmClock+=step;
  for(const pad of layout.palms??[]){
   if(liftRun||spentPalms.has(pad.id)||Math.abs(player.z-pad.z)>.76||Math.abs(player.x-pad.x)>.94||player.y>.62)continue;
+  learn('palm');
   spentPalms.add(pad.id);palmUntil=palmClock+FREE_PALM.seconds;
   palmFx={id:pad.id,at:palmClock,from:palmScale};
   events.push({kind:'palm-start',id:pad.id,time:round.elapsed,until:palmUntil,clock:palmClock});
@@ -834,6 +893,7 @@ function moveRunner(step){
  const entrance=layout.lifts?.find(item=>!usedLifts.has(item.id)&&height<.20&&
   player.z>=item.z+item.halfZ+.337&&next.z<=item.z+item.halfZ+.342&&Math.abs(next.x-item.x)<item.opening*.5-.16);
  if(entrance){
+  learn('lift');
   usedLifts.add(entrance.id);
   const followers=chase?.enterLift(entrance,player,round.elapsed)??[];
   liftRun={item:entrance,entered:round.elapsed,shut:0,open:0,openAt:null,followers};
@@ -942,7 +1002,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
 
 }
 addEventListener('resize',()=>{world.resize();if(dome.field)dome.frame(endAge,reduced,innerWidth,innerHeight);if(round.state!=='home'){world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();}});
-function challengeUrl(){const u=new URL(location.href);u.search='';u.searchParams.set('seed',seed);return u.href;}
+function challengeUrl(){const u=new URL(location.href);u.search='';u.searchParams.set('seed',seed);if(level>1)u.searchParams.set('level',level);return u.href;}
 $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',text:`清风东站，清除 ${round.hits} / ${layout.targets.length} 个烟源。${round.hits===layout.targets.length?'全场清空！':'再爽一局！'}`,url:challengeUrl()};try{if(navigator.share){await navigator.share(data);return;}await navigator.clipboard.writeText(data.text+'\n'+data.url);toast('战绩与链接已复制');}catch(e){if(e.name!=='AbortError')toast('可保存战绩，或复制浏览器地址分享');}};
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
 for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);

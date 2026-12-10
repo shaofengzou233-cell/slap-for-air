@@ -1,7 +1,8 @@
+import {gloveShell} from './glove-shell.js?v=16.2.0';
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=16.1.2';
-import {TUNING} from './pace-config.js?v=16.1.2';
-import {floorTop} from './cover-fit.js?v=16.1.2';
+import {makeHeroSurface} from './hero-surface.js?v=16.2.0';
+import {TUNING} from './pace-config.js?v=16.2.0';
+import {floorTop} from './cover-fit.js?v=16.2.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -66,7 +67,9 @@ export function makeHand(kind,skin,key=kind){
  bake(g,'hand-'+key);g.scale.set(wide,wide,wide);return g;
 }
 const jellyMaterial=new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false,shininess:100});
-const roundDetail=new T.SphereGeometry(1,10,8);
+const roundDetail=new T.SphereGeometry(1,18,12);
+const softGlove=new T.MeshPhongMaterial({vertexColors:true,shininess:30});
+const boxingGlove=new T.MeshPhongMaterial({vertexColors:true,shininess:48});
 
 export function makeCosmeticGlove(id){
  const group=new T.Group(), shell=new T.Group(), details=new T.Group();
@@ -103,21 +106,11 @@ export function makeCosmeticGlove(id){
   oval(shell,.026,-.217,0,.151,.211,.074,'#ed8b55');
   oval(shell,-.12,-.15,.005,.063,.104,.053,'#e07843').rotation.z=-.65;
   cuff('#ffe1b2',.058);
-  for(let row=0;row<5;row++)for(let col=0;col<4;col++){
-   const x=-.079+col*.065,y=-.092-row*.066;
-   const edge=1-((x-.026)/.151)**2-((y+.217)/.211)**2;
-   if(edge<.22)continue;
-   const patch=box(details,x,y,.071*Math.sqrt(edge),.045,.045,.010,(row+col)%2?'#fff0d5':'#f7ba82');
-   patch.rotation.z=Math.PI/4;
-  }
  }else if(id==='boxing'){
   oval(shell,.026,-.228,0,.15,.178,.092,'#e93639');
   oval(shell,-.105,-.16,.048,.075,.096,.060,'#b51d31').rotation.z=-.24;
   cuff('#fff5e8',.055);
-  const badge=box(details,.043,-.239,.091,.027,.107,.008,'#fff5e8');
-  badge.rotation.z=-.65;
-  const tail=box(details,.036,-.268,.088,.055,.023,.010,'#fff5e8');
-  tail.rotation.z=.32;
+
  }else if(id==='baseball'){
   oval(shell,.015,-.183,-.030,.156,.197,.045,'#884127');
   oval(shell,.021,-.192,.012,.118,.155,.028,'#5d2c20');
@@ -127,8 +120,6 @@ export function makeCosmeticGlove(id){
    const theta=i*Math.PI*2/14;
    oval(details,.015+.144*Math.cos(theta),-.193+.181*Math.sin(theta),.047,.015,.023,.014,'#ffc478').rotation.z=theta;
   }
-  for(const x of [-.059,0,.059])box(details,x,-.271,.046,.012,.159,.013,'#dc9655');
-  for(const y of [-.205,-.253,-.30])box(details,0,y,.050,.188,.012,.015,'#dc9655');
  }else if(id==='nails'){
   fingerprint('#f5a6c9');cuff('#e277a3',.049);
   const enamel=['#f9bf48','#79d4a5','#69b9fa','#bb84e7'];
@@ -148,9 +139,7 @@ export function makeCosmeticGlove(id){
   oval(shell,-.154,-.157,0,.055,.067,.050,color).rotation.z=-.5;
   if(tiger){
    oval(details,0,-.172,.045,.115,.093,.029,'#ffdfa6');
-   for(const [x,y,angle] of [[-.10,-.13,.54],[.10,-.14,-.48],[-.085,-.24,-.28],[.085,-.25,.30]]){
-    oval(details,x,y,-.049,.071,.017,.012,'#3f2726').rotation.z=angle;
-   }
+
   }
   pads(tiger?'#ed827e':'#db4c89',tiger?'#ffdfa6':null);
   cuff(tiger?'#fddca3':'#fff0f1',.054);
@@ -161,11 +150,11 @@ export function makeCosmeticGlove(id){
    oval(details,x-r*.29,y-r*.31,.058,r*.26,r*.22,.009,'#ffffd3');
   }
  }
- bake(shell,'cosmetic-shell-'+id);
- if(id==='jelly'){
-  shell.children[0].material=jellyMaterial;
-  shell.children[0].renderOrder=2;
- }
+ const geometry=gloveShell(id,shell.children);
+ shell.clear();
+ const mesh=new T.Mesh(geometry,id==='jelly'?jellyMaterial:id==='boxing'?boxingGlove:softGlove);
+ if(id==='jelly')mesh.renderOrder=2;
+ shell.add(mesh);
  if(details.children.length){bake(details,'cosmetic-detail-'+id);group.add(details);}
  group.add(shell);
  return group;

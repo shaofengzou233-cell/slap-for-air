@@ -1,4 +1,4 @@
-import {secondChapterCourse} from './second-chapter.js?v=16.1.2';
+import {secondChapterCourse} from './second-chapter.js?v=16.2.0';
 
 export const LAST_STAGE=20;
 export const LIFT=Object.freeze({halfX:1.49,halfZ:1.54,height:2.65,opening:1.74,minHold:.24,maxHold:1.62,openSeconds:.16,exitSearchSeconds:1.06,readyShare:.80,followDepth:17.3,routePace:1.34,rankGap:1.46,crowdSpacing:.43,recruitLead:62,recruitTail:4,recruitExtra:4,recruitLimit:8,recruitInterval:.40,exitHopSeconds:.46,exitHopHeight:.52});
@@ -31,9 +31,15 @@ const attacks=[
  [[70,97],[145,181],[267,307]],[[67,91],[161,174],[281,326]],
  [[56,83],[145,167],[248,311]],[[73,95],[163,196],[282,323]],
 ];
+const escapePads=[
+ [[120,21,2.1]],[[112,26,-2.3],[237,29,2.7]],[[165,23,-2.7]],
+ [[118,16,2.5],[225,24,-2.7]],[[125,20,2.45],[249,24,-2.55]],
+ [[181,25,2.75]],[[133,22,-2.55],[272,27,2.75]],[[275,26,2.45]],
+ [[113,22,2.45],[299,26,-2.65]],[[132,14,-2.55],[327,27,2.45]],
+];
 export function thirdChapterCourse(level,seed){
  const [, , ,lifts,palms,bags,carts,water,bridge,exitCross]=rows[level-11];
  const seats=level===15?[76,193]:level===20?[225]:level===18?[171]:[];
- return secondChapterCourse(level,seed,THIRD_CHAPTER[level],{lifts,palms,bags,carts,water,bridge,seats,exitCross,
+ return secondChapterCourse(level,seed,THIRD_CHAPTER[level],{lifts,palms,bags,carts,water,bridge,seats,exitCross,escapePads:escapePads[level-11],
   attackWindows:attacks[level-11].map(([from,to],i)=>({from,to,attack:level>=15&&i===1||level===20&&i===2?'kick':'pounce'}))});
 }

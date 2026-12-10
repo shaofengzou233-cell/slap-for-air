@@ -1,7 +1,7 @@
-import {LEVEL,TUNING,rng} from './pace-config.js?v=16.1.2';
-import {segmentedFinale} from './finale-patterns.js?v=16.1.2';
-import {rhythmPhrases,phraseActors} from './course-rhythm.js?v=16.1.2';
-import {thirdLayoutIssues} from './third-course.js?v=16.1.2';
+import {LEVEL,TUNING,rng} from './pace-config.js?v=16.2.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.2.0';
+import {rhythmPhrases,phraseActors} from './course-rhythm.js?v=16.2.0';
+import {thirdLayoutIssues} from './third-course.js?v=16.2.0';
 
 
 export const SECOND_CHAPTER=Object.freeze({
@@ -44,9 +44,10 @@ export function secondChapterCourse(level,seed,rules=SECOND_CHAPTER[level],spec=
    travel:{from:side*7.5,to:-side*7.5,start:center-halfTime,end:center+halfTime}};
  });
  const bags=spec.bags.map((d,i)=>({id:'case-'+i,kind:'case',d,z:zAt(d),x:i===0?0:sign()*between(.65,1.35),
-  halfX:.94,halfZ:.48,corner:.12,height:.40}));
+  halfX:1.128,halfZ:.48,corner:.12,height:.40}));
  const waterX=level===7||level===8?sign()*.77:sign()*3.25;
- const previewPadCount=d=>(spec.dash&&d>spec.dash+12?1:0)+(spec.lastDash&&d>spec.lastDash+12?1:0);
+ const previewPadCount=d=>(spec.escapePads??[]).filter(([from])=>d>from+12).length+
+  (spec.dash&&d>spec.dash+12?1:0)+(spec.lastDash&&d>spec.lastDash+12?1:0);
  const lifts=(spec.lifts??[]).map((d,i)=>({id:'lift-'+i,kind:'lift',d,z:zAt(d),x:pick([-2.45,0,2.45]),
   halfX:1.49,halfZ:1.54,corner:.08,height:2.65,opening:1.74}));
  const seats=(spec.seats??[]).map((d,i)=>({id:'bench-'+i,kind:'seat',d,z:zAt(d),x:sign()*.60,halfX:.82,halfZ:2.30,corner:.14,height:1.26}));
@@ -65,6 +66,20 @@ export function secondChapterCourse(level,seed,rules=SECOND_CHAPTER[level],spec=
   add('exit-cross-'+i,d,-direction*span,{walk:{kind:'linear',dx:direction*span*2,dz:0,start,end:start+duration}});
  }
  const bridge=spec.bridge??null;
+ const bridgeBeats=[];
+ if(bridge){
+  const crest=bridge.start+bridge.up,lower=crest+bridge.deck+bridge.down;
+  for(const [i,d] of [crest+3.9,crest+9.7,crest+14.2].entries()){
+   const side=i%2===0?1:-1,span=1.77,duration=1.55+i*.17,arrival=d/TUNING.speed;
+   add('bridge-cut',d,-side*span,{walk:{kind:'linear',dx:side*span*2,dz:0,start:arrival-duration*.63,end:arrival+duration*.37}});
+   bridgeBeats.push(d);
+  }
+  for(const [i,d] of [lower+3.1,lower+6.0].entries()){
+   const center=i===0?-2.16:2.39;
+   for(const row of [-1,1])add('bridge-release',d+(row>0?.19:0),center+row*.73,{row,corridorX:center,rank:'bridge-release-'+i});
+   bridgeBeats.push(d);
+  }
+ }
  for(const phrase of rhythmPhrases(level,seed,21,rules.boost-8)){
   const sector=targets.length;
   const {from,span}=phrase;
@@ -74,6 +89,7 @@ export function secondChapterCourse(level,seed,rules=SECOND_CHAPTER[level],spec=
    targets.length=sector;
    const group=phraseActors(phrase,random,maxX,arrival);
    for(const target of group){
+    if(bridgeBeats.some(d=>Math.abs(d-target.d)<1.55))continue;
     if(palms.some(pad=>target.walk?Math.abs(pad.d-target.d)<3.0:
       Math.abs(pad.d-target.d)<2.1&&Math.abs(pad.x-target.x)<1.45))continue;
     if(blockers.some(o=>target.walk?Math.abs(o.d-target.d)<2.6:
@@ -97,7 +113,7 @@ export function secondChapterCourse(level,seed,rules=SECOND_CHAPTER[level],spec=
  // The edge and exit of a box each give a different opportunity during the leap.
  for(const [index,bag] of bags.entries()){
   const side=sign();
-  for(const [d,x,section] of [[bag.d-.06,bag.x+side*1.53,'air-edge'],[bag.d+1.91,bag.x+side*.52,'air-exit']]){
+  for(const [d,x,section] of [[bag.d-.06,bag.x+side*(bag.halfX+.52),'air-edge'],[bag.d+1.91,bag.x+side*.52,'air-exit']]){
    const target={d,x,section:section+'-'+index};
    targets.push(target);
    if(thirdLayoutIssues(targets).length)targets.pop();
@@ -132,6 +148,7 @@ export function secondChapterCourse(level,seed,rules=SECOND_CHAPTER[level],spec=
  }
  return {id:'second-chapter-'+level,number:1,seed,length:finale.at(-1).d+4,ramp:bridge,targets:[...ordinary,...finale],
   obstacles:[],courseObstacles:blockers,...(level>=11?{lifts,palms}:{}),jump:rules.jump??false,
-  dashes:[spec.dash,spec.lastDash].filter(Boolean).map(from=>({from,to:from+35,x:sign()*2.0,width:1.62})),
+  dashes:spec.escapePads?spec.escapePads.map(([from,length,x])=>({from,to:from+length,x,width:1.62})):
+   [spec.dash,spec.lastDash].filter(Boolean).map(from=>({from,to:from+35,x:sign()*2.0,width:1.62})),
   pursuit:{waterX,waterDistance:spec.water,stopDistance:rules.boost-8,waves,bridge,airborne:true,...(spec.attackWindows?{attackWindows:spec.attackWindows}:{})}};
 }

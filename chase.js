@@ -1,8 +1,8 @@
-import {LIFT} from './third-chapter.js?v=16.1.2';
-import {obstacleAt} from './second-chapter.js?v=16.1.2';
-import {T,box} from './world.js?v=16.1.2';
-import {TUNING} from './pace-config.js?v=16.1.2';
-import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.1.2';
+import {LIFT} from './third-chapter.js?v=16.2.0';
+import {obstacleAt} from './second-chapter.js?v=16.2.0';
+import {T,box} from './world.js?v=16.2.0';
+import {TUNING} from './pace-config.js?v=16.2.0';
+import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.2.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;

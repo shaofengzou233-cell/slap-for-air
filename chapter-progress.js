@@ -1,4 +1,4 @@
-import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=16.1.2';
+import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=16.2.0';
 
 export const CHAPTER_KEY = 'air-chapter-one-v1';
 export const TEST_CHAPTER_KEY=CHAPTER_KEY+'-test';
@@ -15,18 +15,18 @@ function count(value) {
 }
 
 export function readChapter(test=false) {
-  const fallback = {unlocked:2, recent:1, records:{}, gloves:0, bonusClaimed:false, skins:[], skinClaims:{}, equippedSkin:null, runs:{}, ticketClaims:{}};
+  const fallback = {unlocked:1, recent:1, records:{}, tutorials:{}, gloves:0, bonusClaimed:false, skins:[], skinClaims:{}, equippedSkin:null, runs:{}, ticketClaims:{}};
   try {
     const chapter = parse(localStorage.getItem(chapterKey(test)));
     const legacy = test?null:parse(localStorage.getItem(LEGACY_KEY));
-    const unlocked = Math.min(20, Math.max(legacy?.stars > 0 ? 3 : 2, count(chapter?.unlocked),chapter?.records?.[5]?.stars>0?6:0,chapter?.records?.[10]?.stars>0?11:0,chapter?.records?.[15]?.stars>0?16:0));
+    const unlocked = Math.min(20, Math.max(legacy?.stars > 0 ? 3 : 1, count(chapter?.unlocked),chapter?.records?.[5]?.stars>0?6:0,chapter?.records?.[10]?.stars>0?11:0,chapter?.records?.[15]?.stars>0?16:0));
     const skins=Array.isArray(chapter?.skins)?[...new Set(chapter.skins.filter(id=>Object.hasOwn(GLOVE_NAMES,id)))]:[];
     const skinClaims=Object.fromEntries(Object.keys(REWARD_NODES).flatMap(id=>{
       const record=chapter?.skinClaims?.[id];
       return record&&Number.isSafeInteger(record.hits)&&record.hits>=0?[ [id,record] ]:[];
     }));
     return {
-      runs:asLedger(chapter?.runs),ticketClaims:asLedger(chapter?.ticketClaims),
+      tutorials:asLedger(chapter?.tutorials),runs:asLedger(chapter?.runs),ticketClaims:asLedger(chapter?.ticketClaims),
       skins,skinClaims,equippedSkin:skins.includes(chapter?.equippedSkin)?chapter.equippedSkin:null,
       unlocked, recent:Math.max(1, Math.min(test?20:unlocked, count(chapter?.recent) || 1)),
       records:chapter?.records && typeof chapter.records === 'object' ? chapter.records : {},
@@ -89,9 +89,9 @@ export function saveChapterResult(level,score,test,runId){
       }
     }
     for(const [key,value] of Object.entries(chapter.records)){
-      if(+key<3||+key>20||!value||typeof value!=='object')delete chapter.records[key];
+      if(+key<1||+key>20||!value||typeof value!=='object')delete chapter.records[key];
     }
-    if(level>2){
+    if(level>=1&&level<=20){
       const previous=chapter.records[level];
       if(!previous||score.hits>previous.hits||score.stars>previous.stars){
         chapter.records[level]=!previous?score:score.hits>previous.hits?
@@ -112,15 +112,19 @@ export function rewardProgress(chapter){
 
 export function hasBonus(chapter=readChapter(),id=STAR_DOME_REWARD){
  const node=REWARD_NODES[id];
- return Boolean(node&&chapter.records[node.level]?.stars>0&&!chapter.skinClaims?.[id]);
+ return Boolean(node&&(chapter.records[node.level]?.stars>0||(!((node.level===5)&&chapter.bonusClaimed)&&node.level<20&&chapter.unlocked>node.level))&&!chapter.skinClaims?.[id]);
 }
 
-export function equipGlove(id){
+export function markTutorial(id,test=false){
+ return changeChapter(chapter=>{chapter.tutorials[id]=true;return true;},false,test);
+}
+
+export function equipGlove(id,test=false){
  return changeChapter(chapter=>{
   if(id!==null&&!chapter.skins.includes(id))return false;
   chapter.equippedSkin=id;
   return true;
- });
+ },false,test);
 }
 
 function award(chapter,hits,id,legacy=false){

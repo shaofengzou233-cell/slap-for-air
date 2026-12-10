@@ -95,3 +95,16 @@ body.level-two #stage-note{width:max-content;max-width:calc(100vw - 34px);white-
 .reward-progress:empty{display:none}
 #reward-progress-home{margin:.45rem auto}
 #result .reward-progress{margin-top:.5rem}
+#developer-tools[hidden]{display:none}
+.map-title{font-size:1rem;margin:.4rem 0 .65rem}
+#stage-map{display:grid;gap:.6rem}
+#stage-map summary{padding:.48rem 0;cursor:pointer}
+#stage-map button{min-height:52px}
+#stage-map button[data-stars]::after{content:attr(data-stars);display:block;color:#995610;font-size:12px}
+#stage-map .map-current{outline:2px solid #429697;outline-offset:-2px}
+#result .result-ticket{max-height:calc(100dvh - max(38px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)));overflow-y:auto;overscroll-behavior:contain}
+#result #bonus-result{width:100%;margin:.45rem 0;text-align:center}
+#result #defer-reward{flex-basis:100%}
+#gesture-guide{position:fixed;z-index:4;left:50%;bottom:max(90px, calc(env(safe-area-inset-bottom) + 65px));transform:translateX(-50%);pointer-events:none;display:grid;justify-items:center;gap:.1rem;background:#183747e8;color:#fff;padding:.25rem .85rem .55rem;border-radius:15px;white-space:nowrap}
+#gesture-guide span{font-size:clamp(36px,12vw,63px);line-height:1.05;color:#ffda80}
+#gesture-guide b{font-size:14px}

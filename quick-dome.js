@@ -1,8 +1,8 @@
-import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=16.1.2';
-import {World, T} from './world.js?v=16.1.2';
+import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=16.2.0';
+import {World, T} from './world.js?v=16.2.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimRewards, rewardProgress} from './chapter-progress.js?v=16.1.2';
+import {readChapter, hasBonus, claimRewards, rewardProgress, equipGlove} from './chapter-progress.js?v=16.2.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');
@@ -33,8 +33,13 @@ if(initialChapter){
  backUrl.searchParams.set('level',level);
  if(test)backUrl.searchParams.set('test','1');
  byId('return-link').textContent='‹ 返回第'+level+'关';
- byId('finish-chapter').textContent='返回第'+level+'关';
- byId('return-link').href=byId('finish-chapter').href=backUrl.href;
+ const next=Number(query.get('next'));
+ const finishUrl=new URL(backUrl);
+ const canContinue=next===level+1&&next<=20&&(test||next<=initialChapter.unlocked);
+ if(canContinue)finishUrl.searchParams.set('level',next);
+ byId('finish-chapter').textContent=canContinue?'继续第 '+next+' 关':'返回地图';
+ byId('return-link').href=backUrl.href;
+ byId('finish-chapter').href=finishUrl.href;
  if(official||previousReward)byId('mode-label').textContent=(test?'测试奖励 · ':'清风东站 · ')+(ticket!==null?'五局扣罩奖励':node.label+'奖励');
 }
 const world = new World(byId('station'));
@@ -332,7 +337,17 @@ function displayReward(record){
   byId('reward').querySelector('b').textContent=record.skin?GLOVE_NAMES[record.skin]:'首批手套已集齐';
   byId('reward-note').textContent=record.tier+'档 · '+(record.skin?'已收藏':'已发放增益')+
     (record.boost?' · 大手套增益 +1':'')+(record.fixed?' · 关卡奖励 '+(GLOVE_NAMES[record.fixed.skin]??'大手套增益'):'')+(test?' · 仅保存到测试收藏':'');
-  world.hero.setCosmeticGlove(record.skin);
+  const skin=record.skin??record.fixed?.skin;
+  const equip=byId('equip-reward');
+  equip.hidden=!skin;
+  equip.textContent=readChapter(test).equippedSkin===skin?'已装备':'立即装备';
+  equip.disabled=readChapter(test).equippedSkin===skin;
+  equip.onclick=async()=>{
+   equip.disabled=true;
+   if(await equipGlove(skin,test))equip.textContent='已装备';
+   else {equip.disabled=false;equip.textContent='保存失败，重试';}
+  };
+  world.hero.setCosmeticGlove(skin);
   world.hero.pose(0,{ready:1});
   redraw=true;
 }

@@ -1,15 +1,17 @@
-import {readChapter,equipGlove} from './chapter-progress.js?v=16.1.2';
+import {readChapter,equipGlove} from './chapter-progress.js?v=16.2.0';
 import * as T from './vendor/three.r170.min.js';
-import {Actor,makeCosmeticGlove} from './actors.js?v=16.1.2';
-import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=16.1.2';
+import {Actor,makeCosmeticGlove} from './actors.js?v=16.2.0';
+import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=16.2.0';
 
 const canvas=document.querySelector('#preview'),select=document.querySelector('#skin');
 const params=new URLSearchParams(location.search),collection=params.has('collection');
 const button=document.querySelector('#equip'),status=document.querySelector('#skin-status');
 let chapter=readChapter();
 if(collection){
+ const practice=document.querySelector('a[href^="./quick-dome.html"]');
+ if(practice)practice.hidden=true;
  document.querySelector('#title').textContent='我的手套';
- document.querySelector('#intro').textContent='已收藏 '+chapter.skins.length+' / 8 · 每五关通关后可参加正式扣罩领奖。';
+ document.querySelector('#intro').textContent='已收藏 '+chapter.skins.length+' / 8 · 累计通关五局可领取扣罩奖励。';
 }
 function options(selected){
  select.replaceChildren(new Option('裸手'+(collection&&!chapter.equippedSkin?' · 当前':''),''),

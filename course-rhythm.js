@@ -1,4 +1,4 @@
-import {TUNING,rng} from './pace-config.js?v=16.1.2';
+import {TUNING,rng} from './pace-config.js?v=16.2.0';
 
 // Each course alternates several authored phrases. Weighted lists vary the structure
 // inside each phrase without losing the sequence of decisions and recoveries.
@@ -25,7 +25,7 @@ const profiles={
 };
 const options={
  drift:['scattered','walkers'],cross:['cross-cut','walkers','split'],
- release:['double','staggered','sweep'],relay:['split','sweep','single-file'],
+ release:['double','staggered','sweep'],relay:['split','hook','single-file'],
  feint:['feint','split','cross-cut'],
 };
 const lengths={drift:[12,18],cross:[12,17],release:[11,15],relay:[13,17],feint:[13,18]};
@@ -88,6 +88,13 @@ export function phraseActors(phrase,random,width=4.7,arrival=d=>d/TUNING.speed){
   double(.60,-lane,2,.13);
   if(span>12.3)double(.81,-lane-side*.42,3);
   if(shape==='feint'&&span>14.5)add(.94,lane*.85);
+ }else if(shape==='hook'){
+  // A wide lead-in feeds a close pair before the lane opens on the other side.
+  add(.06,side*Math.min(width-.1,3.3));
+  add(.24,lane*.88);
+  double(.45,lane*.39,0,.17);
+  double(.65,-lane*.54,1,.21);
+  add(.89,-side*Math.min(width-.1,3.6));
  }else if(shape==='cross-cut'){
   crossing(.12,side);
   crossing(.37,-side);

@@ -1,8 +1,8 @@
-import {rephrase} from './course-rhythm.js?v=16.1.2';
-import {thirdLayoutIssues} from './third-course.js?v=16.1.2';
-import {segmentedFinale} from './finale-patterns.js?v=16.1.2';
-import {TUNING,LEVEL,rng} from './pace-config.js?v=16.1.2';
-import {binObstacle,seatIsland} from './obstacles.js?v=16.1.2';
+import {rephrase} from './course-rhythm.js?v=16.2.0';
+import {thirdLayoutIssues} from './third-course.js?v=16.2.0';
+import {segmentedFinale} from './finale-patterns.js?v=16.2.0';
+import {TUNING,LEVEL,rng} from './pace-config.js?v=16.2.0';
+import {binObstacle,seatIsland} from './obstacles.js?v=16.2.0';
 
 export const LEVEL_TWO_SEEDS = Object.freeze([17,209,8676]);
 export const LEVEL_TWO_RECORD = 'air-level-two-short-bench-v4';
