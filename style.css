@@ -187,3 +187,24 @@ body:not(.playing) #vignette{background:linear-gradient(0deg,#fce9cdbd,transpare
 #gesture-guide{opacity:1;transition:opacity .17s ease}
 #gesture-guide[data-dismiss=true]{opacity:0}
 @media(prefers-reduced-motion:reduce){#gesture-guide{transition:none}}
+
+/* Cover artwork is fixed brand art; gameplay still uses the station renderer. */
+#station-cover{
+ position:fixed;inset:0 auto auto 0;width:100%;height:84%;object-fit:cover;object-position:center 68%;
+ mask-image:linear-gradient(#000 81%,transparent);pointer-events:none;
+}
+body:not(.playing){background:#f7f6f0}
+body:not(.playing) #world,body.playing #station-cover{visibility:hidden}
+body:not(.playing) #vignette{
+ background:linear-gradient(180deg,#e5f0f477,transparent 31%),linear-gradient(0deg,#f7f6f0f2,transparent 29%);
+}
+@media(max-height:620px) and (orientation:portrait){
+ #station-cover{height:79%}
+ body:not(.playing) #home{padding-top:max(35px,calc(env(safe-area-inset-top) + 24px))}
+ body:not(.playing) #home .hero-copy h1{font-size:clamp(33px,9vw,47px)}
+}
+@media(orientation:landscape){
+ #station-cover{width:56%;height:100%;object-fit:contain;object-position:center;mask-image:none}
+ body:not(.playing) #vignette{background:linear-gradient(90deg,transparent 42%,#f7f6f0 61%)}
+ body:not(.playing) #home .hero-copy{align-self:flex-start}
+}
