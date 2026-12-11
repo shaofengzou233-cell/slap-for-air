@@ -243,7 +243,7 @@ boostTuning=chapterBoost(level);
 finaleStart=boostTuning.start??LEVEL.finaleStart;
 world.boostMarker.parent.position.z=TUNING.startZ-finaleStart;
 setChapterTerrain(world,layout.ramp,layout.dashes);
-activeDash=null;
+activeDash=null;gestureDismiss=0;
 jumpAt=-Infinity;liftHop=false;courseContact=null;liftSeconds=0;
 setCourseObjects(world,layout.courseObstacles);
 liftRun=liftBypass=null;usedLifts.clear();spentPalms.clear();palmClock=0;palmUntil=0;palmScale=1;palmFx=null;world.hero.setTemporaryPalm();
@@ -804,11 +804,21 @@ function followCamera(){
 const tutorials={steer:['↔','左右滑动'],jump:['↑','上滑跳跃'],lift:['⇥','对准门口自动进梯'],palm:['✋','跑过金色手掌']};
 const learned=new Set();
 let replayTutorial=false;
+let gestureDismiss=0;
 function learn(id){
  if(learned.has(id)||(!replayTutorial&&chapter.tutorials[id]))return;
+ const guide=$('#gesture-guide');
+ if(guide.dataset.kind===id&&!guide.classList.contains('hidden'))gestureDismiss=round.elapsed+.19;
  learned.add(id);void markTutorial(id,testChapter);
 }
 function showGesture(){
+ const guide=$('#gesture-guide');
+ if(gestureDismiss&&round.elapsed<gestureDismiss&&!guide.classList.contains('hidden')){
+  guide.dataset.dismiss='true';
+  return;
+ }
+ gestureDismiss=0;
+ delete guide.dataset.dismiss;
  const unseen=id=>!learned.has(id)&&(replayTutorial||!chapter.tutorials[id]);
  let clue=level===1&&round.distance<25&&unseen('steer')?'steer':null;
  if(!testChapter&&!liftRun&&level>1){
@@ -821,7 +831,7 @@ function showGesture(){
  show('#gesture-guide',Boolean(clue&&!testChapter));
  if(clue&&!testChapter){
   const [icon,caption]=tutorials[clue];
-  $('#gesture-guide').dataset.kind=clue;
+  guide.dataset.kind=clue;
   $('#gesture-guide span').textContent=icon;
   $('#gesture-guide b').textContent=caption;
  }

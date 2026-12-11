@@ -184,3 +184,6 @@ body:not(.playing) #vignette{background:linear-gradient(0deg,#fce9cdbd,transpare
 @keyframes teachTrackX{0%,20%{opacity:.45;clip-path:inset(0 65% 0 0)}68%,100%{opacity:1;clip-path:inset(0 0 0 0)}}
 @keyframes teachTrackY{0%,20%{opacity:.45;clip-path:inset(68% 0 0 0)}68%,100%{opacity:1;clip-path:inset(0 0 0 0)}}
 @media(prefers-reduced-motion:reduce){#gesture-guide .gesture-icon{animation:none!important}}
+#gesture-guide{opacity:1;transition:opacity .17s ease}
+#gesture-guide[data-dismiss=true]{opacity:0}
+@media(prefers-reduced-motion:reduce){#gesture-guide{transition:none}}
