@@ -100,8 +100,8 @@ export function makeHeroSurface(actor,material){
  const bones=[body,head];
  const v=(x,y,z=0)=>new T.Vector3(x,y,z);
  const parts=[
-  tube(v(0,.98),v(0,1.32),.120,.142,0),
-  tube(v(0,1.30),v(0,1.47),.143,.118,0),
+  tube(v(0,.98),v(0,1.32),.104,.124,0),
+  tube(v(0,1.30),v(0,1.47),.124,.112,0),
   tube(v(0,1.44),v(0,1.70),.085,.068,0),
   oval(local(head,0,.103),.204,.244,.189,1),
  ];
@@ -115,8 +115,8 @@ export function makeHeroSurface(actor,material){
  for(const leg of legs){
   const bone=bones.length;
   bones.push(leg.hip,leg.knee);
-  parts.push(tube(local(leg.hip,-leg.side*.032,.105),local(leg.knee),.081,.071,bone));
-  parts.push(tube(local(leg.knee),local(leg.knee,0,-.407),.071,.056,bone+1));
+  parts.push(tube(local(leg.hip,-leg.side*.032,.105),local(leg.knee),.073,.060,bone));
+  parts.push(tube(local(leg.knee),local(leg.knee,0,-.407),.060,.052,bone+1));
   parts.push(oval(local(leg.knee,0,-.414,.063),.075,.064,.125,bone+1));
  }
  sharedGeometry??=surface(parts);

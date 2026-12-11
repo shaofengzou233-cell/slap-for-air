@@ -1,4 +1,4 @@
-import {secondChapterCourse} from './second-chapter.js?v=16.2.0';
+import {secondChapterCourse} from './second-chapter.js?v=17.0.0';
 
 export const LAST_STAGE=20;
 export const LIFT=Object.freeze({halfX:1.49,halfZ:1.54,height:2.65,opening:1.74,minHold:.24,maxHold:1.62,openSeconds:.16,exitSearchSeconds:1.06,readyShare:.80,followDepth:17.3,routePace:1.34,crowdSpacing:.40,crowdStagger:.23,recruitLead:62,recruitTail:4,recruitExtra:4,recruitLimit:8,recruitInterval:.40,exitHopSeconds:.46,exitHopHeight:.52});

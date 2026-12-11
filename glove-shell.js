@@ -11,8 +11,10 @@ function tint(hex){
 
 function signedDistance(x,y,z,part){
  const m=part.inverse;
- return (Math.hypot(m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],
-  m[2]*x+m[6]*y+m[10]*z+m[14])-1)*part.radius;
+ const px=m[0]*x+m[4]*y+m[8]*z+m[12],py=m[1]*x+m[5]*y+m[9]*z+m[13],pz=m[2]*x+m[6]*y+m[10]*z+m[14];
+ const distance=part.block?Math.pow(Math.abs(px)**5+Math.abs(py)**5+Math.abs(pz)**5,.2):
+  part.roundTip?Math.hypot(px,Math.sign(py)*Math.pow(Math.abs(py),1.42),pz):Math.hypot(px,py,pz);
+ return (distance-1)*part.radius;
 }
 
 function surfaceColor(id,x,y,z,base){
@@ -39,7 +41,7 @@ export function gloveShell(id,parts,{blend=.027,paint=surfaceColor}={}){
  if(cache.has(id))return cache.get(id);
  const shapes=parts.map(mesh=>{
   mesh.updateMatrix();
-  return {inverse:mesh.matrix.clone().invert().elements,radius:Math.min(mesh.scale.x,mesh.scale.y,mesh.scale.z),color:mesh.material.color};
+  return {inverse:mesh.matrix.clone().invert().elements,radius:Math.min(mesh.scale.x,mesh.scale.y,mesh.scale.z),color:mesh.material.color,...mesh.userData};
  });
  const sample=(x,y,z)=>{
   let d=Infinity;
@@ -49,7 +51,7 @@ export function gloveShell(id,parts,{blend=.027,paint=surfaceColor}={}){
   }
   return d;
  };
- const n=[38,52,24],start=[-.30,-.52,-.16],step=[.60/n[0],.73/n[1],.32/n[2]];
+ const n=[44,60,26],start=[-.30,-.52,-.16],step=[.60/n[0],.73/n[1],.32/n[2]];
  const stride=n[0]+1,slice=stride*(n[1]+1);
  const points=[],values=[];
  for(let k=0;k<=n[2];k++)for(let j=0;j<=n[1];j++)for(let i=0;i<=n[0];i++){

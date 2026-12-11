@@ -1,8 +1,8 @@
-import {gloveShell} from './glove-shell.js?v=16.2.0';
+import {makeCollectionGlove} from './glove-models.js?v=17.0.0';
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=16.2.0';
-import {TUNING} from './pace-config.js?v=16.2.0';
-import {floorTop} from './cover-fit.js?v=16.2.0';
+import {makeHeroSurface} from './hero-surface.js?v=17.0.0';
+import {TUNING} from './pace-config.js?v=17.0.0';
+import {floorTop} from './cover-fit.js?v=17.0.0';
 const materials=new Map(),geometries=new Map();
 const material=c=>{if(!materials.has(c))materials.set(c,new T.MeshLambertMaterial({color:c}));return materials.get(c)};
 const vertexMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -66,99 +66,7 @@ export function makeHand(kind,skin,key=kind){
  thumb.position.set(thumbLayout.x,thumbLayout.y,thumbLayout.z);thumb.rotation.z=thumbLayout.angle;g.add(thumb);
  bake(g,'hand-'+key);g.scale.set(wide,wide,wide);return g;
 }
-const jellyMaterial=new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false,shininess:100});
-const roundDetail=new T.SphereGeometry(1,18,12);
-const softGlove=new T.MeshPhongMaterial({vertexColors:true,shininess:30});
-const boxingGlove=new T.MeshPhongMaterial({vertexColors:true,shininess:48});
-
-export function makeCosmeticGlove(id){
- const group=new T.Group(), shell=new T.Group(), details=new T.Group();
- const oval=(g,x,y,z,a,b,c,color)=>{
-  const mesh=new T.Mesh(roundDetail,material(color));
-  mesh.position.set(x,y,z);mesh.scale.set(a,b,c);g.add(mesh);
-  return mesh;
- };
- const cuff=(color,length=.077)=>{
-  oval(shell,0,-.033,0,.087,.077,.055,color);
-  oval(shell,0,.010+length*.18,0,.105,length,.073,color);
- };
- const fingerprint=(color)=>{
-  oval(shell,0,-.141,0,.133,.137,.061,color);
-  for(let i=0;i<4;i++){
-   const {x,y,length,angle}=fingerLayout(i,true);
-   oval(shell,x,y+.012,0,.043,length*.61,.043,color).rotation.z=angle;
-  }
-  oval(shell,-.147,-.126,.007,.051,.101,.043,color).rotation.z=-.64;
- };
- const pads=(pink,backing)=>{
-  for(const [x,y] of [[-.126,-.293],[-.045,-.358],[.048,-.355],[.131,-.292]]){
-   if(backing)oval(details,x,y,.049,.037,.042,.014,backing);
-   oval(details,x,y,.062,.029,.033,.012,pink);
-  }
-  oval(details,0,-.18,.057,.093,.070,.025,pink);
- };
- if(id==='cleaning'){
-  fingerprint('#ffce27');
-  oval(shell,0,.024,.002,.095,.112,.058,'#ffce27');
-  oval(shell,0,.107,.003,.111,.031,.074,'#2bc49e');
-  for(const x of [-.061,0,.061])for(const y of [-.1,-.16,-.22])oval(details,x,y,.063,.013,.013,.006,'#d99f16');
- }else if(id==='oven'){
-  oval(shell,.026,-.217,0,.151,.211,.074,'#ed8b55');
-  oval(shell,-.12,-.15,.005,.063,.104,.053,'#e07843').rotation.z=-.65;
-  cuff('#ffe1b2',.058);
- }else if(id==='boxing'){
-  oval(shell,.026,-.228,0,.15,.178,.092,'#e93639');
-  oval(shell,-.105,-.16,.048,.075,.096,.060,'#b51d31').rotation.z=-.24;
-  cuff('#fff5e8',.055);
-
- }else if(id==='baseball'){
-  oval(shell,.015,-.183,-.030,.156,.197,.045,'#884127');
-  oval(shell,.021,-.192,.012,.118,.155,.028,'#5d2c20');
-  oval(shell,-.120,-.185,.018,.068,.140,.051,'#a65630').rotation.z=-.30;
-  cuff('#b86a38',.053);
-  for(let i=0;i<14;i++){
-   const theta=i*Math.PI*2/14;
-   oval(details,.015+.144*Math.cos(theta),-.193+.181*Math.sin(theta),.047,.015,.023,.014,'#ffc478').rotation.z=theta;
-  }
- }else if(id==='nails'){
-  fingerprint('#f5a6c9');cuff('#e277a3',.049);
-  const enamel=['#f9bf48','#79d4a5','#69b9fa','#bb84e7'];
-  for(let i=0;i<4;i++){
-   const p=fingerLayout(i,true);
-   oval(details,p.x+p.angle*.053,p.y-p.length*.35,.038,.026,.045,.016,enamel[i]).rotation.z=p.angle;
-  }
-  oval(details,-.177,-.176,.044,.024,.04,.014,'#ff699f').rotation.z=-.58;
-  for(const x of [-.072,-.035,0,.035,.072])oval(details,x,.018,.049,.017,.013,.015,'#fff0cf');
- }else if(id==='cat'||id==='tiger'){
-  const tiger=id==='tiger',color=tiger?'#f88b27':'#f7b5d4';
-  oval(shell,0,-.171,0,.164,.137,.067,color);
-  for(const [x,y] of [[-.126,-.293],[-.045,-.358],[.048,-.355],[.131,-.292]]){
-   oval(shell,x,y,0,.054,.065,.048,color);
-   if(tiger)oval(shell,x,y-.042,.004,.025,.029,.023,'#fff0cc');
-  }
-  oval(shell,-.154,-.157,0,.055,.067,.050,color).rotation.z=-.5;
-  if(tiger){
-   oval(details,0,-.172,.045,.115,.093,.029,'#ffdfa6');
-
-  }
-  pads(tiger?'#ed827e':'#db4c89',tiger?'#ffdfa6':null);
-  cuff(tiger?'#fddca3':'#fff0f1',.054);
- }else if(id==='jelly'){
-  fingerprint('#9de720');cuff('#cafa42',.052);
-  for(const [x,y,r] of [[-.06,-.17,.031],[.035,-.23,.027],[.06,-.11,.023],[0,-.07,.017],[-.055,-.31,.015],[.055,-.35,.015]]){
-   oval(details,x,y,.046,r,r,.015,'#cffa74');
-   oval(details,x-r*.29,y-r*.31,.058,r*.26,r*.22,.009,'#ffffd3');
-  }
- }
- const geometry=gloveShell(id,shell.children);
- shell.clear();
- const mesh=new T.Mesh(geometry,id==='jelly'?jellyMaterial:id==='boxing'?boxingGlove:softGlove);
- if(id==='jelly')mesh.renderOrder=2;
- shell.add(mesh);
- if(details.children.length){bake(details,'cosmetic-detail-'+id);group.add(details);}
- group.add(shell);
- return group;
-}
+export const makeCosmeticGlove=makeCollectionGlove;
 function makeArm(kind,side,colors){
  const hero=kind==='hero',upper=hero?.54:.37,lower=hero?.51:.36,group=new T.Group();
  const shoulder=new T.Bone(),elbow=new T.Bone(),wrist=new T.Bone();shoulder.name='shoulder';elbow.name='elbow';wrist.name='wrist';elbow.position.y=-upper;wrist.position.y=-lower;shoulder.add(elbow);elbow.add(wrist);
@@ -353,6 +261,14 @@ export class Actor{
    const idle=arm.wrist.getWorldPosition(new T.Vector3());
    this.solveArm(arm,this.body.worldToLocal(idle.lerp(grip,weight)));
    arm.wrist.rotation.x=-.62;
+  }
+ }
+ poseDisplay(time){
+  this.pose(time);
+  for(const arm of this.arms){
+   arm.shoulder.rotation.set(-.13,0,arm.side*1.40);
+   arm.elbow.rotation.set(.03,0,arm.side*.86);
+   arm.wrist.rotation.set(-.12,.10*arm.side,arm.side*.47);
   }
  }
  posePalms(ready,swings,jumpOffset=0){

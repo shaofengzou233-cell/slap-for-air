@@ -1,94 +1,61 @@
-import {readChapter,equipGlove} from './chapter-progress.js?v=16.2.0';
-import * as T from './vendor/three.r170.min.js';
-import {Actor,makeCosmeticGlove} from './actors.js?v=16.2.0';
-import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=16.2.0';
+import {readChapter,equipGlove} from './chapter-progress.js?v=17.0.0';
+import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=17.0.0';
+import {gloveDisplay} from './glove-display.js?v=17.0.0';
 
-const canvas=document.querySelector('#preview'),select=document.querySelector('#skin');
-const params=new URLSearchParams(location.search),collection=params.has('collection');
-const button=document.querySelector('#equip'),status=document.querySelector('#skin-status');
-let chapter=readChapter();
-if(collection){
- const practice=document.querySelector('a[href^="./quick-dome.html"]');
- if(practice)practice.hidden=true;
- document.querySelector('#title').textContent='我的手套';
- document.querySelector('#intro').textContent='已收藏 '+chapter.skins.length+' / 8 · 累计通关五局可领取扣罩奖励。';
+const $=selector=>document.querySelector(selector);
+const button=$('#equip'),status=$('#skin-status'),canvas=$('#preview'),grid=$('#grid');
+const chapter=readChapter(),params=new URLSearchParams(location.search);
+const urls=Object.entries(GLOVE_NAMES);
+const preview=gloveDisplay(canvas);
+const thumbs=document.createElement('canvas'),thumbnail=gloveDisplay(thumbs);
+const tiles=new Map();
+let selected=Object.hasOwn(GLOVE_NAMES,params.get('skin'))?params.get('skin'):chapter.equippedSkin;
+let equipped=chapter.equippedSkin;
+$('#count').textContent=chapter.skins.length+'/'+urls.length;
+function draw(){
+ const width=canvas.clientWidth,height=canvas.clientHeight;
+ if(width&&height)preview.hero(selected,width,height);
 }
-function options(selected){
- select.replaceChildren(new Option('裸手'+(collection&&!chapter.equippedSkin?' · 当前':''),''),
-  ...Object.entries(GLOVE_NAMES).map(([id,name])=>{
-   const mark=!collection?'':chapter.equippedSkin===id?' · 当前':chapter.skins.includes(id)?' · 已收藏':' · 未解锁';
-   return new Option(name+mark,id);
-  }));
- select.value=selected??'';
-}
-
-const scene=new T.Scene();
-scene.background=new T.Color('#f4f6f2');
-scene.add(new T.HemisphereLight('#fffaf2','#879d9b',2.4));
-const lamp=new T.DirectionalLight('#fff7df',2.4);
-lamp.position.set(2,6,5);scene.add(lamp);
-const renderer=new T.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-const camera=new T.OrthographicCamera(-3,3,1.7,-1.7,.1,40);
-camera.position.set(0,3.4,10);
-camera.lookAt(0,1.25,0);
-const hero=new Actor('hero');
-hero.root.position.x=1.28;
-hero.root.scale.setScalar(.79);
-hero.pose(0,{ready:1});
-scene.add(hero.root);
-const display=new T.Group();
-display.position.set(-1.25,1.40,0);
-scene.add(display);
-const bare=hero.arms[1].hand.children[0];
-const left=new T.Group(),right=new T.Group();
-left.position.x=-.44;
-right.position.x=.44;
-left.scale.set(2.5,2.5,2.5);
-right.scale.set(2.5,2.5,2.5);
-left.rotation.set(-.19,.14,Math.PI-.11);
-right.rotation.set(.17,Math.PI-.25,Math.PI+.10);
-display.add(left,right);
-
-function paint(){
- const {clientWidth:w,clientHeight:h}=canvas;
- const half=2.58;
- camera.left=-half;camera.right=half;
- camera.top=half*h/w;camera.bottom=-camera.top;
- camera.updateProjectionMatrix();
- renderer.setSize(w,h,false);
- renderer.render(scene,camera);
-}
-function choose(){
- const id=select.value||null;
- hero.setCosmeticGlove(id);
- left.clear();right.clear();
- left.add(id?makeCosmeticGlove(id):bare.clone());
- right.add(id?makeCosmeticGlove(id):bare.clone());
- if(collection){
-  const owned=!id||chapter.skins.includes(id),already=chapter.equippedSkin===id;
-  button.hidden=!owned;
-  button.disabled=already;
-  button.textContent=already?'已佩戴':'佩戴';
-  if(!owned){
-   const tiers=REWARD_NODES[STAR_DOME_REWARD].tiers;
-   const tier=tiers.find(item=>item.pool.includes(id));
-   status.textContent='未解锁 · 仅试戴。正式扣罩'+(tier.at?'达到 '+tier.at+' 人可进入'+tier.label+'档。':'完成即可获得基础档机会。');
-  }else status.textContent=already?'当前佩戴 · 仅更换外观':'已收藏，可更换佩戴。';
+function select(id){
+ selected=id;
+ for(const [key,{tile,badge}] of tiles){
+  tile.classList.toggle('selected',key===selected);
+  tile.setAttribute('aria-pressed',key===selected);
+  tile.dataset.equipped=key===equipped;
+  badge.textContent=key===equipped?'✓':key&&!chapter.skins.includes(key)?'锁定':'';
+  badge.hidden=!badge.textContent;
  }
- paint();
+ const owned=!id||chapter.skins.includes(id);
+ const tier=REWARD_NODES[STAR_DOME_REWARD].tiers.find(item=>item.pool.includes(id));
+ button.disabled=!owned||equipped===id;
+ button.textContent=equipped===id?'已佩戴':owned?'戴上它':'尚未获得';
+ status.textContent=!owned?'可试戴 · 扣罩'+(tier.at?'达到 '+tier.at+' 人进入'+tier.label+'档':'奖励基础档'):(id?GLOVE_NAMES[id]:'裸手');
+ draw();
 }
-const picked=params.get('skin');
-options(Object.hasOwn(GLOVE_NAMES,picked)?picked:collection?chapter.equippedSkin:null);
+for(const [id,label] of [[null,'裸手'],...urls]){
+ const tile=document.createElement('button');tile.type='button';tile.className='tile';
+ tile.dataset.skin=id??'bare';
+ const image=document.createElement('img');image.alt='';
+ const name=document.createElement('b');name.textContent=label;
+ const badge=document.createElement('small');tile.append(image,name,badge);
+ tile.addEventListener('click',()=>select(id));
+ grid.append(tile);tiles.set(id,{tile,badge,image});
+}
+select(selected);
+const queue=[...tiles];
+function renderNext(){
+ const next=queue.shift();
+ if(!next){thumbnail.dispose();return;}
+ const [id,{image}]=next;
+ if(id)thumbnail.model(id,112,89);else thumbnail.hero(null,112,89);
+ image.src=thumbs.toDataURL();
+ requestAnimationFrame(renderNext);
+}
+requestAnimationFrame(renderNext);
+addEventListener('resize',draw);
 button.onclick=async()=>{
- const id=select.value||null;
+ const wanted=selected;
  button.disabled=true;
- const saved=await equipGlove(id);
- chapter=readChapter();
- options(id);
- choose();
- if(!saved)status.textContent='保存失败，请重试。';
+ if(await equipGlove(wanted)){equipped=wanted;select(selected);}
+ else {button.disabled=false;status.textContent='保存失败，请重试';}
 };
-select.onchange=choose;
-addEventListener('resize',paint);
-choose();

@@ -1,4 +1,4 @@
-import {TUNING,rng} from './pace-config.js?v=16.2.0';
+import {TUNING,rng} from './pace-config.js?v=17.0.0';
 
 // Each course alternates several authored phrases. Weighted lists vary the structure
 // inside each phrase without losing the sequence of decisions and recoveries.

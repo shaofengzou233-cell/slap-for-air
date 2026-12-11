@@ -1,4 +1,4 @@
-import {segmentedFinale} from './finale-patterns.js?v=16.2.0';
+import {segmentedFinale} from './finale-patterns.js?v=17.0.0';
 // All timing, seeded encounter families and fairness limits live here.
 const freeze=o=>{for(const v of Object.values(o))if(v&&typeof v==='object')freeze(v);return Object.freeze(o);};
 export const TUNING=freeze({
