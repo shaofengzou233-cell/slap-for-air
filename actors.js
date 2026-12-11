@@ -1,6 +1,6 @@
-import {makeCollectionGlove} from './glove-models.js?v=17.0.0';
+import {makeCollectionGlove} from './glove-models.js?v=17.1.0';
 import * as T from './vendor/three.r170.min.js';
-import {makeHeroSurface} from './hero-surface.js?v=17.0.0';
+import {makeHeroSurface} from './hero-surface.js?v=17.1.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
 import {floorTop} from './cover-fit.js?v=17.0.0';
 const materials=new Map(),geometries=new Map();
@@ -265,10 +265,18 @@ export class Actor{
  }
  poseDisplay(time){
   this.pose(time);
+  this.head.scale.setScalar(1.16);
+  for(const leg of this.legs)leg.hip.rotation.z=leg.side*.105;
+  this.root.updateMatrixWorld(true);
   for(const arm of this.arms){
-   arm.shoulder.rotation.set(-.13,0,arm.side*1.40);
-   arm.elbow.rotation.set(.03,0,arm.side*.86);
-   arm.wrist.rotation.set(-.12,.10*arm.side,arm.side*.47);
+   const raised=arm.side<0;
+   arm.shoulder.rotation.set(-.28,raised?.13:-.09,arm.side*(raised?1.02:.87));
+   arm.elbow.rotation.set(.12,0,arm.side*(raised?1.17:1.13));
+   arm.elbow.updateWorldMatrix(true,false);
+   const palm=new T.Quaternion().setFromEuler(new T.Euler(-.12,arm.side*.11,Math.PI-arm.side*.24));
+   const body=this.root.getWorldQuaternion(new T.Quaternion());
+   arm.wrist.quaternion.copy(arm.elbow.getWorldQuaternion(new T.Quaternion()).invert().multiply(body).multiply(palm));
+   arm.hand.scale.set(1.19*arm.side,1.19,1.19);
   }
  }
  posePalms(ready,swings,jumpOffset=0){

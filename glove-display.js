@@ -1,15 +1,21 @@
 import * as T from './vendor/three.r170.min.js';
-import {Actor,makeCosmeticGlove} from './actors.js?v=17.0.0';
+import {studioLighting} from './foyer.js?v=17.1.0';
+import {Actor,makeCosmeticGlove} from './actors.js?v=17.1.0';
 
-export function gloveDisplay(canvas){
+export function gloveDisplay(canvas,{studio=false}={}){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+ if(studio)renderer.toneMapping=T.ACESFilmicToneMapping;
  const scene=new T.Scene(), subject=new T.Group();
  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,50);
- scene.add(subject,new T.HemisphereLight('#fff4de','#7c9ca9',2.25));
- const key=new T.DirectionalLight('#fff1dc',2.6);
+ scene.add(subject,new T.HemisphereLight('#fff4de','#7c9ca9',studio?1.35:2.25));
+ const key=new T.DirectionalLight('#fff1dc',studio?1.62:2.6);
  key.position.set(-3,6,8);scene.add(key);
- let hero,model;
+ let hero,model,environment;
  function fit(w,h,vertical){
+  if(studio&&!environment){
+   environment=studioLighting(renderer);
+   scene.environment=environment.texture;scene.environmentIntensity=.46;
+  }
   renderer.setSize(w,h,false);
   camera.top=vertical;camera.bottom=-vertical;
   camera.left=-vertical*w/h;camera.right=-camera.left;
@@ -38,6 +44,6 @@ export function gloveDisplay(canvas){
    camera.position.set(0,2.2,6);camera.lookAt(0,1.14,0);
    fit(w,h,1.21);renderer.render(scene,camera);
   },
-  dispose(){renderer.dispose();},
+  dispose(){environment?.dispose();renderer.dispose();},
  };
 }

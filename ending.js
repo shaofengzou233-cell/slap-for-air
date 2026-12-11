@@ -1,5 +1,5 @@
 import * as T from './vendor/three.r170.min.js';
-import {mergeColored} from './world.js?v=17.0.0';
+import {mergeColored} from './world.js?v=17.1.0';
 import {domeAspect,boxMetric,posedBounds,floorTop} from './cover-fit.js?v=17.0.0';
 import {ResultFigures} from './result-figures.js?v=17.0.0';
 

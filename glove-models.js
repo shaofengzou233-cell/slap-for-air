@@ -1,5 +1,6 @@
 import * as T from './vendor/three.r170.min.js';
-import {gloveShell} from './glove-shell.js?v=17.0.0';
+import {gloveShell} from './glove-shell.js?v=17.1.0';
+import {makeRefinedGlove} from './refined-gloves.js?v=17.1.0';
 
 const models=new Map(), palette=new Map();
 const color=hex=>{
@@ -181,6 +182,6 @@ function build(id){
 }
 
 export function makeCollectionGlove(id){
- if(!models.has(id))models.set(id,build(id));
+ if(!models.has(id))models.set(id,makeRefinedGlove(id)??build(id));
  return models.get(id)?.clone(true)??null;
 }

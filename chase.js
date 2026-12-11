@@ -1,6 +1,6 @@
 import {LIFT} from './third-chapter.js?v=17.0.0';
 import {obstacleAt} from './second-chapter.js?v=17.0.0';
-import {T,box} from './world.js?v=17.0.0';
+import {T,box} from './world.js?v=17.1.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
 import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=17.0.0';
 

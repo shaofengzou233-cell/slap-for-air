@@ -1,5 +1,6 @@
+import {createFoyer} from './foyer.js?v=17.1.0';
 import {LAST_STAGE,LIFT,FREE_PALM} from './third-chapter.js?v=17.0.0';
-import {setChapterProps,drawChapterProps} from './lift-scene.js?v=17.0.0';
+import {setChapterProps,drawChapterProps} from './lift-scene.js?v=17.1.0';
 import {JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=17.0.0';
 import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=17.0.0';
 import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
@@ -7,7 +8,7 @@ import {Chase} from './chase.js?v=17.0.0';
 import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=17.0.0';
 import {sweptHand} from './contact.js?v=17.0.0';
 import {DomeEnding,DOME_TIMING} from './ending.js?v=17.0.0';
-import {World,T} from './world.js?v=17.0.0';
+import {World,T} from './world.js?v=17.1.0';
 import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=17.0.0';
 import {CHEER_WAV} from './cheer-sample.js?v=17.0.0';
 import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=17.0.0';
@@ -401,7 +402,8 @@ function start(){
   starting=false;$('#start').disabled=false;
  });
 }
-function home(){reset();round.state='home';updateLevelUI();uiState();world.camera.fov=innerWidth<innerHeight?65:53;world.camera.position.set(.82,2.46,10.1);world.camera.lookAt(0,1.36,3.9);world.camera.updateProjectionMatrix();}
+let foyer,foyerView;
+function home(){foyerView=null;reset();round.state='home';updateLevelUI();uiState();world.camera.fov=innerWidth<innerHeight?65:53;world.camera.position.set(.82,2.46,10.1);world.camera.lookAt(0,1.36,3.9);world.camera.updateProjectionMatrix();}
 function pause(){if(!['playing','ending'].includes(round.state))return;fromPause=round.state;round.state='paused';stopActionAudio();resetInput();uiState();}
 function resume(){if(round.state!=='paused')return;round.state=fromPause;last=performance.now();uiState();}
 function finish(){
@@ -1048,15 +1050,22 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
   poseCourseObjects(world,round.elapsed,player.z);
   if(level>=11)drawChapterProps(world,liftRun,usedLifts,spentPalms,round.elapsed,player.z);
   updatePeople(dt);chase?.pose(time);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
- }else if(round.state==='home'){updatePeople(dt);world.hero.root.rotation.y=.08;world.hero.poseDisplay(time);}else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'&&!chase?.caught){animateEnding(Math.min(elapsed,.05));}
+ }else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'&&!chase?.caught){animateEnding(Math.min(elapsed,.05));}
  world.cutaway(player.z);
  world.cullActors();
  if(round.state!=='result'||endAge<3.0)world.updateEffects(round.state==='result'?Math.min(elapsed,.05):dt);
- world.render();
+ if(round.state==='home'){
+  const view=[innerWidth,innerHeight,chapter.equippedSkin].join(':');
+  if(foyerView!==view){
+   foyer??=createFoyer(world.renderer);
+   foyer.render(innerWidth,innerHeight,chapter.equippedSkin);
+   foyerView=view;
+  }
+ }else world.render();
  if(round.state==='playing')maxDraws=Math.max(maxDraws,world.renderer.info.render.calls);
 
 }
-addEventListener('resize',()=>{world.resize();if(dome.field)dome.frame(endAge,reduced,innerWidth,innerHeight);if(round.state!=='home'){world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();}});
+addEventListener('resize',()=>{foyerView=null;world.resize();if(dome.field)dome.frame(endAge,reduced,innerWidth,innerHeight);if(round.state!=='home'){world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();}});
 function challengeUrl(){const u=new URL(location.href);u.search='';u.searchParams.set('seed',seed);if(level>1)u.searchParams.set('level',level);return u.href;}
 $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',text:`清风东站，清除 ${round.hits} / ${layout.targets.length} 个烟源。${round.hits===layout.targets.length?'全场清空！':'再爽一局！'}`,url:challengeUrl()};try{if(navigator.share){await navigator.share(data);return;}await navigator.clipboard.writeText(data.text+'\n'+data.url);toast('战绩与链接已复制');}catch(e){if(e.name!=='AbortError')toast('可保存战绩，或复制浏览器地址分享');}};
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};

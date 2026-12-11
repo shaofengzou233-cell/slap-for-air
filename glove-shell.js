@@ -37,21 +37,21 @@ function surfaceColor(id,x,y,z,base){
  return base;
 }
 
-export function gloveShell(id,parts,{blend=.027,paint=surfaceColor}={}){
+export function gloveShell(id,parts,{blend=.027,paint=surfaceColor,field,base,resolution=[44,60,26]}={}){
  if(cache.has(id))return cache.get(id);
  const shapes=parts.map(mesh=>{
   mesh.updateMatrix();
   return {inverse:mesh.matrix.clone().invert().elements,radius:Math.min(mesh.scale.x,mesh.scale.y,mesh.scale.z),color:mesh.material.color,...mesh.userData};
  });
- const sample=(x,y,z)=>{
+ const sample=field??((x,y,z)=>{
   let d=Infinity;
   for(const part of shapes){
    const next=signedDistance(x,y,z,part),seam=Math.max(0,blend-Math.abs(d-next))/blend;
    d=Math.min(d,next)-seam*seam*blend*.25;
   }
   return d;
- };
- const n=[44,60,26],start=[-.30,-.52,-.16],step=[.60/n[0],.73/n[1],.32/n[2]];
+ });
+ const n=resolution,start=[-.30,-.52,-.16],step=[.60/n[0],.73/n[1],.32/n[2]];
  const stride=n[0]+1,slice=stride*(n[1]+1);
  const points=[],values=[];
  for(let k=0;k<=n[2];k++)for(let j=0;j<=n[1];j++)for(let i=0;i<=n[0];i++){
@@ -66,7 +66,7 @@ export function gloveShell(id,parts,{blend=.027,paint=surfaceColor}={}){
   const {x,y,z}=p,eps=.002;
   const normal=new T.Vector3(sample(x+eps,y,z)-sample(x-eps,y,z),
    sample(x,y+eps,z)-sample(x,y-eps,z),sample(x,y,z+eps)-sample(x,y,z-eps)).normalize();
-  let nearest=Infinity,color=shapes[0].color;
+  let nearest=Infinity,color=base??shapes[0].color;
   for(const part of shapes){
    const d=signedDistance(x,y,z,part);
    if(d<nearest){nearest=d;color=part.color;}

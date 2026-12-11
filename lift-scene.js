@@ -1,5 +1,5 @@
-import {T,box,mergeColored} from './world.js?v=17.0.0';
-import {makeHand} from './actors.js?v=17.0.0';
+import {T,box,mergeColored} from './world.js?v=17.1.0';
+import {makeHand} from './actors.js?v=17.1.0';
 
 export function setChapterProps(world,lifts=[],palms=[]){
  for(const root of world.chapterProps??[]){

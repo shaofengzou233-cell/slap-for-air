@@ -1,6 +1,6 @@
-import {gloveDisplay} from './glove-display.js?v=17.0.0';
+import {gloveDisplay} from './glove-display.js?v=17.1.0';
 import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
-import {World, T} from './world.js?v=17.0.0';
+import {World, T} from './world.js?v=17.1.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
 import {readChapter, hasBonus, claimRewards, rewardProgress, equipGlove} from './chapter-progress.js?v=17.0.0';

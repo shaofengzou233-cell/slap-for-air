@@ -20,7 +20,7 @@ function oval(p,sx,sy,sz,bone){
 }
 
 function surface(pieces){
- const field=(x,y,z)=>pieces.reduce((d,part)=>soften(d,part.distance(x,y,z),.061),Infinity);
+ const field=(x,y,z)=>pieces.reduce((d,part)=>soften(d,part.distance(x,y,z),part.blend??.061),Infinity);
  const step=.046,min=[-1.43,-.055,-.27],nx=64,ny=52,nz=14,n=nx*ny*nz;
  const values=new Float32Array(n);
  const index=(x,y,z)=>(z*ny+y)*nx+x;
@@ -108,16 +108,16 @@ export function makeHeroSurface(actor,material){
  for(const arm of arms){
   const bone=bones.length;
   bones.push(arm.shoulder,arm.elbow,arm.wrist);
-  parts.push(tube(local(arm.shoulder,0,.039),local(arm.elbow),.079,.061,bone));
-  parts.push(tube(local(arm.elbow),local(arm.wrist,0,.067),.062,.056,bone+1));
+  parts.push({...tube(local(arm.shoulder,0,.039),local(arm.elbow),.078,.060,bone),blend:.047});
+  parts.push({...tube(local(arm.elbow),local(arm.wrist,0,.067),.060,.054,bone+1),blend:.039});
   parts.push(tube(local(arm.wrist,0,.105),local(arm.wrist,0,-.006),.053,.055,bone+2));
  }
  for(const leg of legs){
   const bone=bones.length;
   bones.push(leg.hip,leg.knee);
-  parts.push(tube(local(leg.hip,-leg.side*.032,.105),local(leg.knee),.073,.060,bone));
-  parts.push(tube(local(leg.knee),local(leg.knee,0,-.407),.060,.052,bone+1));
-  parts.push(oval(local(leg.knee,0,-.414,.063),.075,.064,.125,bone+1));
+  parts.push({...tube(local(leg.hip,-leg.side*.032,.105),local(leg.knee),.070,.058,bone),blend:.036});
+  parts.push({...tube(local(leg.knee),local(leg.knee,0,-.407),.058,.050,bone+1),blend:.031});
+  parts.push({...oval(local(leg.knee,0,-.414,.063),.075,.064,.125,bone+1),blend:.041});
  }
  sharedGeometry??=surface(parts);
  const mesh=new T.SkinnedMesh(sharedGeometry,material);

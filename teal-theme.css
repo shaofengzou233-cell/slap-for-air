@@ -1,0 +1,57 @@
+:root{
+ --teal-action:#326d73;
+ --teal-heading:#285a64;
+ --teal-paper:#f7f6f0;
+ --teal-mist:#dde9ec;
+ --teal-ink:#354b55;
+ --teal-edge:#b4cace;
+ --teal-shadow:0 3px 9px #25475122;
+}
+body:not(.playing) #vignette{
+ background:linear-gradient(0deg,#f7f6f0e8,transparent 26%),linear-gradient(180deg,#e8f3f4b3,transparent 29%);
+}
+#home .hero-copy h1,#home .hero-copy em{
+ color:var(--teal-heading);
+ font-weight:900;
+ -webkit-text-stroke:3px var(--teal-paper);
+ text-shadow:0 2px 4px #365f6740;
+}
+#home .hero-copy h1{font-size:clamp(37px,10vw,68px);letter-spacing:-.055em}
+#home>.boarding{padding-bottom:3px;background:transparent}
+#open-settings,.home-actions button,.home-actions a,#current-stage,#reward-progress-home,#bonus-home:not(.hidden){
+ color:var(--teal-heading);background:var(--teal-paper);border:1px solid var(--teal-edge);box-shadow:var(--teal-shadow);
+}
+#home #reward-progress-home,#home #bonus-home:not(.hidden){margin-top:4px}
+#start,#result .primary,.reveal-panel #equip-reward,#equip{
+ color:#fff;background:var(--teal-action);border:1px solid #28626b;text-shadow:none;box-shadow:var(--teal-shadow);
+}
+#start:hover,#result .primary:hover,#equip:enabled:hover,.reveal-panel #equip-reward:hover{background:#285c64}
+#map-dialog,#settings-dialog,#result .result-ticket,#result.reveal-panel{
+ color:var(--teal-ink);background:var(--teal-paper);border-color:var(--teal-edge);
+}
+#star-heading{
+ color:#fff;background:var(--teal-action);text-shadow:none;box-shadow:none;
+}
+#result-level-label,#final-score,#result .text-button,#result .secondary,#glove-reveal h2,.reveal-panel #reward b,#settings-dialog>button{
+ color:var(--teal-heading);text-shadow:none;
+}
+#result .score-details span+span,#result .secondary,#settings-dialog>button,.reveal-panel #reward{
+ background:var(--teal-mist);
+}
+#reward-dots i{background:#edf1ee;border-color:#a0b8bc}
+#reward-dots .earned{background:#589e91;border-color:#437f79}
+#stage-map .map-current{outline-color:var(--teal-action)}
+#glove-reveal{background:radial-gradient(ellipse,#fffdf4 15%,#fcf1cd 45%,#e1eceb 62%,transparent 74%)}
+#equip:disabled{background:var(--teal-mist);color:var(--teal-heading);border-color:var(--teal-edge);box-shadow:none}
+body:has(#grid),body:has(#grid) main,body:has(#grid) header{background:var(--teal-paper);color:var(--teal-heading)}
+body:has(#grid) footer{background:#f7f6f0f7;color:var(--teal-ink);box-shadow:0 -4px 12px #34545a13}
+body:has(#grid) .preview{background:radial-gradient(ellipse at 50% 35%,#f8f7f0,#dbe9ea 83%)}
+body:has(#grid) .tile{background:#f9f8f3;border-color:#cbd8d8;color:var(--teal-heading)}
+body:has(#grid) .tile.selected{outline-color:var(--teal-action)}
+body:has(#grid) header b,body:has(#grid) .tile small{background:var(--teal-mist)}
+body:has(#grid) .tile[data-equipped=true] small{background:var(--teal-action)}
+body:has(#grid) canvas{touch-action:pan-y}
+@media(orientation:landscape) and (max-height:550px){
+ #home>.hero-copy{align-self:flex-start}
+ #home .hero-copy h1{font-size:clamp(30px,6.3vw,58px)}
+}
