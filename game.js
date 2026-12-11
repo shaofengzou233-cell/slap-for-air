@@ -11,7 +11,7 @@ import {World,T} from './world.js?v=16.2.0';
 import {TUNING,LEVEL,course,runSpeed,boostProgress,normalizeSeed} from './pace-config.js?v=16.2.0';
 import {CHEER_WAV} from './cheer-sample.js?v=16.2.0';
 import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=16.2.0';
-import {blocksPalm,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.2.0';
+import {blocksPalm,reachesLiftDoor,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=16.2.2';
 import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=16.2.0';
 import {CHAPTER,chapterResult,chapterStarGates,chapterBoost,chapterCourse,crossing,dashSpeed,stageHint} from './chapter.js?v=16.2.1';
 import {CHAPTER_KEY,TEST_CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,hasBonus,markTutorial,rewardProgress,WINS_PER_TICKET} from './chapter-progress.js?v=16.2.0';
@@ -245,7 +245,7 @@ setChapterTerrain(world,layout.ramp,layout.dashes);
 activeDash=null;
 jumpAt=-Infinity;liftHop=false;courseContact=null;liftSeconds=0;
 setCourseObjects(world,layout.courseObstacles);
-liftRun=null;usedLifts.clear();spentPalms.clear();palmClock=0;palmUntil=0;palmScale=1;palmFx=null;world.hero.setTemporaryPalm();
+liftRun=liftBypass=null;usedLifts.clear();spentPalms.clear();palmClock=0;palmUntil=0;palmScale=1;palmFx=null;world.hero.setTemporaryPalm();
 setChapterProps(world,layout.lifts,layout.palms);
 detour=blockedLast=null;combo=bestCombo=0;lastComboHit=-Infinity;scoredResult=null;
 lastTargetDistance=layout.targets.at(-1)?.d??layout.length;
@@ -786,14 +786,17 @@ function learn(id){
  learned.add(id);void markTutorial(id,testChapter);
 }
 function showGesture(){
- let clue=level===1&&round.distance<25?'steer':null;
- const close=at=>at-round.distance>=4&&at-round.distance<=24;
- if(layout.courseObstacles?.some(o=>close(o.d)&&o.kind==='case'))clue='jump';
- if(layout.lifts?.some(o=>close(o.d)))clue='lift';
- if(layout.palms?.some(o=>close(o.d)))clue='palm';
- const showClue=clue&&!learned.has(clue)&&!chapter.tutorials[clue]&&!testChapter;
- show('#gesture-guide',Boolean(showClue));
- if(showClue){
+ const unseen=id=>!learned.has(id)&&!chapter.tutorials[id];
+ let clue=level===1&&round.distance<25&&unseen('steer')?'steer':null;
+ if(!testChapter&&!liftRun&&level>1){
+  const present=(kind,items)=>unseen(kind)?items?.find(item=>item.d>=round.distance-.4&&item.d<=round.distance+26):null;
+  const jump=present('jump',layout.courseObstacles?.filter(item=>item.kind==='case'));
+  const lift=present('lift',layout.lifts),palm=present('palm',layout.palms);
+  const nearest=Math.min(jump?.d??Infinity,lift?.d??Infinity,palm?.d??Infinity);
+  clue=jump?.d===nearest?'jump':lift?.d===nearest?'lift':palm?.d===nearest?'palm':null;
+ }
+ show('#gesture-guide',Boolean(clue&&!testChapter));
+ if(clue&&!testChapter){
   const [icon,caption]=tutorials[clue];
   $('#gesture-guide span').textContent=icon;
   $('#gesture-guide b').textContent=caption;
@@ -832,7 +835,7 @@ function updateHUD(){
  $('#stage-note').textContent=liftRun?'追赶者正在从外侧经过':chase?.note(round.distance)||note;
  $('#steer-hint').style.opacity=round.elapsed<4&&$('#gesture-guide').classList.contains('hidden')?'1':'0';
 }
-let liftRun=null,liftSeconds=0,palmClock=0,palmUntil=0,palmScale=1,palmFx=null;
+let liftRun=null,liftBypass=null,liftSeconds=0,palmClock=0,palmUntil=0,palmScale=1,palmFx=null;
 const usedLifts=new Set(),spentPalms=new Set();
 function moveInLift(step){
  const ride=liftRun,item=ride.item,age=round.elapsed-ride.entered;
@@ -883,17 +886,28 @@ function tickPalm(step){
 function moveRunner(step){
  if(liftRun)return moveInLift(step);
  const height=heightInAir(round.elapsed+step);
- const next=movementStep(player,step,steerX,forwardPace()*(chase?.slowdown()??1));
+ let goal=steerX;
+ if(liftBypass){
+  const {item,side}=liftBypass;
+  const rear=item.z+item.halfZ,clearance=RUNNER_RADIUS+.09;
+  const offset=steerX-item.x;
+  if(player.z<item.z-item.halfZ-clearance||
+   player.z>=rear-.02&&Math.abs(offset)<item.opening*.5-.16)liftBypass=null;
+  else if(Math.abs(offset)<item.halfX+clearance||Math.sign(offset)!==side){
+   goal=item.x+side*(item.halfX+clearance);
+  }
+ }
+ const next=movementStep(player,step,goal,forwardPace()*(chase?.slowdown()??1));
  if(height){
   const limit=TUNING.lateralSpeed*step*JUMP.airSteer;
   next.x=player.x+clamp(next.x-player.x,-limit,limit);
  }
  const edge=world.bridgeLimit?.(next.z);
  if(edge!==undefined)next.x=clamp(next.x,-edge,edge);
- const entrance=layout.lifts?.find(item=>!usedLifts.has(item.id)&&height<.20&&
-  player.z>=item.z+item.halfZ+.337&&next.z<=item.z+item.halfZ+.342&&Math.abs(next.x-item.x)<item.opening*.5-.16);
+ const entrance=layout.lifts?.find(item=>!usedLifts.has(item.id)&&reachesLiftDoor(player,next,item,height));
  if(entrance){
   learn('lift');
+  liftBypass=null;
   usedLifts.add(entrance.id);
   const followers=chase?.enterLift(entrance,player,round.elapsed)??[];
   liftRun={item:entrance,entered:round.elapsed,shut:0,open:0,openAt:null,followers};
@@ -902,6 +916,13 @@ function moveRunner(step){
  }
  if(layout.courseObstacles?.length){
   const moved=slidePastCourse(player,next,usableCourseObstacles(),obstacleAt,round.elapsed,round.elapsed+step,height);
+  const lift=moved.touched;
+  if(lift?.kind==='lift'&&!liftBypass&&player.z>=lift.z-lift.halfZ-RUNNER_RADIUS&&
+   moved.position.z>next.z+1e-5&&Math.abs(steerX-lift.x)>=lift.opening*.5-.16){
+   const side=Math.sign(steerX-lift.x);
+   liftBypass={item:lift,side};
+   events.push({kind:'lift-bypass',id:lift.id,time:round.elapsed,distance:round.distance,x:player.x,side});
+  }
   if(moved.touched&&courseContact!==moved.touched.id){
    const item=moved.touched;
    events.push({kind:item.kind+'-contact',id:item.id,time:round.elapsed,distance:round.distance,x:player.x});

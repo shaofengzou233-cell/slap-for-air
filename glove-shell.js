@@ -35,13 +35,12 @@ function surfaceColor(id,x,y,z,base){
  return base;
 }
 
-export function gloveShell(id,parts){
+export function gloveShell(id,parts,{blend=.027,paint=surfaceColor}={}){
  if(cache.has(id))return cache.get(id);
  const shapes=parts.map(mesh=>{
   mesh.updateMatrix();
   return {inverse:mesh.matrix.clone().invert().elements,radius:Math.min(mesh.scale.x,mesh.scale.y,mesh.scale.z),color:mesh.material.color};
  });
- const blend=.027;
  const sample=(x,y,z)=>{
   let d=Infinity;
   for(const part of shapes){
@@ -70,7 +69,7 @@ export function gloveShell(id,parts){
    const d=signedDistance(x,y,z,part);
    if(d<nearest){nearest=d;color=part.color;}
   }
-  color=surfaceColor(id,x,y,z,color);
+  color=paint(id,x,y,z,color);
   const index=positions.length/3;
   positions.push(x,y,z);normals.push(normal.x,normal.y,normal.z);colors.push(color.r,color.g,color.b);
   edges.set(key,index);return index;

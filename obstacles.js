@@ -59,6 +59,14 @@ export function blocksPalm(from,to,bins) {
  return bins.some(bin=>entry(from,to,bin,0)<Infinity);
 }
 
+export function reachesLiftDoor(from,to,lift,height) {
+ const rear=lift.z+lift.halfZ+RUNNER_RADIUS;
+ // At the rounded jamb a runner can already be a little past the rear
+ // contact plane before sliding laterally into the open doorway.
+ return height<.20&&from.z>=rear-lift.corner&&to.z<=rear+.01&&
+  Math.abs(to.x-lift.x)<lift.opening*.5-.16;
+}
+
 export function slidePastBins(from,to,bins) {
  let position=from,goal=to,touched=null;
  // Keep the remaining movement along the contact tangent, then sweep it too.
