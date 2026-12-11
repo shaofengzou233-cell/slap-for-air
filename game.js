@@ -66,6 +66,7 @@ function soundUI(){
  button.textContent='♪';
  button.classList.toggle('muted',muted);
  button.setAttribute('aria-label',muted?'开启音效':'关闭音效');
+ $('#setting-sound').textContent=muted?'声音已关':'声音已开';
 }soundUI();
 function unlockAudio(){
  if(muted)return;
@@ -345,7 +346,10 @@ function configureRewardLink(selector,preferred){
  const ticket=pending[0];
  const button=$(selector);
  show(selector,Boolean(id||ticket));
- if(selector==='#bonus-home'&&!testChapter)$('#reward-progress-home').textContent=waiting?'待领取 '+waiting+' 份奖励':'再通关 '+(WINS_PER_TICKET-part)+' 局领奖';
+ if(selector==='#bonus-home'&&!testChapter){
+  $('#reward-progress-home').textContent='再通关 '+(WINS_PER_TICKET-part)+' 局领奖';
+  show('#reward-progress-home',!waiting);
+ }
  if(selector==='#bonus-result')$('#reward-dots').replaceChildren(...Array.from({length:WINS_PER_TICKET},(_,i)=>{
   const dot=document.createElement('i');dot.classList.toggle('earned',i<part);return dot;
  }));
@@ -362,7 +366,7 @@ function configureRewardLink(selector,preferred){
  url.searchParams.set('return',level);
  if(selector==='#bonus-result'&&!short&&(level===1||scoredResult?.stars)&&level<LAST_STAGE)url.searchParams.set('next',level+1);
  button.href=url.href;
- button.textContent=ticket?'领取扣罩奖励':('领取'+REWARD_NODES[id].label+'奖励 · 快速扣罩');
+ button.textContent=selector==='#bonus-home'?'领取奖励 · '+waiting+' 份待领取':'领取奖励';
 }
 function setLevel(selected){
  seeds[level]=seed;
@@ -397,7 +401,7 @@ function start(){
   starting=false;$('#start').disabled=false;
  });
 }
-function home(){reset();round.state='home';updateLevelUI();uiState();world.camera.fov=53;world.camera.position.set(.82,2.46,10.1);world.camera.lookAt(0,1.36,3.9);world.camera.updateProjectionMatrix();}
+function home(){reset();round.state='home';updateLevelUI();uiState();world.camera.fov=innerWidth<innerHeight?65:53;world.camera.position.set(.82,2.46,10.1);world.camera.lookAt(0,1.36,3.9);world.camera.updateProjectionMatrix();}
 function pause(){if(!['playing','ending'].includes(round.state))return;fromPause=round.state;round.state='paused';stopActionAudio();resetInput();uiState();}
 function resume(){if(round.state!=='paused')return;round.state=fromPause;last=performance.now();uiState();}
 function finish(){
@@ -540,7 +544,7 @@ $('#new-round').onclick=()=>{
  start();
 };
 $('#restart').onclick=start;$('#back-home').onclick=home;$('#quit').onclick=home;$('#pause').onclick=pause;$('#resume').onclick=resume;$('#segment').onchange=home;$('#mechanism').onchange=home;
-$('#sound').onclick=()=>{muted=!muted;store.set('air-muted',muted?'1':'0');soundUI();$('#setting-sound').textContent=muted?'声音已关':'声音已开';if(muted){stopEndingAudio();stopActionAudio();}else unlockAudio();};
+$('#sound').onclick=()=>{muted=!muted;store.set('air-muted',muted?'1':'0');soundUI();if(muted){stopEndingAudio();stopActionAudio();}else unlockAudio();};
 const surface=world.renderer.domElement;
 surface.addEventListener('pointerdown',e=>{if(round.state!=='playing'||drag||e.button>0)return;e.preventDefault();unlockAudio();surface.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,goal:steerX,anchorX:e.clientX,anchorY:e.clientY};lastInput=time;});
 surface.addEventListener('pointermove',e=>{
