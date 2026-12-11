@@ -355,11 +355,11 @@ function configureRewardLink(selector,preferred){
  }));
  if(!id&&!ticket)return;
  if(location.protocol==='file:'){
-  button.href='https://shaofengzou233-cell.github.io/slap-for-air/quick-dome.html';
+  button.href='https://shaofengzou233-cell.github.io/slap-for-air/quick-dome.html?v=17.3.0';
   button.textContent='扣罩预览 · 离线奖励记录保留';
   return;
  }
- const url=new URL('./quick-dome.html',location.href);
+ const url=new URL('./quick-dome.html?v=17.3.0',location.href);
  if(id)url.searchParams.set('bonus',id);
  if(ticket)url.searchParams.set('ticket',ticket);
  if(testChapter)url.searchParams.set('test','1');

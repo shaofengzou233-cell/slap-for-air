@@ -1,4 +1,4 @@
-import {gloveDisplay} from './glove-display.js?v=17.1.0';
+import {wardrobeArt} from './wardrobe-art.js?v=17.3.0';
 import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
 import {World, T} from './world.js?v=17.1.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
@@ -330,16 +330,15 @@ function land() {
   playLanding();
 }
 
-let revealDisplay;
 function revealGlove(skin,animate){
  const panel=byId('glove-reveal');
- const canvas=panel.querySelector('canvas');
+ const artwork=panel.querySelector('img');
+ artwork.src=wardrobeArt(skin,'item');
+ artwork.alt=GLOVE_NAMES[skin];
  panel.hidden=false;
  result.classList.add('reveal-panel');
- try{revealDisplay??=gloveDisplay(canvas);}catch{return;}
- const fixed=()=>revealDisplay.model(skin,230,163,.37);
- if(!animate||reduced.matches){fixed();return;}
- panel.classList.add('opening');
+ if(!animate||reduced.matches)return;
+ void artwork.decode().then(()=>panel.classList.add('opening')).catch(()=>{});
  if(!muted&&audio?.state==='running'){
   for(const [i,note] of [440,554,659].entries()){
    const oscillator=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+i*.056;
@@ -351,23 +350,17 @@ function revealGlove(skin,animate){
    oscillator.start(t);oscillator.stop(t+.20);
   }
  }
- const begin=performance.now();
- const spin=now=>{
-  const phase=Math.min(1,(now-begin)/850);
-  revealDisplay.model(skin,230,163,.37-(1-phase)**2*1.18);
-  if(phase<1&&result.isConnected)requestAnimationFrame(spin);
- };
- requestAnimationFrame(spin);
+
 }
 function displayReward(record,animate=false){
   byId('reward-wardrobe').textContent='我的手套';
-  byId('reward-wardrobe').href='./gloves.html?collection=1';
+  byId('reward-wardrobe').href='./gloves.html?collection=1&v=17.3.0';
   byId('reward-wardrobe').hidden=test;
   byId('caught').textContent=record.hits;
-  byId('reward').querySelector('b').textContent=record.skin?GLOVE_NAMES[record.skin]:'手套已集齐';
+  const skin=record.skin??record.fixed?.skin;
+  byId('reward').querySelector('b').textContent=skin?GLOVE_NAMES[skin]:'手套已集齐';
   byId('reward-note').textContent=record.tier+'档 · '+(record.skin?'已收藏':'已发放增益')+
     (record.boost?' · 大手套增益 +1':'')+(record.fixed?' · 关卡奖励 '+(GLOVE_NAMES[record.fixed.skin]??'大手套增益'):'')+(test?' · 仅保存到测试收藏':'');
-  const skin=record.skin??record.fixed?.skin;
   const equip=byId('equip-reward');
   equip.hidden=!skin;
   equip.textContent=readChapter(test).equippedSkin===skin?'已佩戴':'立即戴上';
@@ -384,8 +377,8 @@ function displayReward(record,animate=false){
   byId('finish-chapter').textContent=equip.disabled?'继续':'稍后';
   equip.classList.replace('secondary','primary');
  }
- world.hero.setCosmeticGlove(skin);
-  world.hero.pose(0,{ready:1});
+ world.hero.pose(0,{ready:1});
+
   redraw=true;
 }
 
