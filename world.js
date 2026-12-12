@@ -140,6 +140,22 @@ export class World{
   const scenery=new T.Group();for(let i=0;i<18;i++){ball(scenery,-17-(i%3)*3,1.6+(i%4)*.5,-i*12,3,2.8,4,'#819b9c');}mergeColored(scenery);this.stage.add(scenery);
  }
  widenPlatform(){const cache=new Map(),wide=x=>Math.abs(x)<=5.6?x*1.5:x+Math.sign(x)*2.8;for(const root of [this.stage,this.roof])root.traverse(m=>{if(!m.isMesh)return;if(m.geometry.attributes.color){if(!cache.has(m.geometry)){const g=m.geometry.clone(),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setX(i,wide(p.getX(i)));p.needsUpdate=true;g.computeBoundingSphere();cache.set(m.geometry,g);}m.geometry=cache.get(m.geometry);}else m.position.x=wide(m.position.x);});}
+ streamStation(z){
+  const first=Math.max(17,Math.floor(-z/24)-1);
+  const template=this.stationTemplate;
+  if(!this.streamBays)this.streamBays=Array.from({length:6},()=>{
+   const segment=template.segment.clone(true),roof=template.canopy.clone(true);
+   const posts=template.posts.map(post=>post.clone(true));
+   this.stage.add(segment,...posts);this.roof.add(roof);
+   return {segment,roof,posts};
+  });
+  this.streamBays.forEach(({segment,roof,posts},i)=>{
+   const offset=-(first+i-16)*24;
+   segment.position.z=template.segment.position.z+offset;
+   roof.position.z=template.canopy.position.z+offset;
+   posts.forEach((post,n)=>{post.position.z=template.posts[n].position.z+offset;});
+  });
+ }
  extendStation(exitZ){
   const last=Math.max(16,Math.ceil((-exitZ+23)/24)-1);
   const template=this.stationTemplate;

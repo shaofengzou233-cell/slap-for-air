@@ -208,3 +208,16 @@ body:not(.playing) #vignette{
  body:not(.playing) #vignette{background:linear-gradient(90deg,transparent 42%,#f7f6f0 61%)}
  body:not(.playing) #home .hero-copy{align-self:flex-start}
 }
+
+#challenge-entry{display:block;text-align:center;padding:7px;color:#285a64}
+#challenge-gate .modal>a,#challenge-result .modal>a{display:block;text-align:center;margin-top:10px}
+#challenge-hud{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));padding:7px 12px;border-radius:13px;background:#f7f6f0ed;color:#285a64;pointer-events:none}
+#challenge-hud strong,#challenge-final-score{font-size:1.65rem;color:#285a64}
+#challenge-hud small{display:block}
+#challenge-hud span{margin-left:.4rem}
+body.endless-active #power-note{top:auto;bottom:80px}
+#challenge-reward-progress{display:block;margin:8px 0}
+
+.endless-active #hit-counter,.endless-active #score-counter,.endless-active #route-progress{display:none}
+
+.endless-active #masthead .brand,.endless-active #open-settings,.endless-active #sound{visibility:hidden}

@@ -1,9 +1,9 @@
 import {wardrobeArt} from './wardrobe-art.js?v=17.3.0';
 import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
-import {World, T} from './world.js?v=17.1.0';
+import {World, T} from './world.js?v=18.0.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimRewards, rewardProgress, equipGlove} from './chapter-progress.js?v=17.0.0';
+import {readChapter, hasBonus, claimRewards, rewardProgress, equipGlove} from './chapter-progress.js?v=18.0.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');
@@ -31,14 +31,16 @@ if(initialChapter){
  const requested=Number(query.get('return'));
  const level=Number.isInteger(requested)&&requested>=1&&requested<=20?requested:node?.level??initialChapter.recent;
  const backUrl=new URL('./',location.href);
- backUrl.searchParams.set('level',level);
+ const challenge=query.get('challenge')==='1';
+ if(challenge)backUrl.searchParams.set('challenge','1');
+ else backUrl.searchParams.set('level',level);
  if(test)backUrl.searchParams.set('test','1');
- byId('return-link').textContent='‹ 返回第'+level+'关';
+ byId('return-link').textContent=challenge?'‹ 返回极限挑战':'‹ 返回第'+level+'关';
  const next=Number(query.get('next'));
  const finishUrl=new URL(backUrl);
- const canContinue=next===level+1&&next<=20&&(test||next<=initialChapter.unlocked);
+ const canContinue=!challenge&&next===level+1&&next<=20&&(test||next<=initialChapter.unlocked);
  if(canContinue)finishUrl.searchParams.set('level',next);
- byId('finish-chapter').textContent=canContinue?'继续第 '+next+' 关':'返回地图';
+ byId('finish-chapter').textContent=canContinue?'继续第 '+next+' 关':challenge?'返回极限挑战':'返回地图';
  byId('return-link').href=backUrl.href;
  byId('finish-chapter').href=finishUrl.href;
  if(official||previousReward)byId('mode-label').textContent=(test?'测试奖励 · ':'清风东站 · ')+(ticket!==null?'五局扣罩奖励':node.label+'奖励');

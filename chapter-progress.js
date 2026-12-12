@@ -15,7 +15,7 @@ function count(value) {
 }
 
 export function readChapter(test=false) {
-  const fallback = {unlocked:1, recent:1, records:{}, tutorials:{}, gloves:0, bonusClaimed:false, skins:[], skinClaims:{}, equippedSkin:null, runs:{}, ticketClaims:{}};
+  const fallback = {unlocked:1, recent:1, records:{}, tutorials:{}, gloves:0, bonusClaimed:false, skins:[], skinClaims:{}, equippedSkin:null, runs:{}, ticketClaims:{}, challengeRuns:{}, challengeBest:{}};
   try {
     const chapter = parse(localStorage.getItem(chapterKey(test)));
     const legacy = test?null:parse(localStorage.getItem(LEGACY_KEY));
@@ -26,6 +26,7 @@ export function readChapter(test=false) {
       return record&&Number.isSafeInteger(record.hits)&&record.hits>=0?[ [id,record] ]:[];
     }));
     return {
+      challengeRuns:asLedger(chapter?.challengeRuns),challengeBest:asLedger(chapter?.challengeBest),
       tutorials:asLedger(chapter?.tutorials),runs:asLedger(chapter?.runs),ticketClaims:asLedger(chapter?.ticketClaims),
       skins,skinClaims,equippedSkin:skins.includes(chapter?.equippedSkin)?chapter.equippedSkin:null,
       unlocked, recent:Math.max(1, Math.min(test?20:unlocked, count(chapter?.recent) || 1)),
@@ -102,8 +103,20 @@ export function saveChapterResult(level,score,test,runId){
   },false,test);
 }
 
+export function saveChallenge(runId,credits,record,test=false){
+ if(typeof runId!=='string'||!/^[a-f0-9-]{24,64}$/.test(runId))return Promise.resolve(false);
+ return changeChapter(chapter=>{
+  if(count(credits)>count(chapter.challengeRuns[runId]))chapter.challengeRuns[runId]=credits;
+  for(const metric of ['score','hits','distance']){
+   chapter.challengeBest[metric]=Math.max(count(chapter.challengeBest[metric]),count(record[metric]));
+  }
+  return true;
+ },false,test);
+}
+
 export function rewardProgress(chapter){
- const wins=Object.keys(chapter.runs).length;
+ const wins=Object.keys(chapter.runs).length+
+  Object.values(chapter.challengeRuns??{}).reduce((total,value)=>total+count(value),0);
  const earned=Math.floor(wins/WINS_PER_TICKET);
  const pending=[];
  for(let id=1;id<=earned;id++)if(!Object.hasOwn(chapter.ticketClaims,id))pending.push(id);

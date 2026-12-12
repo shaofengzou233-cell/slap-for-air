@@ -1,4 +1,4 @@
-import {T,box,mergeColored} from './world.js?v=17.1.0';
+import {T,box,mergeColored} from './world.js?v=18.0.0';
 import {obstacleAt} from './second-chapter.js?v=17.0.0';
 
 export function setCourseObjects(world,obstacles=[]){

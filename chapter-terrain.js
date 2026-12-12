@@ -1,4 +1,4 @@
-import {T,box,mergeColored} from './world.js?v=17.1.0';
+import {T,box,mergeColored} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
 import {bridgeLimit,rampHeight,rampGrade} from './chapter.js?v=17.0.0';
 import {floorTop} from './cover-fit.js?v=17.0.0';
