@@ -136,9 +136,11 @@ export class Chase {
  patrol(source,time){
   const crowd=this.people.filter(p=>p.state!=='out');
   const slot=offsets.findIndex((_,i)=>!crowd.some(p=>p.slot===i));
-  if(crowd.length>=3||slot<0)return false;
+  if(crowd.length>=(source.d<375?1:3)||slot<0)return false;
   source.state='chasing';source.pursuer=true;source.actor.cigarette.visible=false;
-  this.people.push({source,state:'chase',vx:0,age:0,slot,wave:'patrol',started:time});
+  const root=source.actor.root;
+  this.people.push({source,state:'rising',vx:0,age:0,slot,wave:'patrol',started:time,
+   groundPose:{q:root.quaternion.clone(),y:root.position.y,z:root.position.z}});
   this.notice={source,until:time+.65};
   this.log('chase-run',time,{target:source.id,x:source.x,z:source.z});
   return true;
@@ -153,7 +155,7 @@ export class Chase {
  }
  log(kind,time,other={}){this.events.push({kind,time,...other});}
  hit(source,time){
-  if(this.endless&&source.d<187.5)return;
+  if(this.endless&&source.d<375)return;
   const section=this.waves.find(entry=>source.d>=entry.from&&source.d<entry.to);
   const crowd=this.people.filter(p=>p.state!=='out');
   const advanced=section?.lunge&&!this.advancedUsed.has(section.key);

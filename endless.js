@@ -59,6 +59,8 @@ export function endlessSection(seed,index,time,distance){
   lifts.push(lift);courseObstacles.push(lift);
   palms.push(point('palm',122,-side*1.7));
  }
+ if(phase===1)dashes.push({from:base+35,to:base+63,x:-side*2.6,width:1.8},
+  {from:base+118,to:base+143,x:side*2.6,width:1.8});
  if(phase>=2)dashes.push({from:base+165,to:base+182,x:-side*2.4,width:1.62});
  targets.sort((a,b)=>a.d-b.d);
  return {targets,courseObstacles,lifts,palms,dashes,attackWindows,
