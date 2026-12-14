@@ -1,5 +1,5 @@
 import {wardrobeArt} from './wardrobe-art.js?v=17.3.0';
-import {GLOVE_NAMES,STAR_DOME_REWARD,rewardTier,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
+import {GLOVE_NAMES,STAR_DOME_REWARD,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
 import {World, T} from './world.js?v=18.0.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
@@ -238,8 +238,6 @@ function reset() {
   pad.textContent = '按住拖动 · 松手扣下';
   delete pad.dataset.held;
   hint.textContent = official ? '完成扣罩，保底一款手套外观。' : '圆圈会变大变小，看准再松手。';
-  const [,advanced,high]=REWARD_NODES[rewardId].tiers;
-  byId('tier-rules').textContent='0–'+(advanced.at-1)+' 人基础 · '+advanced.at+'–'+(high.at-1)+' 人进阶 · '+high.at+' 人起高分';
   for (const cloud of world.smokePool) cloud.life = 0;
   crowdPositions(plan, 0, positions);
   for (const [index, source] of actors.entries()) {
@@ -361,17 +359,35 @@ function displayReward(record,animate=false){
   byId('caught').textContent=record.hits;
   const skin=record.skin??record.fixed?.skin;
   byId('reward').querySelector('b').textContent=skin?GLOVE_NAMES[skin]:'手套已集齐';
-  byId('reward-note').textContent=record.tier+'档 · '+(record.skin?'已收藏':'已发放增益')+
+  byId('reward-note').textContent=(record.skin?'已收藏':'奖励已发放')+
     (record.boost?' · 大手套增益 +1':'')+(record.fixed?' · 关卡奖励 '+(GLOVE_NAMES[record.fixed.skin]??'大手套增益'):'')+(test?' · 仅保存到测试收藏':'');
   const equip=byId('equip-reward');
   equip.hidden=!skin;
   equip.textContent=readChapter(test).equippedSkin===skin?'已佩戴':'立即戴上';
   equip.disabled=readChapter(test).equippedSkin===skin;
-  equip.onclick=async()=>{
+  async function putOn(){
+   if(equip.disabled||equip.hidden)return;
    equip.disabled=true;
-   if(await equipGlove(skin,test)){equip.textContent='已佩戴';byId('finish-chapter').textContent='继续';}
-   else {equip.disabled=false;equip.textContent='保存失败，重试';}
+   const saved=await equipGlove(skin,test);
+   equip.textContent=saved?'已佩戴':'保存失败，重试';
+   if(saved)byId('finish-chapter').textContent='继续';
+   else equip.disabled=false;
+  }
+  let press;
+  equip.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0||equip.disabled)return;
+   press={id:e.pointerId,x:e.clientX,y:e.clientY};
+   equip.setPointerCapture(e.pointerId);
   };
+  equip.onpointercancel=()=>{press=null;};
+  equip.onlostpointercapture=()=>{press=null;};
+  equip.onpointerup=e=>{
+   if(press?.id!==e.pointerId)return;
+   const moved=Math.hypot(e.clientX-press.x,e.clientY-press.y);
+   press=null;
+   if(moved<=24){e.preventDefault();void putOn();}
+  };
+  equip.onclick=e=>{if(e.detail===0)void putOn();};
   if(skin){
   revealGlove(skin,animate);
   byId('reward-wardrobe').hidden=true;
@@ -390,8 +406,7 @@ function showResult() {
   result.hidden = false;
   byId('reward').hidden=false;
   if (!official) {
-    byId('reward').querySelector('b').textContent=rewardTier(rewardId,caught.length).label+'档';
-    byId('reward-note').textContent='独立试玩 · 不发放收藏';
+    byId('reward').hidden=true;
     return;
   }
   byId('reward').querySelector('b').textContent='手套奖励';

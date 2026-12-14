@@ -63,17 +63,17 @@ export function reachesLiftDoor(from,to,lift,height) {
  const rear=lift.z+lift.halfZ+RUNNER_RADIUS;
  // At the rounded jamb a runner can already be a little past the rear
  // contact plane before sliding laterally into the open doorway.
- return height<.20&&from.z>=rear-lift.corner&&to.z<=rear+.01&&
+ return height<.20&&from.z>=rear-lift.corner-.055&&to.z<=rear+.01&&
   Math.abs(to.x-lift.x)<lift.opening*.5-.16;
 }
 
-export function slidePastBins(from,to,bins) {
+export function slidePastBins(from,to,bins,radius=RUNNER_RADIUS) {
  let position=from,goal=to,touched=null;
  // Keep the remaining movement along the contact tangent, then sweep it too.
  for(let pass=0;pass<2;pass++){
   let first=Infinity,obstacle=null;
   for(const bin of bins){
-   const fraction=entry(position,goal,bin,RUNNER_RADIUS);
+   const fraction=entry(position,goal,bin,radius);
    if(fraction<first){first=fraction;obstacle=bin;}
   }
   if(!obstacle)return {position:goal,touched};
@@ -102,6 +102,31 @@ export function slidePastCourse(from,to,obstacles,at,before,after,foot=0){
   if(foot>=item.height||Math.max(from.z,position.z)<item.z-item.halfZ-RUNNER_RADIUS||
      Math.min(from.z,position.z)>item.z+item.halfZ+RUNNER_RADIUS)continue;
   const start=at(item,before),end=at(item,after),shift=end.x-start.x;
+  if(item.kind==='cart'){
+   const direction=Math.sign(item.travel.to-item.travel.from);
+   const parts=[
+    {...start,halfX:1.07,halfZ:.555,corner:.09},
+    {...start,x:start.x-direction*.96,z:start.z+.23,halfX:.29,halfZ:.30,corner:.23},
+   ];
+   const radius=.235;
+   const next={x:position.x-shift,z:position.z};
+   const prior=parts.find(p=>binClearance(from,p)<radius-3e-5);
+   if(prior){
+    // A fast cart may move sideways into a planted runner. Clear the closest
+    // side of the passing cart without cancelling another forward frame.
+    const outward=Math.sign(next.x-prior.x)||-direction;
+    const x=prior.x+outward*(prior.halfX+radius+.002);
+    position={x:x+shift,z:position.z};
+    touched??=item;
+    continue;
+   }
+   const relative=slidePastBins(from,next,parts,radius);
+   if(relative.touched){
+    position={x:relative.position.x+shift,z:relative.position.z};
+    touched??=item;
+   }
+   continue;
+  }
   if(binClearance(from,start)<RUNNER_RADIUS-3e-5){
    // Landing early can place the runner within the expanded footprint. Preserve
    // their sideways input so they can step off the box without moving through it.

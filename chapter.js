@@ -88,7 +88,7 @@ export function chapterBoost(level) {
 // Each row is a distance along the platform and the center of a short double.
 const SKYBRIDGE_ROWS = {
  opening:[[5.45,0,1],[9,.35],[13,.72],[17.4,2.15],[21,2.45],[25,2.6],[29,2.4],[33,2.12]],
- climb:[[36,2.08],[39,2.08],[42,2.08],[45,2.08],[48,2.08],[51,2.08],[54,2.08]],
+ climb:[[35.8,2.16,1],[39.4,2.09],[44.4,-2.14],[48.3,-1.98,1],[52.1,2.2],[55.4,2.12]],
  crest:[[57,2.18],[60,2.36],[63,2.64],[66,2.77],[69,2.71],[73,2.53],[77,2.33],[80,2.13]],
  lower:[[114,1.13],[118,.65],[122,-.3],[126,-1.2],[130,-2.34],[134,-2.75],
   [139,-3.02,1],[143,-2.7],[147,-2.08],[151,-1.1],[155,.65],[159,2.27],
@@ -106,11 +106,13 @@ function skybridgeCourse(seed,variant) {
  const denseSide=random()<.5?-1:1;
  const pattern=DESCENT_PATTERNS[Math.floor(random()*DESCENT_PATTERNS.length)];
  const targets=[];
+ const climbMirror=random()<.5?-1:1;
+ const climbShift=(random()-.5)*.7;
  function row(section,d,lane,count=2,branch){
-  const depth=d+(random()-.5)*.24;
-  const center=lane+(random()-.5)*.12;
+  const depth=d+(random()-.5)*(section==='climb'?1.1:.24)+(section==='climb'?climbShift:0);
+  const center=lane+(random()-.5)*(section==='climb'?.33:.12);
   for(const side of count===1?[0]:[-1,1]){
-   const at=depth+(side===1?random()*.14:0);
+   const at=depth+(side===1?random()*(section==='climb'?.34:.14):0);
    targets.push({
     section,branch,d:at,z:TUNING.startZ-at,x:center+side*.74,corridorX:center,
     ...(count===2?{rank:section+'-'+d,row:side}:{}),
@@ -119,7 +121,7 @@ function skybridgeCourse(seed,variant) {
   }
  }
  for(const section of ['opening','climb','crest']){
-  for(const [d,x,count] of SKYBRIDGE_ROWS[section])row(section,d,x*sign,count);
+  for(const [d,x,count] of SKYBRIDGE_ROWS[section])row(section,d,x*sign*(section==='climb'?climbMirror:1),count);
  }
  for(const [branch,side] of [['easy',-denseSide],['dense',denseSide]]){
   pattern[branch].forEach((d,index)=>{

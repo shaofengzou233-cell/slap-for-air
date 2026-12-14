@@ -58,7 +58,7 @@ h1 { margin: 3px 0 0; font-size: clamp(30px, 6vw, 57px); letter-spacing: -.055em
 @media (max-height: 480px) { .title span { display: none; } h1 { font-size: 27px; } #dome-pad { min-height: 49px; } .panel { padding: 8px; } }
 
 .control-caption{flex-wrap:wrap}
-.tier-rules{flex:1 0 100%;font-size:11px;opacity:.84}
+#equip-reward{touch-action:none;-webkit-touch-callout:none;user-select:none}
 #result.reveal-panel{background:#fff1d8;color:#164f4d;max-width:330px;max-height:calc(100dvh - 40px);overflow:auto;border:2px solid #7ec5b0;border-radius:23px}
 #glove-reveal{position:relative;text-align:center;background:radial-gradient(ellipse,#fffdf2 12%,#ffda88 44%,#fbdfab 60%,transparent 73%);overflow:hidden}
 #glove-reveal h2{font-size:30px;color:#db5f29;margin:7px 0 0;font-weight:1000;text-shadow:0 2px #fff}

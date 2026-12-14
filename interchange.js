@@ -1,5 +1,6 @@
 import {T,box,mergeColored} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
+import {ENDLESS} from './endless.js?v=20.1.0';
 
 const smooth=T.MathUtils.smoothstep;
 const depth=d=>TUNING.startZ-d;
@@ -166,6 +167,28 @@ export class Interchange{
   this.shadow=shadow;
   this.fog=world.scene.fog.color.clone();this.sky=world.scene.background.clone();
   this.underground=new T.Color('#8ca6b5');
+  this.airPalms=world.hero.arms.map(arm=>{
+   const mesh=new T.Mesh(arm.hand.children[0].geometry,
+    new T.MeshBasicMaterial({color:'#7deffb',transparent:true,opacity:.49,depthWrite:false}));
+   mesh.visible=false;
+   world.hero.root.add(mesh);
+   return mesh;
+  });
+  this.wakes=Array.from({length:5},()=>{
+   const ring=new T.Mesh(new T.RingGeometry(.61,.72,28),new T.MeshBasicMaterial({
+    color:'#c3f9fe',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide
+   }));
+   ring.rotation.x=-Math.PI/2;ring.visible=false;
+   world.scene.add(ring);
+   return {ring,time:-Infinity,side:0};
+  });
+  this.trails=Array.from({length:2},()=>{
+   const trail=new T.Mesh(new T.BoxGeometry(.045,.018,.90),new T.MeshBasicMaterial({
+    color:'#f7ffff',opacity:.53,transparent:true,depthWrite:false
+   }));
+   trail.visible=false;world.scene.add(trail);
+   return trail;
+  });
  }
  add(section){
   for(const item of section.tunnels){
@@ -196,7 +219,16 @@ export class Interchange{
    this.jets.delete(item.id);
   }
  }
- update(t,player,flight,blend,used){
+ impact(time,x,z,side){
+  const wake=this.wakes.reduce((a,b)=>a.time<b.time?a:b);
+  wake.time=time;wake.side=side;
+  wake.ring.position.set(x,.077,z);
+ }
+ resetEffects(){
+  for(const wake of this.wakes){wake.time=-Infinity;wake.ring.visible=false;}
+  for(const mesh of [...this.airPalms,...this.trails])mesh.visible=false;
+ }
+ update(t,player,flight,blend,used,belt,hitAt,takeoff){
   const {scene}=this.world;
   for(const {panels,ceiling,signs,item} of this.tunnels.values()){
    const dist=TUNING.startZ-player.z;
@@ -214,6 +246,33 @@ export class Interchange{
   scene.fog.color.copy(this.fog).lerp(this.underground,blend);
   scene.fog.near=38-23*blend;scene.fog.far=91-44*blend;
   this.pack.root.visible=this.shadow.visible=flight;
+  for(const [i,mesh] of this.airPalms.entries()){
+   mesh.visible=flight;
+   if(!flight)continue;
+   const side=i===0?-1:1;
+   const fold=smooth(t-takeoff,.10,.40)*(1-smooth(t-takeoff,2.62,3));
+   const fan=1-smooth(t-hitAt,0,.16);
+   mesh.position.set(side*(.34+1.02*fold),1.30-.66*fan,.47+.17*fan);
+   mesh.rotation.set(-Math.PI/2,side*(.47-.19*fan),0);
+   const size=1.5+fold*2.7;
+   mesh.scale.set(size*side,size,size);
+   mesh.material.opacity=.15+.26*fold+.12*fan;
+  }
+  for(const {ring,time,side} of this.wakes){
+   const age=(t-time)/(side?.29:.39);
+   ring.visible=age>=0&&age<1;
+   if(!ring.visible)continue;
+   ring.scale.set((side?.63:.87)+age*2.25,(side?.56:1.05)+age*1.48,1);
+   ring.material.opacity=.72*(1-age);
+  }
+  for(const [i,trail] of this.trails.entries()){
+   trail.visible=Boolean(belt);
+   if(!belt)continue;
+   const u=(t*9+i*.42)%1;
+   trail.position.set(player.x+(i-.5)*.46,.073,player.z+.52+u*.49);
+   trail.scale.z=.48+.55*u;
+   trail.material.opacity=.52*(1-u);
+  }
   if(flight){
    this.shadow.position.set(player.x,.104,player.z-.26);
    this.shadow.scale.setScalar(1.05+player.y*.14);
@@ -230,7 +289,7 @@ export class Interchange{
   for(const {item,arrows,len} of this.belts.values()){
    if(Math.abs(depth(item.from)-player.z)>75)continue;
    arrows.children.forEach((arrow,i)=>{
-    const travel=(t*3.75+i*1.8)%len;
+    const travel=(t*ENDLESS.beltSpeed+i*1.8)%len;
     arrow.position.z=-travel;arrow.visible=travel>.34&&travel<len-.32;
    });
   }

@@ -1,7 +1,7 @@
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
 
 export const ENDLESS={span:187.5,windowSeconds:30,qualifyingHits:3,chainSeconds:1.2,
- boostHits:4,boostSeconds:1.45,boostCooldown:4.5,boostSpeed:3.2,beltSpeed:3.75,flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
+ boostHits:4,boostSeconds:1.45,boostCooldown:4.5,boostSpeed:3.2,beltSpeed:5,flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
 
 export function endlessSection(seed,index,time,distance){
  const random=rng(seed^Math.imul(index+1,0x51ed270b)),base=index*ENDLESS.span;
@@ -55,7 +55,7 @@ export function endlessSection(seed,index,time,distance){
  const first=34+extra(),middle=56+extra(),late=79+extra();
  group(first,[1.9,2.25,1.8]);
  group(middle,[-2.2,-2.7,-1.65,-1.1]);
- group(late,[.0,1.05,.55]);
+ group(late,flight?[.0,1.05]:[.0,1.05,.55]);
  if(!flight)group(124+extra(),[2.15,1.9,.65,-.35]);
  if(flight){
     const landing=(random()-.5)*2.3;
@@ -83,8 +83,17 @@ export function endlessSection(seed,index,time,distance){
   const offset=97+random()*4,x=side*(.8+random()*1.8);
   jets.push(point('jet',offset,x));
   courseObstacles.push({...point('jet-case',offset+21,x),kind:'case',halfX:.91,halfZ:.50,corner:.12,height:.40});
-  // Ground route keeps a clear bypass. Two targets offer a reason to stay down.
-  add(133,-side*2.60);add(142,-side*1.85);
+  // Keep the case bypass clear and distribute the targets in short groups.
+  const count=random()<.57?3:2;
+  const offsets=count===3?[9.5,25,41.8]:[11,31];
+  let lane=x*.52;
+  for(const [i,start] of offsets.entries()){
+   if(i)lane=lane*(random()<.54?-1:1)+(random()-.5)*2.6;
+   lane=Math.max(-3.55,Math.min(3.55,lane));
+   const d=offset+start+extra()*.55;
+   add(d,lane,{jetTarget:true});
+   if(random()<.77)add(d+2.65+random()*1.12,lane+(random()-.5)*1.25,{jetTarget:true});
+  }
  }
  if(index>0&&!flight&&!tunnel&&random()<.4){
   const offset=133+random()*3;

@@ -1,8 +1,8 @@
-import {LIFT} from './third-chapter.js?v=17.0.0';
-import {obstacleAt} from './second-chapter.js?v=17.0.0';
+import {LIFT} from './third-chapter.js?v=20.1.0';
+import {obstacleAt} from './second-chapter.js?v=20.1.0';
 import {T,box} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
-import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=17.0.0';
+import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=20.1.0';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
@@ -580,11 +580,11 @@ export class Chase {
      leg.hip.rotation.x=kick&&index===0?(state==='windup'?-Math.min(1,age/wind)*.82:-1.40*lift):-lift*.63;
      leg.knee.rotation.x=kick&&index===0&&state==='pounce'?.12:.42+lift*.55;
     }
-    if(this.level>=11&&state==='windup'){
-     const brace=T.MathUtils.smoothstep(age,0,wind*.62);
-     actor.rig.position.y-=brace*.31;
-     actor.body.rotation.x=.21+brace*.52;
-     for(const leg of actor.legs){leg.hip.rotation.x-=brace*.56;leg.knee.rotation.x+=brace*.72;}
+    if(state==='windup'){
+     const brace=T.MathUtils.smoothstep(age,0,wind*.44);
+     actor.rig.position.y-=brace*.35;
+     actor.body.rotation.x=.20+brace*.70;
+     for(const leg of actor.legs){leg.hip.rotation.x-=brace*.56;leg.knee.rotation.x+=brace*.85;}
     }
     if(this.level>=11&&!kick&&state==='pounce'){
      const phase=clamp(age/flight,0,1);
