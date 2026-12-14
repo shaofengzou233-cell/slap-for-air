@@ -24,9 +24,13 @@ export function setCourseObjects(world,obstacles=[]){
   const {kind,halfX,height,halfZ}=obstacle;
   let worker=null,column=null;
   if(kind==='case'){
-   box(root,0,height/2,0,halfX*2,height,halfZ*2,'#567486');
-   for(const side of [-1,1])box(root,halfX*.61*side,height+.007,0,.115,.014,halfZ*1.97,'#efbf63');
-   box(root,0,height+.025,0,.36,.045,.081,'#263e4d');
+   const count=obstacle.joinedCases??1,width=halfX*2/count;
+   for(let i=0;i<count;i++){
+    const x=-halfX+(i+.5)*width;
+    box(root,x,height/2,0,width,height,halfZ*2,['#567486','#78685e','#507a80'][i%3]);
+    for(const side of [-1,1])box(root,x+width*.305*side,height+.007,0,.115,.014,halfZ*1.97,'#efbf63');
+    box(root,x,height+.025,0,.36,.045,.081,'#263e4d');
+   }
   }else if(kind==='column'){
    column=columnBox(obstacle,height-.23,mat('#9ab0b8').clone());
    column.position.y=.23;column.material.transparent=true;
