@@ -1,8 +1,17 @@
 #career-entry{align-self:center;display:inline-flex;gap:.45em;align-items:center;min-height:36px;padding:5px 12px;
- color:#285a64;background:#f7f6f0ee;border:1px solid #d0dde0;border-radius:20px;
+ color:#285a64;background:#f7f6f0ee;border:1px solid #99b7bd;border-radius:20px;
  text-decoration:none;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 #career-entry:hover,#career-entry:focus-visible{background:#e3eeee}
-.modal .career-increase{margin:4px auto 8px;font-size:13px;font-weight:750;line-height:1.35;color:#2c686f}
+#career-total{font-size:15px;font-weight:850}
+.modal .career-increase{position:relative;margin:5px auto 9px;padding:5px 8px;background:#e4eeee;border-radius:11px;color:#285a64;font-size:14px;font-weight:750;line-height:1.25}
+.career-summary-line{display:flex;justify-content:center;align-items:baseline;gap:3px 10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.career-summary-line strong{font-size:clamp(18px,5.5vw,27px);font-weight:850}
+.career-delta{font-size:12px;color:#34656c;white-space:nowrap}
+.modal .career-unlocked{margin:1px 0 0;color:#2c686f;font-size:12px;line-height:1.3}
+.career-unlocked:empty{display:none}
+.modal .career-skip{position:absolute;inset:0;width:100%;margin:0;border:0;background:transparent;color:transparent;cursor:pointer}
+.modal .career-skip:focus-visible{outline:2px solid #326d73;outline-offset:1px}
+.career-increase:not([data-counting]) .career-skip{display:none}
 .career-page{margin:0;min-height:100dvh;background:#f7f6f0;color:#354b55;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 .career-page *{box-sizing:border-box}
 .career-page main{width:min(100%,464px);margin:auto;padding:max(18px,env(safe-area-inset-top)) 17px max(18px,env(safe-area-inset-bottom))}

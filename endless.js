@@ -64,17 +64,17 @@ export function endlessSection(seed,index,time,distance){
  if(tunnel){
   const start=24+random()*3,end=85+random()*4;
   tunnels.push({id:id('tunnel'),from:base+start,to:base+end});
-  let lane=side*(2.1+random()*.83),at=start+6+random()*5;
+  let lane=side*(2.1+random()*.83),at=start+6+random()*3;
   const count=random()<.42?2:3;
   for(let i=0;i<count;i++){
-   const span=count===2?15+random()*6:9.5+random()*6;
-   const maxGap=count===2?12:8.5;
-   const reserves=(count-i-1)*(8+maxGap);
+   const span=count===2?19+random()*6:13+random()*5;
+   const minGap=count===2?7:3.5,maxGap=count===2?11:5.5;
+   const reserves=(count-i-1)*(11.5+maxGap);
    const stop=Math.min(at+span,end-3-reserves);
    belts.push({id:id('belt-'+i),from:base+at,to:base+stop,x:lane,half:.93+random()*.16});
    add(at+3,-lane*.82);
    if(random()<.72&&(phase===7||i===0||count===2))add(stop-1,-lane*(.7+random()*.32));
-   at=stop+(count===2?7:4.5)+random()*(count===2?5:4);
+   at=stop+minGap+random()*(maxGap-minGap);
    if(random()<.57)lane*=-1;
    lane=Math.sign(lane)*(2.0+random()*.91);
   }

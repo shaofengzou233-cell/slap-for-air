@@ -1,6 +1,6 @@
 import {T,box,mergeColored} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
-import {ENDLESS} from './endless.js?v=20.1.0';
+import {ENDLESS} from './endless.js?v=20.2.3';
 
 const smooth=T.MathUtils.smoothstep;
 const depth=d=>TUNING.startZ-d;
@@ -92,6 +92,10 @@ function tunnelMesh(world,data){
  root.add(geo,roof,signs,panels,ceiling);
  return {root,panels,ceiling,signs,item:data};
 }
+const treadGap=.46;
+const treadGeometry=new T.BoxGeometry(1,.012,.10);
+const treadMaterial=new T.MeshBasicMaterial({color:'#174d63'});
+const treadMatrix=new T.Matrix4();
 function beltMesh(item){
  const root=new T.Group(),arrows=new T.Group(),bed=new T.Group();
  const len=item.to-item.from,z=-len/2;
@@ -99,7 +103,6 @@ function beltMesh(item){
  root.scale.y=.19;
  box(bed,0,.12,z,item.half*2,.10,len,'#314e61');
  box(bed,0,.177,z,item.half*2-.19,.035,len-.10,'#278a94');
- for(let n=.28;n<len-.13;n+=.39)box(bed,0,.199,-n,item.half*2-.25,.009,.061,'#23596d');
  for(const side of [-1,1]){
   box(bed,side*(item.half-.055),.205,z,.096,.06,len,'#bcd6de');
   box(bed,side*(item.half-.06),.234,z,.040,.019,len,'#7ce2ea');
@@ -114,8 +117,11 @@ function beltMesh(item){
   }
   mergeColored(arrow);arrows.add(arrow);
  }
- root.add(bed,arrows);
- return {root,arrows,len};
+ const treads=new T.InstancedMesh(treadGeometry,treadMaterial,Math.ceil(len/treadGap));
+ treads.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ treads.frustumCulled=false;
+ root.add(bed,treads,arrows);
+ return {root,arrows,treads,len};
 }
 const packMaterials={
  silver:new T.MeshStandardMaterial({color:'#dfeaf0',roughness:.36}),
@@ -172,15 +178,22 @@ export class Interchange{
     new T.MeshBasicMaterial({color:'#7deffb',transparent:true,opacity:.49,depthWrite:false}));
    mesh.visible=false;
    world.hero.root.add(mesh);
-   return mesh;
+   return {mesh,arm,hit:-Infinity};
   });
+  this.palmBasis=new T.Matrix4();
+  this.palmY=new T.Vector3();
+  this.palmX=new T.Vector3();
+  this.palmZ=new T.Vector3();
+  this.palmUp=new T.Vector3(0,1,0);
   this.wakes=Array.from({length:5},()=>{
    const ring=new T.Mesh(new T.RingGeometry(.61,.72,28),new T.MeshBasicMaterial({
     color:'#c3f9fe',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide
    }));
-   ring.rotation.x=-Math.PI/2;ring.visible=false;
+   const arc=new T.Mesh(new T.RingGeometry(.76,.94,24,1,-.65,1.84),ring.material.clone());
+   ring.rotation.x=arc.rotation.x=-Math.PI/2;ring.visible=arc.visible=false;
    world.scene.add(ring);
-   return {ring,time:-Infinity,side:0};
+   world.scene.add(arc);
+   return {ring,arc,time:-Infinity,side:0};
   });
   this.trails=Array.from({length:2},()=>{
    const trail=new T.Mesh(new T.BoxGeometry(.045,.018,.90),new T.MeshBasicMaterial({
@@ -212,7 +225,11 @@ export class Interchange{
  }
  remove(section){
   for(const item of section.tunnels){const m=this.tunnels.get(item.id);if(m)dispose(m.root);this.tunnels.delete(item.id);}
-  for(const item of section.belts){const m=this.belts.get(item.id);if(m)dispose(m.root);this.belts.delete(item.id);}
+  for(const item of section.belts){
+   const m=this.belts.get(item.id);
+   if(m){m.treads.dispose();dispose(m.root);}
+   this.belts.delete(item.id);
+  }
   for(const item of section.jets){
    const m=this.jets.get(item.id);
    if(m){m.ring.geometry.dispose();m.marker.removeFromParent();}
@@ -223,12 +240,21 @@ export class Interchange{
   const wake=this.wakes.reduce((a,b)=>a.time<b.time?a:b);
   wake.time=time;wake.side=side;
   wake.ring.position.set(x,.077,z);
+  wake.arc.position.set(x,.43,z);
+  wake.arc.rotation.z=side<0?0:Math.PI;
+  if(side)this.airPalms[side>0?0:1].hit=time;
+ }
+ sweep(arm,time){
+  const age=time-this.airPalms[arm.side<0?0:1].hit;
+  const recovery=1-smooth(age,.085,.23);
+  return {fade:recovery,cross:recovery*smooth(age,-.038,.085)};
  }
  resetEffects(){
-  for(const wake of this.wakes){wake.time=-Infinity;wake.ring.visible=false;}
-  for(const mesh of [...this.airPalms,...this.trails])mesh.visible=false;
+  for(const wake of this.wakes){wake.time=-Infinity;wake.ring.visible=wake.arc.visible=false;}
+  for(const palm of this.airPalms){palm.mesh.visible=false;palm.hit=-Infinity;}
+  for(const trail of this.trails)trail.visible=false;
  }
- update(t,player,flight,blend,used,belt,hitAt,takeoff){
+ update(t,player,flight,blend,used,belt,beltAt,takeoff,playing){
   const {scene}=this.world;
   for(const {panels,ceiling,signs,item} of this.tunnels.values()){
    const dist=TUNING.startZ-player.z;
@@ -246,20 +272,29 @@ export class Interchange{
   scene.fog.color.copy(this.fog).lerp(this.underground,blend);
   scene.fog.near=38-23*blend;scene.fog.far=91-44*blend;
   this.pack.root.visible=this.shadow.visible=flight;
-  for(const [i,mesh] of this.airPalms.entries()){
+  for(const {mesh,arm} of this.airPalms){
    mesh.visible=flight;
    if(!flight)continue;
-   const side=i===0?-1:1;
+   const {side}=arm,{fade,cross}=playing?this.sweep(arm,t):{fade:0,cross:0};
    const fold=smooth(t-takeoff,.10,.40)*(1-smooth(t-takeoff,2.62,3));
-   const fan=1-smooth(t-hitAt,0,.16);
-   mesh.position.set(side*(.34+1.02*fold),1.30-.66*fan,.47+.17*fan);
-   mesh.rotation.set(-Math.PI/2,side*(.47-.19*fan),0);
-   const size=1.5+fold*2.7;
+   this.world.hero.root.worldToLocal(arm.wrist.getWorldPosition(mesh.position));
+   const yaw=.43+cross*1.66;
+   this.palmY.set(-side*Math.cos(yaw),.09+cross*.15,-Math.sin(yaw)).normalize();
+   this.palmX.crossVectors(this.palmY,this.palmUp).normalize();
+   this.palmZ.crossVectors(this.palmX,this.palmY);
+   mesh.quaternion.setFromRotationMatrix(this.palmBasis.makeBasis(this.palmX,this.palmY,this.palmZ));
+   const size=1.5+fold*(2.5+fade*.31);
    mesh.scale.set(size*side,size,size);
-   mesh.material.opacity=.15+.26*fold+.12*fan;
+   mesh.material.opacity=.08+.25*fold+.28*fade;
   }
-  for(const {ring,time,side} of this.wakes){
+  for(const {ring,arc,time,side} of this.wakes){
    const age=(t-time)/(side?.29:.39);
+   arc.visible=Boolean(side)&&age>=0&&age<.65;
+   if(arc.visible){
+    arc.position.y=.43+age*.40;
+    arc.scale.setScalar(.74+age*2.25);
+    arc.material.opacity=.77*(1-age/.65);
+   }
    ring.visible=age>=0&&age<1;
    if(!ring.visible)continue;
    ring.scale.set((side?.63:.87)+age*2.25,(side?.56:1.05)+age*1.48,1);
@@ -269,9 +304,10 @@ export class Interchange{
    trail.visible=Boolean(belt);
    if(!belt)continue;
    const u=(t*9+i*.42)%1;
-   trail.position.set(player.x+(i-.5)*.46,.073,player.z+.52+u*.49);
-   trail.scale.z=.48+.55*u;
-   trail.material.opacity=.52*(1-u);
+   const entry=1-smooth(t-beltAt,0,.32);
+   trail.position.set(player.x+(i-.5)*.42,.073,player.z+.66+u*.71+entry*.24);
+   trail.scale.z=.96+.65*u+entry*1.03;
+   trail.material.opacity=(.76+.23*entry)*(1-u*.75);
   }
   if(flight){
    this.shadow.position.set(player.x,.104,player.z-.26);
@@ -286,8 +322,16 @@ export class Interchange{
    root.position.y=1.22+.16*Math.sin(t*4.1);root.rotation.y=t*1.36;
    ring.scale.setScalar(1+.12*Math.sin(t*4.1));
   }
-  for(const {item,arrows,len} of this.belts.values()){
-   if(Math.abs(depth(item.from)-player.z)>75)continue;
+  for(const {item,root,arrows,treads,len} of this.belts.values()){
+   root.visible=depth(item.from)-player.z<70&&player.z-depth(item.to)<90;
+   if(!root.visible)continue;
+   let count=0;
+   for(let travel=.25+(t*ENDLESS.beltSpeed)%treadGap;travel<len-.26;travel+=treadGap){
+    treadMatrix.makeScale(item.half*2-.26,1,1).setPosition(0,.207,-travel);
+    treads.setMatrixAt(count++,treadMatrix);
+   }
+   treads.count=count;
+   treads.instanceMatrix.needsUpdate=true;
    arrows.children.forEach((arrow,i)=>{
     const travel=(t*ENDLESS.beltSpeed+i*1.8)%len;
     arrow.position.z=-travel;arrow.visible=travel>.34&&travel<len-.32;
