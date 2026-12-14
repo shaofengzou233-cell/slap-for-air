@@ -15,6 +15,10 @@ if(classic)get('tag').textContent='清风东站 · 原版模型';
 const syncRunner=classic?()=>{}:dressRunner(hero);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const boost={...TUNING.boost,start:155};
+// A late lateral cut may start a slap until the near face of the target
+// reaches the runner. Keep the powered finale's original wind-up gate.
+const contactInset=.10;
+const finaleMinDepth=.72;
 const finish=203;
 const route=[];
 function group(start,gap,positions){
@@ -179,7 +183,7 @@ function swingAt(t,side,speed){
  const timing=t.d>=boost.start?TUNING.finale:TUNING.quick;
  const impact=clamp((depth-.83)/speed+TUNING.simulationStep,.01,timing.impact);
  return {target:t,side,age:0,prepare:Math.min(timing.prepare,impact*.36),impact,duration:timing.duration,
-  targetPoint:new T.Vector3(t.x,1.4,t.z+.10)};
+  targetPoint:new T.Vector3(t.x,1.4,t.z+contactInset)};
 }
 function strike(t,swing,point){
  t.hit=true;t.at=elapsed;t.side=swing.side;
@@ -208,7 +212,8 @@ function attacks(dt,speed,air,effort){
   }
   if(!swings[i]){
    const candidate=ahead.find(t=>Math.sign(t.x-player.x||1)===side&&
-    Math.abs(t.x-player.x)<=reach&&t.d-distance>=.72&&t.d-distance<TUNING.combat.reach+.80*(size-1)&&
+    Math.abs(t.x-player.x)<=reach&&t.d-distance>=(t.d>=boost.start?finaleMinDepth:contactInset)&&
+    t.d-distance<TUNING.combat.reach+.80*(size-1)&&
     Math.hypot(t.x-player.x,t.d-distance)<TUNING.combat.maxPlanar+2.1*(size-1)&&
     !swings.some(s=>s?.target===t));
    if(candidate)swings[i]=swingAt(candidate,side,speed);
@@ -311,8 +316,10 @@ function draw(dt){
 }
 function frame(now){
  requestAnimationFrame(frame);
- if(state!=='playing')return;
- const dt=Math.min(.10,Math.max(0,(now-last)/1000));
+ // An already queued frame can predate start/resume. Never rewind the clock
+ // and then charge loading time to the player's first step.
+ if(state!=='playing'||now<=last)return;
+ const dt=Math.min(.10,(now-last)/1000);
  last=now;
  const steps=Math.max(1,Math.ceil(dt/TUNING.simulationStep));
  for(let i=0;i<steps&&state==='playing';i++)step(dt/steps);
