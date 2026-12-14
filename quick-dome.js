@@ -1,9 +1,10 @@
+import {LAST_STAGE} from './stage-config.js?v=20.4.0';
 import {wardrobeArt} from './wardrobe-art.js?v=17.3.0';
 import {GLOVE_NAMES,STAR_DOME_REWARD,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
 import {World, T} from './world.js?v=18.0.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimRewards, rewardProgress, equipGlove} from './chapter-progress.js?v=18.0.0';
+import {readChapter, hasBonus, claimRewards, rewardProgress, equipGlove} from './chapter-progress.js?v=20.4.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');
@@ -29,7 +30,7 @@ const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let seed=query.has('seed')?Number(query.get('seed'))>>>0:freshSeed();
 if(initialChapter){
  const requested=Number(query.get('return'));
- const level=Number.isInteger(requested)&&requested>=1&&requested<=20?requested:node?.level??initialChapter.recent;
+ const level=Number.isInteger(requested)&&requested>=1&&requested<=LAST_STAGE?requested:node?.level??initialChapter.recent;
  const backUrl=new URL('./',location.href);
  const challenge=query.get('challenge')==='1';
  if(challenge)backUrl.searchParams.set('challenge','1');
@@ -38,7 +39,7 @@ if(initialChapter){
  byId('return-link').textContent=challenge?'‹ 返回极限挑战':'‹ 返回第'+level+'关';
  const next=Number(query.get('next'));
  const finishUrl=new URL(backUrl);
- const canContinue=!challenge&&next===level+1&&next<=20&&(test||next<=initialChapter.unlocked);
+ const canContinue=!challenge&&next===level+1&&next<=LAST_STAGE&&(test||next<=initialChapter.unlocked);
  if(canContinue)finishUrl.searchParams.set('level',next);
  byId('finish-chapter').textContent=canContinue?'继续第 '+next+' 关':challenge?'返回极限挑战':'返回地图';
  byId('return-link').href=backUrl.href;

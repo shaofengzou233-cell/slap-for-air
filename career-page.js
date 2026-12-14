@@ -1,4 +1,5 @@
-import {readChapter} from './chapter-progress.js?v=18.0.0';
+import {LAST_STAGE} from './stage-config.js?v=20.4.0';
+import {readChapter} from './chapter-progress.js?v=20.4.0';
 import {careerNumber,careerTitle,compactCareer,readCareer} from './career.js?v=20.2.0';
 
 const test=new URLSearchParams(location.search).get('test')==='1';
@@ -9,7 +10,7 @@ function render(){
  const {palms,sources}=readCareer(test);
  const {current,next,remaining}=careerTitle(palms);
  const chapter=readChapter(test);
- const stars=Array.from({length:20},(_,i)=>chapter.records[i+1]?.stars)
+ const stars=Array.from({length:LAST_STAGE},(_,i)=>chapter.records[i+1]?.stars)
   .reduce((sum,n)=>sum+(Number.isInteger(n)?Math.max(0,Math.min(3,n)):0),0);
  get('palms').textContent=careerNumber(palms);
  get('sources').textContent=careerNumber(sources);

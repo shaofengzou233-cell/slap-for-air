@@ -1,20 +1,40 @@
-import {T,box,mergeColored} from './world.js?v=18.0.0';
+import {T,box,mat,mergeColored} from './world.js?v=18.0.0';
 import {obstacleAt} from './second-chapter.js?v=17.0.0';
+
+function columnBox({halfX:x,halfZ:z,corner:r},height,material){
+ const shape=new T.Shape();
+ shape.moveTo(-x+r,-z);shape.lineTo(x-r,-z);shape.quadraticCurveTo(x,-z,x,-z+r);
+ shape.lineTo(x,z-r);shape.quadraticCurveTo(x,z,x-r,z);
+ shape.lineTo(-x+r,z);shape.quadraticCurveTo(-x,z,-x,z-r);
+ shape.lineTo(-x,-z+r);shape.quadraticCurveTo(-x,-z,-x+r,-z);
+ const geometry=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:4});
+ geometry.rotateX(-Math.PI/2);
+ return new T.Mesh(geometry,material);
+}
 
 export function setCourseObjects(world,obstacles=[]){
  for(const item of world.courseObjects??[]){
   item.root.removeFromParent();
   item.root.traverse(node=>{if(node.isMesh)node.geometry.dispose();});
+  item.column?.material.dispose();
   if(item.worker)world.removeActor(item.worker);
  }
  world.courseObjects=obstacles.filter(item=>item.kind!=='lift').map(obstacle=>{
   const root=new T.Group();
   const {kind,halfX,height,halfZ}=obstacle;
-  let worker=null;
+  let worker=null,column=null;
   if(kind==='case'){
    box(root,0,height/2,0,halfX*2,height,halfZ*2,'#567486');
    for(const side of [-1,1])box(root,halfX*.61*side,height+.007,0,.115,.014,halfZ*1.97,'#efbf63');
    box(root,0,height+.025,0,.36,.045,.081,'#263e4d');
+  }else if(kind==='column'){
+   column=columnBox(obstacle,height-.23,mat('#9ab0b8').clone());
+   column.position.y=.23;column.material.transparent=true;
+   root.add(column,columnBox(obstacle,.23,mat('#607988')));
+   const stripes=new T.Group();
+   box(stripes,0,.80,halfZ+.002,halfX*1.68,.11,.018,'#cfb270');
+   box(stripes,0,.80,-halfZ-.002,halfX*1.68,.11,.018,'#cfb270');
+   mergeColored(stripes);root.add(stripes);
   }else if(kind==='seat'){
    box(root,0,.41,0,halfX*2,.20,halfZ*2,'#587d92');
    box(root,0,.87,0,.16,.71,halfZ*2,'#517c94');
@@ -32,18 +52,26 @@ export function setCourseObjects(world,obstacles=[]){
    worker=world.addActor('staff',obstacle.x,obstacle.z);
    worker.root.scale.setScalar(.82);
   }
-  mergeColored(root);
+  if(!column)mergeColored(root);
   world.scene.add(root);
-  return {root,obstacle,worker};
+  return {root,obstacle,worker,column};
  });
  poseCourseObjects(world,0,4);
 }
 
-export function poseCourseObjects(world,time,runnerZ){
- for(const {root,obstacle,worker} of world.courseObjects??[]){
+export function poseCourseObjects(world,time,runnerZ,runnerX=0){
+ for(const {root,obstacle,worker,column} of world.courseObjects??[]){
   const {x,z}=obstacleAt(obstacle,time);
   const visible=runnerZ-z<42&&runnerZ-z>-13;
   root.position.set(x,0,z);root.visible=visible;
+  if(column){
+   const behind=z-runnerZ,back=Math.max(1,world.camera.position.z-runnerZ);
+   const sightX=T.MathUtils.lerp(runnerX,world.camera.position.x,T.MathUtils.clamp(behind/back,0,1));
+   const view=(1-T.MathUtils.smoothstep(Math.abs(x-sightX),.67,1.45))*
+    T.MathUtils.smoothstep(behind,-.65,.82)*(1-T.MathUtils.smoothstep(behind,back-.45,back+1));
+   column.material.opacity=1-.88*view;
+   column.material.depthWrite=view<.02;
+  }
   if(!worker)continue;
   const {from,to,start,end}=obstacle.travel;
   const direction=Math.sign(to-from);

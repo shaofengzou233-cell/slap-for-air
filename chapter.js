@@ -5,6 +5,8 @@ import {segmentedFinale} from './finale-patterns.js?v=17.0.0';
 import {TUNING, LEVEL, rng} from './pace-config.js?v=17.0.0';
 import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=17.0.0';
 import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS} from './level-two.js?v=17.0.0';
+import {TRANSFER_CHAPTER,transferCourse} from './transfer-chapter.js?v=20.4.0';
+import {TRANSFER_FIRST_STAGE,firstStageGates} from './stage-config.js?v=20.4.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
@@ -12,6 +14,7 @@ export const CHAPTER = Object.freeze({
   4:{name:'第四关', title:'坡道接力', description:'上桥连掌，从坡顶选一侧下坡，两路在站台汇合。', hint:'坡顶看两侧 · 选一条跑到底', gates:[4100,7500,8500], boost:191},
   ...SECOND_CHAPTER,
   ...THIRD_CHAPTER,
+  ...TRANSFER_CHAPTER,
   5:{name:'第五关', title:'冲刺脱身', description:'踩上箭头加速，留意身后准备前扑的追赶者。', hint:'踩箭头加速 · 看准预备动作换边', gates:[4900,8800,9700], boost:208},
 });
 
@@ -72,16 +75,19 @@ const STAR_RATIOS=[
  [.66,.79,.85],[.66,.80,.86],[.67,.80,.86],[.68,.775,.815],
 ];
 export function chapterStarGates(level,layout){
+ if(level===1)return firstStageGates(layout.targets.length);
+ if(level>=TRANSFER_FIRST_STAGE)return CHAPTER[level].ratios.map(ratio=>Math.ceil(layout.targets.length*ratio)*100);
  return STAR_RATIOS[level-2]?.map(part=>Math.round(layout.targets.length*part)*100)??CHAPTER[2].gates;
 }
 
-export function chapterResult(level,hits,gates=CHAPTER[level].gates){
+export function chapterResult(level,hits,gates=level===1?firstStageGates():CHAPTER[level].gates){
  const score=hits*100;
  const stars=gates.filter(gate=>score>=gate).length;
  return {score,stars,hits,next:stars===3?0:gates[stars]-score};
 }
 
 export function chapterBoost(level) {
+  if(level>=TRANSFER_FIRST_STAGE)return {...LEVEL_TWO_BOOST,maxSpeed:TUNING.speed,start:Infinity};
   return level === 1 ? TUNING.boost : level === 2 ? LEVEL_TWO_BOOST : {...LEVEL_TWO_BOOST, start:CHAPTER[level].boost};
 }
 
@@ -143,7 +149,8 @@ function skybridgeCourse(seed,variant) {
 
 const validLayout=targets=>thirdLayoutIssues(targets).length===0;
 
-export function chapterCourse(level, seed) {
+export function chapterCourse(level, seed, fragment=null) {
+  if(level>=TRANSFER_FIRST_STAGE)return transferCourse(level,seed,fragment);
   if(level>=11)return thirdChapterCourse(level,seed);
   if(level>=6)return secondChapterCourse(level,seed);
   const variant = Math.max(0, LEVEL_TWO_SEEDS.indexOf(seed));

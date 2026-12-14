@@ -123,11 +123,23 @@ function tunnelMesh(world,data){
   for(const sign of [-1,1])box(geo,sign*6.58,2.16,-offset,.38,4.35,.76,colors.trim);
  }
  world.sign(signs,'地下换乘','TRANSFER　↑',3.38,.66,0,4.50,-.38,'#155969','#edfafa',93);
- world.sign(signs,'站台方向','PLATFORMS　↑',3.30,.62,0,3.72,-length+.78,'#225b6b','#edfafa',93);
+ world.sign(signs,data.exit??'站台方向',data.exit?'CONCOURSE　↑':'PLATFORMS　↑',3.30,.62,0,3.72,-length+.78,'#225b6b','#edfafa',93);
  mergeColored(geo);
  // Overhead panels are only visible beyond the play area, exposing the floor under the camera.
  root.add(geo,roof,signs,panels,ceiling);
  return {root,panels,ceiling,signs,item:data};
+}
+function hallMesh(world,item){
+ const root=new T.Group(),structure=new T.Group();
+ root.position.z=depth(item.from);
+ for(const side of [-1,1]){
+  box(structure,side*6.66,2.3,-13,.34,4.6,.48,'#a5b7bd');
+  box(structure,side*6.66,.08,-22,.38,.14,21,'#b3c7cf');
+  box(structure,side*5.3,4.78,-18,2.6,.12,17,'#eff5f2');
+ }
+ mergeColored(structure);root.add(structure);
+ world.sign(root,'换乘大厅','CONCOURSE',4.1,.7,0,4.28,-20,'#255866','#eef8f6',100);
+ return root;
 }
 const treadGap=.46;
 const treadGeometry=new T.BoxGeometry(1,.012,.10);
@@ -200,7 +212,7 @@ function dispose(root){
 export class Interchange{
  constructor(world){
   this.world=world;
-  this.tunnels=new Map();this.belts=new Map();this.jets=new Map();
+  this.tunnels=new Map();this.belts=new Map();this.jets=new Map();this.halls=new Map();
   this.pack=makePack();
   world.hero.body.add(this.pack.root);
   this.pack.root.position.set(0,.20,-.30);
@@ -248,6 +260,10 @@ export class Interchange{
   });
  }
  add(section){
+  for(const item of section.halls??[]){
+   const root=hallMesh(this.world,item);
+   this.world.scene.add(root);this.halls.set(item.id,root);
+  }
   for(const item of section.tunnels){
    const mesh=tunnelMesh(this.world,item);
    this.world.scene.add(mesh.root);this.tunnels.set(item.id,mesh);
@@ -268,6 +284,11 @@ export class Interchange{
   }
  }
  remove(section){
+  for(const item of section.halls??[]){
+   const root=this.halls.get(item.id);
+   if(root)dispose(root);
+   this.halls.delete(item.id);
+  }
   for(const item of section.tunnels){const m=this.tunnels.get(item.id);if(m)dispose(m.root);this.tunnels.delete(item.id);}
   for(const item of section.belts){
    const m=this.belts.get(item.id);
@@ -328,10 +349,17 @@ export class Interchange{
  resetEffects(){
   for(const wake of this.wakes){wake.time=-Infinity;wake.ring.visible=wake.arc.visible=false;}
   this.clearAirPalms();
-  for(const palm of this.airPalms)palm.mesh.visible=false;
+  for(const palm of this.airPalms)palm.mesh.visible=palm.link.visible=false;
   for(const trail of this.trails)trail.visible=false;
+  this.pack.root.visible=this.shadow.visible=false;
  }
- update(t,player,flight,blend,used,belt,beltAt,takeoff,playing){
+ restoreAmbient(){
+  const {scene}=this.world;
+  scene.background.copy(this.sky);
+  scene.fog.color.copy(this.fog);
+  scene.fog.near=38;scene.fog.far=91;
+ }
+ update(t,player,flight,blend,used,belt,beltAt,takeoff){
   const {scene}=this.world;
   for(const {panels,ceiling,signs,item} of this.tunnels.values()){
    const dist=TUNING.startZ-player.z;

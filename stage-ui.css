@@ -1,0 +1,28 @@
+#case-swipe {
+ position:fixed;
+ z-index:4;
+ left:clamp(6px,5vw,56px);
+ bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));
+ width:clamp(112px,31vw,146px);
+ height:auto;
+ pointer-events:none;
+ overflow:visible;
+ filter:drop-shadow(0 3px 3px #183a4240);
+}
+#case-swipe[data-edge="right"] {left:auto;right:clamp(6px,5vw,56px)}
+#case-swipe .case-hand {animation:case-swipe-up .94s cubic-bezier(.28,.17,.31,1) infinite}
+#case-swipe .case-touch {animation:case-touch-ring .94s ease-out infinite;transform-origin:43px 136px}
+@keyframes case-swipe-up {
+ 0% {opacity:0;transform:translate(0,3px)}
+ 10%,23% {opacity:1;transform:translate(0,0)}
+ 73% {opacity:1;transform:translate(0,-73px)}
+ 91%,100% {opacity:0;transform:translate(0,-79px)}
+}
+@keyframes case-touch-ring {
+ 0%,5% {opacity:0;transform:scale(.78)}
+ 13%,27% {opacity:1;transform:scale(1)}
+ 55%,100% {opacity:0;transform:scale(1.24)}
+}
+@media(prefers-reduced-motion:reduce) {
+ #case-swipe .case-hand,#case-swipe .case-touch {animation:none}
+}
