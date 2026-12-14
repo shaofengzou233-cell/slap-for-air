@@ -1,0 +1,245 @@
+import {T,box,mergeColored} from './world.js?v=18.0.0';
+import {TUNING} from './pace-config.js?v=17.0.0';
+
+const smooth=T.MathUtils.smoothstep;
+const depth=d=>TUNING.startZ-d;
+
+export function improveStation(world){
+ const {scene,stationTemplate}=world;
+ const floor=stationTemplate.segment.children.find(node=>node.isMesh).material;
+ floor.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 stationPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',
+   '#include <project_vertex>\nstationPoint=(modelMatrix*vec4(transformed,1.)).xyz;');
+  shader.fragmentShader='varying vec3 stationPoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   if(stationPoint.y>.011 && stationPoint.y<.024 && abs(stationPoint.x)<6.3){
+    float along=fract((stationPoint.z-.63*stationPoint.x)/10.);
+    float side=fract(stationPoint.x/4.+.06);
+    float light=smoothstep(.00,.09,along)*(1.-smoothstep(.71,.80,along))*smoothstep(.02,.09,side)*(1.-smoothstep(.93,.99,side));
+    float warm=light*(.44+.56*(1.-smoothstep(-6.,7.,stationPoint.x)));
+    diffuseColor.rgb=mix(vec3(.33,.416,.475),vec3(.80,.68,.50),warm)*(.83+.24*diffuseColor.r);
+   }`);
+ };
+ floor.customProgramCacheKey=()=>'station-glass-v1';
+ scene.background.set('#c8e2f0');
+ scene.fog.color.set('#d6e8f0');scene.fog.near=38;scene.fog.far=91;
+ const roofGrid=new T.Group();
+ for(const side of [-1,1]){
+  box(roofGrid,side*7.5,6.84,-12,3.20,.105,24,'#dde9ee');
+  box(roofGrid,side*5.22,6.77,-12,1.05,.12,24,'#c6d6df');
+  for(let z=-2;z>-24;z-=6){
+   box(roofGrid,side*6.4,6.61,z,3.1,.065,.09,'#8ea9ba');
+   box(roofGrid,side*7.8,6.49,z-2.9,.085,.09,5.9,'#b7cbd4');
+  }
+ }
+ const canopy=mergeColored(roofGrid);
+ for(const roof of world.roof.children)roof.add(canopy.clone());
+ const glassGrid=new T.Group();
+ for(let z=-3;z>-24;z-=6){
+  box(glassGrid,-9.46,2.08,z,.15,4.26,.17,'#aec3ce');
+  box(glassGrid,-9.38,3.56,z-3,.10,.105,6,'#a8bfca');
+  box(glassGrid,-9.36,1.18,z-3,.13,.14,6,'#a8bfca');
+ }
+ const frontage=mergeColored(glassGrid),geometry=stationTemplate.segment.children[0].geometry;
+ for(const segment of world.stage.children){
+  // The widened station bays use the template geometry and are later cloned for streaming.
+  if(segment.children[0]?.geometry===geometry)segment.add(frontage.clone());
+ }
+}
+const colors={wall:'#9fb3be',base:'#4e687b',trim:'#c1d1d7',rib:'#527083',strip:'#137b89',floor:'#788995'};
+function tunnelMesh(world,data){
+ const root=new T.Group(),geo=new T.Group(),signs=new T.Group();
+ const length=data.to-data.from;
+ root.position.z=depth(data.from);
+ box(geo,0,.024,-length/2,13.05,.020,length,colors.floor);
+ for(let x=-6;x<=6;x+=1.5)box(geo,x,.037,-length/2,.017,.002,length,'#5b7282');
+ for(let z=-2;z>-length;z-=2)box(geo,0,.037,z,13.05,.002,.017,'#5b7282');
+ for(const sign of [-1,1]){
+  const x=sign*6.54;
+  box(geo,x,2.03,-length/2,.25,4.06,length,colors.wall);
+  box(geo,x-sign*.17,.47,-length/2,.09,.95,length,colors.base);
+  box(geo,x-sign*.15,2.67,-length/2,.08,.16,length,colors.strip);
+  for(let d=1.3;d<length;d+=6.8){
+   box(geo,x-sign*.07,2.03,-d,.41,4.06,.38,colors.rib);
+   box(geo,x-sign*.27,3.67,-d-2,.11,.12,3.8,'#effbfa');
+  }
+ }
+ const roof=new T.Group(),panels=new T.Group();
+ for(const sign of [-1,1]){
+  box(roof,sign*5.1,4.05,-length/2,2.9,.23,length,'#748b99');
+  const led=box(roof,sign*3.7,3.91,-length/2,.13,.035,length,'#e8ffff');
+  led.material=new T.MeshBasicMaterial({color:'#efffff'});
+ }
+ const ceiling=new T.Group();
+ for(let offset=0;offset<length;offset+=4){
+  const size=Math.min(4,length-offset),z=-offset-size/2;
+  const panel=new T.Group();
+  box(panel,0,4.1,z,13.14,.17,size,'#8ea4af');
+  box(panel,0,3.995,z,3.15,.036,.12,'#b6cbd5');
+  for(const x of [-2.8,2.8])box(panel,x,3.98,z,.079,.045,size-.15,'#efffff');
+  mergeColored(panel);panels.add(panel);
+  panel.userData.offset=offset;
+ }
+ for(const offset of [0,length]){
+  box(ceiling,0,4.43,-offset,13.55,.74,.65,colors.trim);
+  for(const sign of [-1,1])box(geo,sign*6.58,2.16,-offset,.38,4.35,.76,colors.trim);
+ }
+ world.sign(signs,'地下换乘','TRANSFER　↑',3.38,.66,0,4.50,-.38,'#155969','#edfafa',93);
+ world.sign(signs,'站台方向','PLATFORMS　↑',3.30,.62,0,3.72,-length+.78,'#225b6b','#edfafa',93);
+ mergeColored(geo);
+ // Overhead panels are only visible beyond the play area, exposing the floor under the camera.
+ root.add(geo,roof,signs,panels,ceiling);
+ return {root,panels,ceiling,signs,item:data};
+}
+function beltMesh(item){
+ const root=new T.Group(),arrows=new T.Group(),bed=new T.Group();
+ const len=item.to-item.from,z=-len/2;
+ root.position.set(item.x,0,depth(item.from));
+ root.scale.y=.19;
+ box(bed,0,.12,z,item.half*2,.10,len,'#314e61');
+ box(bed,0,.177,z,item.half*2-.19,.035,len-.10,'#278a94');
+ for(let n=.28;n<len-.13;n+=.39)box(bed,0,.199,-n,item.half*2-.25,.009,.061,'#23596d');
+ for(const side of [-1,1]){
+  box(bed,side*(item.half-.055),.205,z,.096,.06,len,'#bcd6de');
+  box(bed,side*(item.half-.06),.234,z,.040,.019,len,'#7ce2ea');
+ }
+ for(const at of [-.13,-len+.13])box(bed,0,.205,at,item.half*2,.045,.24,'#eac35f');
+ mergeColored(bed);
+ for(let n=0;n<Math.ceil(len/1.8);n++){
+  const arrow=new T.Group();
+  for(const sign of [-1,1]){
+   const part=box(arrow,sign*.19,.22,0,.097,.017,.52,'#dcffff');
+   part.rotation.y=sign*.85;
+  }
+  mergeColored(arrow);arrows.add(arrow);
+ }
+ root.add(bed,arrows);
+ return {root,arrows,len};
+}
+const packMaterials={
+ silver:new T.MeshStandardMaterial({color:'#dfeaf0',roughness:.36}),
+ dark:new T.MeshStandardMaterial({color:'#214959',roughness:.62}),
+ yellow:new T.MeshStandardMaterial({color:'#ff9d42',roughness:.39}),
+ teal:new T.MeshBasicMaterial({color:'#72e8fa'}),
+ flame:new T.MeshBasicMaterial({color:'#79ddff',transparent:true,opacity:.88})
+};
+const tankGeo=new T.CapsuleGeometry(.19,.41,5,12),ringGeo=new T.CylinderGeometry(.175,.15,.14,14);
+const shellGeo=new T.BoxGeometry(.70,.48,.27),coneGeo=new T.ConeGeometry(.112,1.03,10);
+function makePack(){
+ const root=new T.Group(),plumes=[];
+ const part=(g,m,x,y,z)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);root.add(o);return o;};
+ part(shellGeo,packMaterials.yellow,0,0,-.031);
+ for(const side of [-1,1]){
+  const x=.25*side;
+  part(tankGeo,packMaterials.silver,x,.036,.075);
+  part(ringGeo,packMaterials.yellow,x,.283,.075);
+  part(ringGeo,packMaterials.dark,x,-.29,.075);
+  part(ringGeo,packMaterials.teal,x,-.35,.075);
+  const plume=part(coneGeo,packMaterials.flame,x,-.77,.22);
+  plume.rotation.x=Math.PI+.34;plume.visible=false;plumes.push(plume);
+ }
+ return {root,plumes};
+}
+function dispose(root){
+ const meshes=new Set(),textures=new Set(),materials=new Set();
+ root.traverse(mesh=>{
+  if(!mesh.isMesh)return;
+  if(mesh.geometry.attributes.color||mesh.material.map)meshes.add(mesh.geometry);
+  if(mesh.material.map){textures.add(mesh.material.map);materials.add(mesh.material);}
+ });
+ for(const geometry of meshes)geometry.dispose();
+ for(const texture of textures)texture.dispose();
+ for(const material of materials)material.dispose();
+ root.removeFromParent();
+}
+export class Interchange{
+ constructor(world){
+  this.world=world;
+  this.tunnels=new Map();this.belts=new Map();this.jets=new Map();
+  this.pack=makePack();
+  world.hero.body.add(this.pack.root);
+  this.pack.root.position.set(0,.20,-.30);
+  this.pack.root.rotation.y=Math.PI;
+  this.pack.root.visible=false;
+  const shadow=new T.Mesh(new T.CircleGeometry(.46,28),new T.MeshBasicMaterial({color:'#235c6a',transparent:true,depthWrite:false,opacity:.36}));
+  shadow.rotation.x=-Math.PI/2;shadow.visible=false;world.scene.add(shadow);
+  this.shadow=shadow;
+  this.fog=world.scene.fog.color.clone();this.sky=world.scene.background.clone();
+  this.underground=new T.Color('#8ca6b5');
+ }
+ add(section){
+  for(const item of section.tunnels){
+   const mesh=tunnelMesh(this.world,item);
+   this.world.scene.add(mesh.root);this.tunnels.set(item.id,mesh);
+  }
+  for(const item of section.belts){
+   const mesh=beltMesh(item);
+   this.world.scene.add(mesh.root);this.belts.set(item.id,{...mesh,item});
+  }
+  for(const item of section.jets){
+   const {root,plumes}=makePack();
+   root.scale.setScalar(1.27);
+   for(const plume of plumes){plume.visible=true;plume.scale.y=.20;}
+   const ring=new T.Mesh(new T.RingGeometry(.63,.73,36),packMaterials.teal);
+   ring.rotation.x=-Math.PI/2;ring.position.y=.12;
+   const marker=new T.Group();
+   marker.position.set(item.x,0,item.z);marker.add(ring,root);
+   this.world.scene.add(marker);this.jets.set(item.id,{item,root,marker,ring});
+  }
+ }
+ remove(section){
+  for(const item of section.tunnels){const m=this.tunnels.get(item.id);if(m)dispose(m.root);this.tunnels.delete(item.id);}
+  for(const item of section.belts){const m=this.belts.get(item.id);if(m)dispose(m.root);this.belts.delete(item.id);}
+  for(const item of section.jets){
+   const m=this.jets.get(item.id);
+   if(m){m.ring.geometry.dispose();m.marker.removeFromParent();}
+   this.jets.delete(item.id);
+  }
+ }
+ update(t,player,flight,blend,used){
+  const {scene}=this.world;
+  for(const {panels,ceiling,signs,item} of this.tunnels.values()){
+   const dist=TUNING.startZ-player.z;
+   ceiling.children.forEach((node,i)=>node.visible=(i?item.to:item.from)>dist+16);
+   signs.children.forEach((node,i)=>node.visible=(i?item.to:item.from)>dist+12);
+   const camDist=TUNING.startZ-this.world.camera.position.z;
+   const inside=camDist>item.from&&camDist<item.to&&this.world.camera.position.y<3.94;
+   for(const panel of panels.children)panel.visible=inside||item.from+panel.userData.offset>dist+18;
+   for(const roof of this.world.roof.children){
+    const far=TUNING.startZ-roof.position.z+24;
+    if(far>item.from&&far-24<item.to)roof.visible=false;
+   }
+  }
+  scene.background.copy(this.sky).lerp(this.underground,blend);
+  scene.fog.color.copy(this.fog).lerp(this.underground,blend);
+  scene.fog.near=38-23*blend;scene.fog.far=91-44*blend;
+  this.pack.root.visible=this.shadow.visible=flight;
+  if(flight){
+   this.shadow.position.set(player.x,.104,player.z-.26);
+   this.shadow.scale.setScalar(1.05+player.y*.14);
+   for(const [i,flame] of this.pack.plumes.entries()){
+    flame.visible=true;flame.scale.y=.88+.18*Math.sin(t*28+i);
+   }
+  }
+  for(const {item,root,marker,ring} of this.jets.values()){
+   marker.visible=!used.has(item.id)&&Math.abs(item.z-player.z)<60;
+   if(!marker.visible)continue;
+   root.position.y=1.22+.16*Math.sin(t*4.1);root.rotation.y=t*1.36;
+   ring.scale.setScalar(1+.12*Math.sin(t*4.1));
+  }
+  for(const {item,arrows,len} of this.belts.values()){
+   if(Math.abs(depth(item.from)-player.z)>75)continue;
+   arrows.children.forEach((arrow,i)=>{
+    const travel=(t*3.75+i*1.8)%len;
+    arrow.position.z=-travel;arrow.visible=travel>.34&&travel<len-.32;
+   });
+  }
+ }
+}
+
+export function tunnelBlend(tunnels,distance){
+ let blend=0;
+ for(const {from,to} of tunnels)blend=Math.max(blend,smooth(distance,from-9,from+2)*(1-smooth(distance,to-4,to+10)));
+ return blend;
+}
+

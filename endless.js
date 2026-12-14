@@ -1,15 +1,36 @@
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
 
 export const ENDLESS={span:187.5,windowSeconds:30,qualifyingHits:3,chainSeconds:1.2,
- boostHits:4,boostSeconds:1.45,boostCooldown:4.5,boostSpeed:3.2};
+ boostHits:4,boostSeconds:1.45,boostCooldown:4.5,boostSpeed:3.2,beltSpeed:3.75,flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
 
 export function endlessSection(seed,index,time,distance){
  const random=rng(seed^Math.imul(index+1,0x51ed270b)),base=index*ENDLESS.span;
- const phase=index<5?index:(index%3===1?4:random()<.45?2:3);
+ const intro=rng(seed^0x23b5d3f1)()<.5?5:6;
+ const cycle=Math.floor((index-2)/6),slot=(index-2)%6;
+ const choice=rng(seed^Math.imul(cycle+1,0x34b1e83));
+ const tail=cycle%2?2:3;
+ const before=cycle===0?11-intro:cycle%2?3:2;
+ const filler=choice()<.5?0:1;
+ const pool=[5,6,4,4,filler];
+ let family=[before===5?6:5,4,filler,4,before===5?5:6,tail];
+ for(let attempt=0;index>=2&&attempt<50;attempt++){
+  const list=[...pool];
+  for(let i=list.length-1;i>0;i--){
+   const j=Math.floor(choice()*(i+1));
+   [list[i],list[j]]=[list[j],list[i]];
+  }
+  list.push(tail);
+  const firstNew=list.slice(0,3).filter(v=>v===5||v===6);
+  if(firstNew.length!==1||list[0]===before||list.some((v,i)=>v===list[i-1]))continue;
+  family=list;break;
+ }
+ const phase=index===0?(seed===ENDLESS.showcaseSeed?7:intro):index===1?11-intro:family[slot];
+ const tunnel=phase===5||phase===7,flight=phase===6||phase===7;
  const side=random()<.5?1:-1;
+ const extra=()=>((random()-.5)*5.6);
  const id=key=>'endless-'+index+'-'+key;
  const point=(key,offset,x)=>({id:id(key),d:base+offset,z:TUNING.startZ-base-offset,x});
- const targets=[],courseObstacles=[],lifts=[],palms=[],dashes=[],attackWindows=[];
+ const targets=[],courseObstacles=[],lifts=[],palms=[],dashes=[],attackWindows=[],belts=[],tunnels=[],jets=[];
  const scheduled=offset=>time+(base+offset-distance)/TUNING.speed;
  const add=(offset,x,options={})=>{
   targets.push({...point('target-'+targets.length,offset,x),pose:Math.floor(random()*3),phase:random()*6.28,...options});
@@ -25,24 +46,54 @@ export function endlessSection(seed,index,time,distance){
   const drift=opening?0:(random()-.5)*1.4;
   let offset=start+(opening?0:(random()-.5)*4.4);
   for(const [i,lane] of lanes.entries()){
-   add(offset,lane*direction*(opening?1:style.width)+drift);
+   const sway=opening||phase===7?0:(random()-.5)*.72;
+   add(offset,lane*direction*(opening?1:style.width)+drift+sway);
    offset+=style.gaps[i%style.gaps.length];
   }
  }
  group(5.2,[0,.6,-.4,.9,-.65],index===0);
- group(34,[1.9,2.25,1.8]);
- group(57,[-2.2,-2.7,-1.65,-1.1]);
- group(84,[.0,1.05,.55]);
- group(124,[2.15,1.9,.65,-.35]);
- group(157,[-2.8,-2.25,-1.55,0]);
- if(index>0&&index%2===0){
+ const first=34+extra(),middle=56+extra(),late=79+extra();
+ group(first,[1.9,2.25,1.8]);
+ group(middle,[-2.2,-2.7,-1.65,-1.1]);
+ group(late,[.0,1.05,.55]);
+ if(!flight)group(124+extra(),[2.15,1.9,.65,-.35]);
+ if(flight){
+    const landing=(random()-.5)*2.3;
+  group(166+random()*2.4,[.4,-.35,.33,-.18].map(x=>x+landing),true);
+ }else group(157+extra(),[-2.8,-2.25,-1.55,0]);
+ if(tunnel){
+  const start=24+random()*3,end=85+random()*4;
+  tunnels.push({id:id('tunnel'),from:base+start,to:base+end});
+  let lane=side*(2.1+random()*.83),at=start+6+random()*5;
+  const count=random()<.42?2:3;
+  for(let i=0;i<count;i++){
+   const span=count===2?15+random()*6:9.5+random()*6;
+   const maxGap=count===2?12:8.5;
+   const reserves=(count-i-1)*(8+maxGap);
+   const stop=Math.min(at+span,end-3-reserves);
+   belts.push({id:id('belt-'+i),from:base+at,to:base+stop,x:lane,half:.93+random()*.16});
+   add(at+3,-lane*.82);
+   if(random()<.72&&(phase===7||i===0||count===2))add(stop-1,-lane*(.7+random()*.32));
+   at=stop+(count===2?7:4.5)+random()*(count===2?5:4);
+   if(random()<.57)lane*=-1;
+   lane=Math.sign(lane)*(2.0+random()*.91);
+  }
+ }
+ if(flight){
+  const offset=97+random()*4,x=side*(.8+random()*1.8);
+  jets.push(point('jet',offset,x));
+  courseObstacles.push({...point('jet-case',offset+21,x),kind:'case',halfX:.91,halfZ:.50,corner:.12,height:.40});
+  // Ground route keeps a clear bypass. Two targets offer a reason to stay down.
+  add(133,-side*2.60);add(142,-side*1.85);
+ }
+ if(index>0&&!flight&&!tunnel&&random()<.4){
   const offset=133+random()*3;
   add(offset,side*.77);add(offset+1.2,-side*.89);
  }
- if(phase>=1){
-  add(29,side*4.4,{patrol:true});
-  add(76,-side*4.3,{patrol:true});
-  const crossings=phase===4?[[53,side],[114,-side],[151,side]]:[[51,side],[110,-side],[148,side]];
+ if(phase>=1&&!flight){
+  if(index>=2||!tunnel)add(29,side*4.4,{patrol:true});
+  if(index>=4||!tunnel)add(76,-side*4.3,{patrol:true});
+  const crossings=tunnel?[[116,-side]]:phase===4?[[53,side],[114,-side],[151,side]]:[[51,side],[110,-side],[148,side]];
   for(const [offset,direction] of crossings){
    const span=3.1+random()*1.15,duration=1.45+random()*.85;
    const arrival=scheduled(offset)+(random()-.5)*.65;
@@ -53,7 +104,7 @@ export function endlessSection(seed,index,time,distance){
   const offset=phase===2?116:109;
   courseObstacles.push({...point('case',offset,-side*1.8),kind:'case',halfX:1.128,halfZ:.48,corner:.12,height:.40});
  }
- if(phase===3||phase===4)attackWindows.push({from:base+38,to:base+105,attack:'pounce'});
+ if(phase===3||phase===4||phase===7)attackWindows.push({from:base+(flight?164:38),to:base+(flight?180:105),attack:'pounce'});
  if(phase===4){
   const lift={...point('lift',142,-side*1.7),kind:'lift',halfX:1.49,halfZ:1.54,corner:.08,height:2.65,opening:1.74};
   lifts.push(lift);courseObstacles.push(lift);
@@ -61,9 +112,9 @@ export function endlessSection(seed,index,time,distance){
  }
  if(phase===1)dashes.push({from:base+35,to:base+63,x:-side*2.6,width:1.8},
   {from:base+118,to:base+143,x:side*2.6,width:1.8});
- if(phase>=2)dashes.push({from:base+165,to:base+182,x:-side*2.4,width:1.62});
+ if(phase>=2&&!tunnel&&!flight)dashes.push({from:base+165,to:base+182,x:-side*2.4,width:1.62});
  targets.sort((a,b)=>a.d-b.d);
- return {targets,courseObstacles,lifts,palms,dashes,attackWindows,
+ return {targets,courseObstacles,lifts,palms,dashes,attackWindows,tunnels,belts,jets,
   water:phase===2||phase===4?point('water',98,side*2.7):null};
 }
 

@@ -33,7 +33,7 @@ const qi=()=>new T.Quaternion();
 const restPalm=s=>trans(.77*s,1.44,0).multiply(mat().makeRotationZ(s*Math.PI/2)).scale(vec(s*1.15,1.15,1.15)).invert();
 const handRest=[restPalm(-1),restPalm(1)];
 const sat=T.MathUtils.smoothstep;
-export function dressRunner(actor){
+export function dressRunner(actor,{alignHands=false}={}){
  const {root,body,head}=actor;
  actor.surface.visible=false;
  for(const arm of actor.arms)arm.hand.visible=false;
@@ -43,10 +43,12 @@ export function dressRunner(actor){
  });
  const skeleton=new T.Skeleton(joints,joints.map(mat));
  const joint=Object.fromEntries(joints.map(j=>[j.name,j.matrix]));
+ const palms=[];
  for(const g of skins){
   const skin=new T.SkinnedMesh(g,g.name==='Mint'?mint:orange);
   skin.name=g.name;skin.frustumCulled=false;
   skin.bind(skeleton,mat());root.add(skin);
+  if(g.name!=='Mint')palms.push(skin);
  }
  const inverse=mat(),local=node=>mat().multiplyMatrices(inverse,node.matrixWorld);
  const point=node=>vec().setFromMatrixPosition(local(node));
@@ -79,7 +81,12 @@ export function dressRunner(actor){
    set(name+j,mat().compose(center,rot,stretch).multiply(trans(-pivot.x,-pivot.y,-pivot.z)));
   }
  }
- function sync(ready=0,swings=[],air=0,phase=null){
+ function sync(ready=0,swings=[],air=0,phase=null,lockHands=false){
+  const wear=alignHands&&Boolean(actor.cosmeticGlove||actor.gloves);
+  if(alignHands){
+   for(const arm of actor.arms)arm.hand.visible=wear;
+   for(const palm of palms)palm.visible=!wear;
+  }
   root.updateMatrixWorld(true);
   inverse.copy(root.matrixWorld).invert();
   set('Core',local(body).multiply(trans(0,-1.03,0)));
@@ -89,7 +96,7 @@ export function dressRunner(actor){
    const hip=point(leg.hip),knee=point(leg.knee);
    const ankle=vec(0,-.407,0).applyMatrix4(local(leg.knee));
    hip.lerp(vec(s*.108,.9,0).applyMatrix4(joint.Core),.81);
-   if(phase!==null&&air===0){
+   if(!alignHands&&phase!==null&&air===0){
     const u=(phase/(Math.PI*2)+(s>0?.5:0))%1;
     const inFlight=Math.max(0,Math.sin(Math.PI*(u-.46)/.54));
     const stroke=Math.cos(Math.PI*2*u);
@@ -106,13 +113,13 @@ export function dressRunner(actor){
    // unmodified wrist transform, including the temporary power-up scale.
    const swing=swings[1-i];
    const reach=Math.max(sat(ready,.04,.70),.4*sat(air,0,.32),swing?1-sat(swing.age,swing.impact+.014,swing.duration):0);
-   const length=.46+.54*reach;
+   const length=(wear||lockHands)?1:.46+.54*reach;
    elbow.lerpVectors(start,elbow,length);
    wrist.lerpVectors(start,wrist,length);
    const strength=actor.temporaryPalm||1;
    bend(key+'Arm',start,elbow,wrist,s,true,1+.25*reach+.38*(strength-1));
    const m=local(a.hand).setPosition(wrist);
-   const glove=.56+.44*reach;
+   const glove=(wear||lockHands)?1:.56+.44*reach;
    m.scale(vec(glove,glove,glove));
    set(key+'Palm',m.multiply(handRest[i]));
   }
