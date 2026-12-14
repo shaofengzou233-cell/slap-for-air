@@ -1,9 +1,46 @@
 import {T,box,mergeColored} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
-import {ENDLESS} from './endless.js?v=20.2.3';
+import {ENDLESS} from './endless.js?v=20.3.0';
 
 const smooth=T.MathUtils.smoothstep;
 const depth=d=>TUNING.startZ-d;
+
+function palmOutline(geometry){
+ const positions=geometry.attributes.position,points=[];
+ for(let i=0;i<positions.count;i++)points.push([positions.getX(i),positions.getY(i)]);
+ points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const edge=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const half=list=>{
+  const hull=[];
+  for(const p of list){
+   while(hull.length>1&&edge(hull.at(-2),hull.at(-1),p)<1e-8)hull.pop();
+   hull.push(p);
+  }
+  return hull.slice(0,-1);
+ };
+ return [...half(points),...half(points.reverse())];
+}
+
+// The downward airflow uses the projected edge of the giant hand, not its
+// translucent wake. Check intermediate profiles when either actor moves.
+export function airPalmContact(previous,current,before,after,radius){
+ const old=previous??current,from=before??after;
+ for(const f of [0,.25,.5,.75,1]){
+  const x=T.MathUtils.lerp(from.x,after.x,f),z=T.MathUtils.lerp(from.z,after.z,f);
+  let left=false,right=false,nearest=Infinity;
+  for(let i=0,j=current.length-1;i<current.length;j=i++){
+   const [ax,az]=old[j], [bx,bz]=old[i];
+   const aX=T.MathUtils.lerp(ax,current[j][0],f),aZ=T.MathUtils.lerp(az,current[j][1],f);
+   const dX=T.MathUtils.lerp(bx,current[i][0],f)-aX,dZ=T.MathUtils.lerp(bz,current[i][1],f)-aZ;
+   const rx=x-aX,rz=z-aZ,side=dX*rz-dZ*rx;
+   left||=side>0;right||=side<0;
+   const u=T.MathUtils.clamp((rx*dX+rz*dZ)/Math.max(1e-8,dX*dX+dZ*dZ),0,1);
+   nearest=Math.min(nearest,(rx-u*dX)**2+(rz-u*dZ)**2);
+  }
+  if(!left||!right||nearest<=radius*radius)return f;
+ }
+ return null;
+}
 
 export function improveStation(world){
  const {scene,stationTemplate}=world;
@@ -132,6 +169,7 @@ const packMaterials={
 };
 const tankGeo=new T.CapsuleGeometry(.19,.41,5,12),ringGeo=new T.CylinderGeometry(.175,.15,.14,14);
 const shellGeo=new T.BoxGeometry(.70,.48,.27),coneGeo=new T.ConeGeometry(.112,1.03,10);
+const airLinkGeometry=new T.CylinderGeometry(.045,.22,1,10);
 function makePack(){
  const root=new T.Group(),plumes=[];
  const part=(g,m,x,y,z)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);root.add(o);return o;};
@@ -178,8 +216,14 @@ export class Interchange{
     new T.MeshBasicMaterial({color:'#7deffb',transparent:true,opacity:.49,depthWrite:false}));
    mesh.visible=false;
    world.hero.root.add(mesh);
-   return {mesh,arm,hit:-Infinity};
+   const link=new T.Mesh(airLinkGeometry,new T.MeshBasicMaterial({
+    color:'#7deffb',transparent:true,opacity:0,depthWrite:false,
+   }));
+   link.visible=false;
+   world.hero.root.add(link);
+   return {mesh,link,arm,wrist:new T.Vector3(),swungAt:-Infinity,hit:-Infinity,previous:null};
   });
+  this.palmOutline=palmOutline(this.airPalms[0].mesh.geometry);
   this.palmBasis=new T.Matrix4();
   this.palmY=new T.Vector3();
   this.palmX=new T.Vector3();
@@ -244,14 +288,47 @@ export class Interchange{
   wake.arc.rotation.z=side<0?0:Math.PI;
   if(side)this.airPalms[side>0?0:1].hit=time;
  }
- sweep(arm,time){
-  const age=time-this.airPalms[arm.side<0?0:1].hit;
+ startAirSweep(side,time){
+  const palm=this.airPalms[side>0?0:1];
+  if(time-palm.swungAt>=.21)palm.swungAt=time;
+ }
+ poseAirPalm(palm,time,takeoff,height){
+  const {mesh,arm,hit,swungAt}=palm,side=arm.side;
+  const age=time-swungAt;
   const recovery=1-smooth(age,.085,.23);
-  return {fade:recovery,cross:recovery*smooth(age,-.038,.085)};
+  const cross=recovery*smooth(age,0,.085);
+  const brightness=1-smooth(time-hit,.012,.145);
+  const fold=smooth(time-takeoff,.10,.40)*(1-smooth(time-takeoff,2.62,3));
+  const spread=smooth(height,0,1.4);
+  palm.wrist.set(side*(.34+.42*spread-cross*.53),1.03-.38+spread*.49-cross*.33,.25+spread*.11+cross*.48);
+  mesh.position.copy(palm.wrist);
+  mesh.position.y-=height/TUNING.heroScale*(.62+.35*cross);
+  const yaw=.36+cross*1.88;
+  this.palmY.set(-side*Math.cos(yaw),.09+cross*.15,-Math.sin(yaw)).normalize();
+  this.palmX.crossVectors(this.palmY,this.palmUp).normalize();
+  this.palmZ.crossVectors(this.palmX,this.palmY);
+  mesh.quaternion.setFromRotationMatrix(this.palmBasis.makeBasis(this.palmX,this.palmY,this.palmZ));
+  const size=1.5+fold*(2.5+recovery*.38);
+  mesh.scale.set(size*side,size,size*(1+brightness*.48));
+  mesh.material.opacity=.08+.25*fold+.47*brightness;
+  return cross;
+ }
+ sampleAirPalm(palm,time,takeoff,height){
+  this.poseAirPalm(palm,time,takeoff,height);
+  palm.mesh.updateWorldMatrix(true,false);
+  const m=palm.mesh.matrixWorld.elements;
+  const outline=this.palmOutline.map(([x,y])=>[m[0]*x+m[4]*y+m[12],m[2]*x+m[6]*y+m[14]]);
+  const previous=palm.previous;
+  palm.previous=outline;
+  return {outline,previous};
+ }
+ clearAirPalms(){
+  for(const palm of this.airPalms){palm.previous=null;palm.swungAt=palm.hit=-Infinity;}
  }
  resetEffects(){
   for(const wake of this.wakes){wake.time=-Infinity;wake.ring.visible=wake.arc.visible=false;}
-  for(const palm of this.airPalms){palm.mesh.visible=false;palm.hit=-Infinity;}
+  this.clearAirPalms();
+  for(const palm of this.airPalms)palm.mesh.visible=false;
   for(const trail of this.trails)trail.visible=false;
  }
  update(t,player,flight,blend,used,belt,beltAt,takeoff,playing){
@@ -272,28 +349,21 @@ export class Interchange{
   scene.fog.color.copy(this.fog).lerp(this.underground,blend);
   scene.fog.near=38-23*blend;scene.fog.far=91-44*blend;
   this.pack.root.visible=this.shadow.visible=flight;
-  for(const {mesh,arm} of this.airPalms){
-   mesh.visible=flight;
-   if(!flight)continue;
-   const {side}=arm,{fade,cross}=playing?this.sweep(arm,t):{fade:0,cross:0};
-   const fold=smooth(t-takeoff,.10,.40)*(1-smooth(t-takeoff,2.62,3));
-   this.world.hero.root.worldToLocal(arm.wrist.getWorldPosition(mesh.position));
-   const yaw=.43+cross*1.66;
-   this.palmY.set(-side*Math.cos(yaw),.09+cross*.15,-Math.sin(yaw)).normalize();
-   this.palmX.crossVectors(this.palmY,this.palmUp).normalize();
-   this.palmZ.crossVectors(this.palmX,this.palmY);
-   mesh.quaternion.setFromRotationMatrix(this.palmBasis.makeBasis(this.palmX,this.palmY,this.palmZ));
-   const size=1.5+fold*(2.5+fade*.31);
-   mesh.scale.set(size*side,size,size);
-   mesh.material.opacity=.08+.25*fold+.28*fade;
+  for(const {mesh,link,wrist} of this.airPalms){
+   mesh.visible=link.visible=flight;
+   if(flight){
+    link.position.copy(wrist).lerp(mesh.position,.5);
+    link.scale.y=Math.abs(wrist.y-mesh.position.y);
+    link.material.opacity=mesh.material.opacity*.45;
+   }
   }
   for(const {ring,arc,time,side} of this.wakes){
    const age=(t-time)/(side?.29:.39);
    arc.visible=Boolean(side)&&age>=0&&age<.65;
    if(arc.visible){
     arc.position.y=.43+age*.40;
-    arc.scale.setScalar(.74+age*2.25);
-    arc.material.opacity=.77*(1-age/.65);
+    arc.scale.setScalar(.82+age*2.45);
+    arc.material.opacity=.92*(1-age/.65);
    }
    ring.visible=age>=0&&age<1;
    if(!ring.visible)continue;

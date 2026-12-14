@@ -1,9 +1,21 @@
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
 
 export const ENDLESS={span:187.5,windowSeconds:30,qualifyingHits:3,chainSeconds:1.2,
- boostHits:4,boostSeconds:1.45,boostCooldown:4.5,boostSpeed:3.2,beltSpeed:5,flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
+ boostHits:4,boostSeconds:1.45,boostCooldown:4.5,boostSpeed:3.2,beltSpeed:5,groundLimit:24,
+ flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
 
-export function endlessSection(seed,index,time,distance){
+export function challengePace(time){
+ const left=Math.max(0,1-Math.max(0,time)/90);
+ return TUNING.speed+4.75*(1-left**1.3);
+}
+
+export function challengeSpeed(time,{flight=false,pad=0,belt=false,combo=false}={}){
+ const pace=challengePace(time);
+ if(flight)return pace*ENDLESS.flightSpeed;
+ return Math.min(ENDLESS.groundLimit,pace+Math.max(pad,belt?ENDLESS.beltSpeed:0,combo?ENDLESS.boostSpeed:0));
+}
+
+export function endlessSection(seed,index,time,distance,previewAge=0){
  const random=rng(seed^Math.imul(index+1,0x51ed270b)),base=index*ENDLESS.span;
  const intro=rng(seed^0x23b5d3f1)()<.5?5:6;
  const cycle=Math.floor((index-2)/6),slot=(index-2)%6;
@@ -31,7 +43,11 @@ export function endlessSection(seed,index,time,distance){
  const id=key=>'endless-'+index+'-'+key;
  const point=(key,offset,x)=>({id:id(key),d:base+offset,z:TUNING.startZ-base-offset,x});
  const targets=[],courseObstacles=[],lifts=[],palms=[],dashes=[],attackWindows=[],belts=[],tunnels=[],jets=[];
- const scheduled=offset=>time+(base+offset-distance)/TUNING.speed;
+ const scheduled=offset=>{
+  const gap=base+offset-distance;
+  const midpoint=time+previewAge+gap/(2*challengePace(time+previewAge));
+  return time+gap/challengePace(midpoint);
+ };
  const add=(offset,x,options={})=>{
   targets.push({...point('target-'+targets.length,offset,x),pose:Math.floor(random()*3),phase:random()*6.28,...options});
  };
@@ -57,10 +73,9 @@ export function endlessSection(seed,index,time,distance){
  group(middle,[-2.2,-2.7,-1.65,-1.1]);
  group(late,flight?[.0,1.05]:[.0,1.05,.55]);
  if(!flight)group(124+extra(),[2.15,1.9,.65,-.35]);
- if(flight){
-    const landing=(random()-.5)*2.3;
-  group(166+random()*2.4,[.4,-.35,.33,-.18].map(x=>x+landing),true);
- }else group(157+extra(),[-2.8,-2.25,-1.55,0]);
+ const landingLane=flight?(random()-.5)*2.3:0;
+ const landingJitter=flight?random()*2.4:0;
+ if(!flight)group(157+extra(),[-2.8,-2.25,-1.55,0]);
  if(tunnel){
   const start=24+random()*3,end=85+random()*4;
   tunnels.push({id:id('tunnel'),from:base+start,to:base+end});
@@ -81,19 +96,26 @@ export function endlessSection(seed,index,time,distance){
  }
  if(flight){
   const offset=97+random()*4,x=side*(.8+random()*1.8);
+  const expectedFlight=challengeSpeed(scheduled(offset)+previewAge+1.5,{flight:true});
+  const reach=expectedFlight/(TUNING.speed*ENDLESS.flightSpeed);
+  const exit=Math.min(174.5,Math.max(166,offset+expectedFlight*ENDLESS.flightSeconds+4+landingJitter));
   jets.push(point('jet',offset,x));
   courseObstacles.push({...point('jet-case',offset+21,x),kind:'case',halfX:.91,halfZ:.50,corner:.12,height:.40});
   // Keep the case bypass clear and distribute the targets in short groups.
   const count=random()<.57?3:2;
   const offsets=count===3?[9.5,25,41.8]:[11,31];
-  let lane=x*.52;
+  const flightTurn=seed===ENDLESS.showcaseSeed&&index===0||random()<.62;
+  const startSide=Math.sign(x);
+  let lane=flightTurn?startSide*(1.5+random()*.55):x*.52;
   for(const [i,start] of offsets.entries()){
-   if(i)lane=lane*(random()<.54?-1:1)+(random()-.5)*2.6;
+   if(i)lane=flightTurn?(i===1?-startSide:startSide)*(1.75+random()*.65):
+    lane*(random()<.54?-1:1)+(random()-.5)*2.6;
    lane=Math.max(-3.55,Math.min(3.55,lane));
-   const d=offset+start+extra()*.55;
+   const d=offset+start*reach+extra()*.55;
    add(d,lane,{jetTarget:true});
    if(random()<.77)add(d+2.65+random()*1.12,lane+(random()-.5)*1.25,{jetTarget:true});
   }
+  group(exit,[.4,-.35,.33,-.18].map(x=>x+landingLane),true);
  }
  if(index>0&&!flight&&!tunnel&&random()<.4){
   const offset=133+random()*3;
@@ -122,6 +144,14 @@ export function endlessSection(seed,index,time,distance){
  if(phase===1)dashes.push({from:base+35,to:base+63,x:-side*2.6,width:1.8},
   {from:base+118,to:base+143,x:side*2.6,width:1.8});
  if(phase>=2&&!tunnel&&!flight)dashes.push({from:base+165,to:base+182,x:-side*2.4,width:1.62});
+ if(index>=2&&phase<=2){
+  const burstSide=(random()<.5?-1:1)*side;
+  const lane=burstSide*(.45+random()*1.6);
+  group(63+extra(),[lane,lane*.86,lane*.62,lane*.15,-lane*.25].map(x=>x/side));
+ }
+ // These are ordinary visible runners before they decide to follow.
+ const scout=flight?173:82;
+ add(scout+random()*3,side*(3.05+random()*.85),{patrol:true});
  targets.sort((a,b)=>a.d-b.d);
  return {targets,courseObstacles,lifts,palms,dashes,attackWindows,tunnels,belts,jets,
   water:phase===2||phase===4?point('water',98,side*2.7):null};
