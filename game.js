@@ -356,7 +356,7 @@ world.lookBackSign.position.set(-.8,3.85,finishZ+18.5);
 world.setObstacles(layout.obstacles??[]);
 if(!endlessRun&&level>=6)world.extendStation(finishZ);
 world.setEndingBay(finishZ);
-player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.visible=!endlessRun;world.lookBackSign.visible=!endlessRun;world.finishSign.position.z=finishZ-14.7;chase=level===2&&!short||layout.pursuit?new Chase(world,layout,seed,events,layout.pursuit,endlessRun?11:level,()=>tone(215,.065,.046,82)):null;if(endlessRun)streamChallenge();fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera(true);last=performance.now();}
+player={x:0,z:TUNING.startZ};steerX=0;routeIndex=0;backgroundIndex=0;sources=[];background=[];swings=[null,null];previousHands=null;previousTorsos.clear();endAge=0;firstHit=null;events=[];frameTimes=[];maxActors=0;maxSources=0;maxDraws=0;lastInput=-10;resetInput();world.hero.root.position.set(0,0,player.z);world.hero.root.rotation.set(0,Math.PI,0);world.finishSign.visible=!endlessRun;world.lookBackSign.visible=!endlessRun;world.finishSign.position.z=finishZ-14.7;chase=level===2&&!short||layout.pursuit?new Chase(world,layout,seed,events,layout.pursuit,endlessRun?11:level,()=>tone(215,.065,.046,82)):null;if(endlessRun)streamChallenge();fillRoute();world.camera.fov=innerWidth<700?TUNING.camera.portraitFov:TUNING.camera.landscapeFov;world.camera.updateProjectionMatrix();followCamera();last=performance.now();}
 function updateUrl(){
  const url=new URL(location.href);
  url.searchParams.set('seed',seed);
@@ -947,28 +947,39 @@ const forwardPace=()=>{
  if(flying())return TUNING.speed*ENDLESS.flightSpeed;
  return TUNING.speed+Math.max(pad,activeBelt?ENDLESS.beltSpeed:0,round.elapsed<endlessRun.boostUntil?ENDLESS.boostSpeed:0);
 };
-let warningView=0,warningDistance=0,warningX=0;
-function followCamera(resetView=false,dt=1/60){
+// One framing for the whole chase course. Windups have no camera input.
+const pursuitCamera={height:11.1,back:6.75,lookAhead:-2.55};
+const pursuitCue=$('#pursuit-edge-cue');
+const pursuitPoint=new T.Vector3();
+function showPursuitEdgeCue(){
+ const attacker=round.state==='playing'&&chase?.people.find(person=>person.state==='windup');
+ if(!attacker){pursuitCue.hidden=true;return;}
+ const camera=world.camera;
+ camera.updateMatrixWorld();
+ attacker.source.actor.head.getWorldPosition(pursuitPoint).project(camera);
+ const outside=Math.abs(pursuitPoint.x)>1||Math.abs(pursuitPoint.y)>1;
+ pursuitCue.hidden=!outside;
+ if(!outside)return;
+ pursuitCue.style.left=`clamp(18px, ${50+50*pursuitPoint.x}%, calc(100% - 18px))`;
+ pursuitCue.style.top=`clamp(100px, ${50-50*pursuitPoint.y}%, calc(100% - 42px - env(safe-area-inset-bottom)))`;
+ pursuitCue.style.setProperty('--cue-angle',`${Math.atan2(-pursuitPoint.y,pursuitPoint.x)}rad`);
+}
+function followCamera(){
  const c=TUNING.camera;
+ const hasAttacks=endlessRun||layout.pursuit?.attackWindows?.length||
+  layout.pursuit?.waves?.some(wave=>wave.lunge);
+ const openView=hasAttacks?pursuitCamera:level===2&&chase?followRunCamera:c;
  const edgeFollow=Math.sign(player.x)*Math.max(0,Math.abs(player.x)-3)*.40;
  const blend=endlessRun?tunnelBlend(layout.tunnels,round.distance):0;
- let cameraX=T.MathUtils.lerp(player.x*c.lateralFollow+edgeFollow,player.x*.88,blend);
- const threat=chase?.people.find(person=>person.state==='windup'||person.state==='pounce');
- const attacker=threat?.source.actor.root.position;
- if(resetView){warningView=warningDistance=warningX=0;}
- else{
-  warningView=T.MathUtils.damp(warningView,attacker?1:0,attacker?25:9,dt);
-  warningDistance=T.MathUtils.damp(warningDistance,attacker?3.4+.34*Math.max(0,attacker.z-player.z):0,attacker?25:9,dt);
-  warningX=T.MathUtils.damp(warningX,attacker?(.46*(player.x+attacker.x)-cameraX)*.54:0,attacker?20:9,dt);
- }
- cameraX+=warningX;
+ const cameraX=T.MathUtils.lerp(player.x*c.lateralFollow+edgeFollow,player.x*.88,blend);
  const lift=flying()?flightHeight(round.elapsed):0;
- const sideView=blend?{height:T.MathUtils.lerp(c.height,3.72,blend),back:T.MathUtils.lerp(c.back,6.5,blend),
-  lookAhead:T.MathUtils.lerp(c.lookAhead,4.75,blend)}:level===2&&chase?followRunCamera:c;
- const ahead=sideView.lookAhead-warningView*(sideView.lookAhead+.75);
- world.camera.userData.lookAhead=ahead;
- world.camera.position.set(cameraX+(reduced?0:world.cameraKick),sideView.height+groundAt(player.z)+lift*.72+warningView*(1-blend)*.57,player.z+sideView.back+warningDistance);
- world.camera.lookAt(cameraX,c.lookHeight+blend*.18+lift*.82+groundAt(layout.ramp?player.z:player.z-sideView.lookAhead),player.z-ahead);
+ const view=blend?{height:T.MathUtils.lerp(openView.height,3.72,blend),back:T.MathUtils.lerp(openView.back,6.5,blend),
+  lookAhead:T.MathUtils.lerp(openView.lookAhead,4.75,blend)}:openView;
+ const kick=reduced?0:world.cameraKick;
+ world.camera.userData.lookAhead=view.lookAhead;
+ world.camera.position.set(cameraX+kick,view.height+groundAt(player.z)+lift*.72,player.z+view.back);
+ world.camera.lookAt(cameraX+(hasAttacks?kick:0),c.lookHeight+blend*.18+lift*.82+
+  groundAt(layout.ramp?player.z:player.z-view.lookAhead),player.z-view.lookAhead);
 }
 const tutorials={steer:'↔',jump:'↑'};
 const learned=new Set();
@@ -1298,8 +1309,9 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
   }
   poseCourseObjects(world,round.elapsed,player.z);
   if(level>=11||endlessRun)drawChapterProps(world,liftRun,usedLifts,spentPalms,round.elapsed,player.z);
-  updatePeople(dt);chase?.pose(time);followCamera(false,dt);updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
+  updatePeople(dt);chase?.pose(time);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
  }else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'&&!chase?.caught){animateEnding(Math.min(elapsed,.05));}
+ showPursuitEdgeCue();
  world.cutaway(player.z);
  world.cullActors();
  if(round.state!=='result'||endAge<3.0)world.updateEffects(round.state==='result'?Math.min(elapsed,.05):dt);
@@ -1317,7 +1329,7 @@ $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',te
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
 for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);
 function smokingSnapshot(s){const p=s.actor.smokePoints(),a=s.actor.cigarette.localToWorld(new T.Vector3(.07,-.13,.045)).project(world.camera),b=s.actor.cigarette.localToWorld(new T.Vector3(.42,-.13,.045)).project(world.camera);return{id:s.id,depth:player.z-s.z,phase:p.phase,exhaling:p.exhaling,tip:p.tip.toArray(),mouth:p.mouth.toArray(),cigarettePixels:Math.hypot((a.x-b.x)*innerWidth/2,(a.y-b.y)*innerHeight/2),smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).map(p=>p.type)};}
-window.airGame={snapshot:()=>({challenge:endlessRun?{...challengeMetrics(),credits:endlessRun.credits,chain:endlessRun.chain,sections:challengeSections.length,bays:world.streamBays?.length,belts:layout.belts,tunnels:layout.tunnels,jets:layout.jets,belt:activeBelt?.id??null,flight:flying(),usedJets:[...usedJets]}:null,chase:chase?.snapshot()??null,actualSpeed,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:'20.2.0',state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,lifts:layout.lifts??[],palmsOnRoute:layout.palms??[],lift:liftRun?.item.id??null,liftSeconds,palmClock,palmScale,palmLeft:Math.max(0,palmUntil-palmClock),
+window.airGame={snapshot:()=>({challenge:endlessRun?{...challengeMetrics(),credits:endlessRun.credits,chain:endlessRun.chain,sections:challengeSections.length,bays:world.streamBays?.length,belts:layout.belts,tunnels:layout.tunnels,jets:layout.jets,belt:activeBelt?.id??null,flight:flying(),usedJets:[...usedJets]}:null,chase:chase?.snapshot()??null,actualSpeed,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:'20.2.1',state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,lifts:layout.lifts??[],palmsOnRoute:layout.palms??[],lift:liftRun?.item.id??null,liftSeconds,palmClock,palmScale,palmLeft:Math.max(0,palmUntil-palmClock),
  endingPose:{hero:world.hero.root.position.toArray(),yaw:world.hero.root.rotation.y,camera:world.camera.position.toArray(),
   cameraRotation:world.camera.quaternion.toArray(),
   domeY:dome.dome.position.y,jar:dome.dome.id,jarScale:dome.dome.scale.x,jarPosition:dome.dome.position.toArray(),
