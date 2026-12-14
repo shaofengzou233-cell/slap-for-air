@@ -1,36 +1,4 @@
 import {T,ball,box,mergeColored} from '../world.js?v=18.0.0';
-const outfits=new Map();
-export function dress(actor,style){
- if(!outfits.has(style)){
-  const hat=new T.Group(),clothes=new T.Group();
-  if(style===0){
-   ball(hat,0,.282,-.027,.259,.141,.241,'#3e2b31');
-   ball(hat,-.075,.301,.125,.184,.109,.135,'#4d353a');
-   for(const x of [-.205,.205])ball(hat,x,.19,-.051,.041,.102,.123,'#3e2b31');
-   box(clothes,0,.405,.157,.204,.09,.043,'#f9e8cc');
-   box(clothes,0,.26,.195,.043,.245,.032,'#253859');
-  }else if(style===1){
-   ball(hat,0,.255,0,.252,.17,.24,'#204c74');
-   ball(hat,0,.229,.205,.245,.034,.176,'#28638a');
-   ball(hat,0,.427,0,.044,.022,.044,'#ffe7a7');
-   for(const y of [.16,.23])box(clothes,0,y,.195,.36,.036,.035,'#fff0b5');
-  }else{
-   ball(hat,0,.27,0,.25,.16,.24,'#733f2b');
-   ball(hat,0,.34,-.16,.136,.118,.125,'#633426');
-   ball(clothes,0,.43,-.128,.24,.141,.165,'#854434');
-   for(const x of [-.084,.084])box(clothes,x,.346,.205,.018,.17,.025,'#fffadf');
-  }
-  mergeColored(hat);mergeColored(clothes);
-  outfits.set(style,{hat,clothes});
- }
- const {hat,clothes}=outfits.get(style);
- actor.head.add(hat.clone());
- actor.body.add(clothes.clone());
- actor.body.scale.x=1;
- if(style===2)actor.root.scale.set(1.24,1.07,1.08);
- if(style===1)actor.root.scale.set(1.03,.97,1.02);
-}
-
 function sunlight(world){
  const material=world.stationTemplate.segment.children.find(o=>o.isMesh).material;
  material.onBeforeCompile=shader=>{

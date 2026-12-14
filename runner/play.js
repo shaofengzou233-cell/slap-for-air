@@ -4,7 +4,8 @@ import {TUNING,runSpeed,boostProgress} from '../pace-config.js?v=17.0.0';
 import {clamp,movementStep} from '../mechanics.js?v=17.0.0';
 import {sweptHand} from '../contact.js?v=17.0.0';
 import {JUMP,isJumpGesture,jumpHeight} from '../second-chapter.js?v=17.0.0';
-import {setLook,dress,aim} from './look.js?v=19.1.0';
+import {setLook,aim} from './look.js?v=19.2.0';
+import {fitCast,hold,reaction,passenger} from './cast.js?v=19.2.0';
 import {contact,fall,unlock} from '../sprint/feedback.js?v=19.0.0';
 
 const get=id=>document.getElementById(id);
@@ -34,63 +35,19 @@ for(let i=0;i<14;i++){
  const center=Math.sin(i*.78)*.42;
  route.push({x:center-.78,d:159+3.06*i},{x:center+.78,d:159.32+3.06*i});
 }
-// Bake each distant outfit once. Only nearby actors need the complete skeleton.
-const silhouettes=new Map();
-function distantFigure(actor,style){
- if(!silhouettes.has(style)){
-  actor.smokingPose(.25,0,style);
-  actor.root.updateMatrixWorld(true);
-  const group=new T.Group();
-  const inverse=actor.root.matrixWorld.clone().invert();
-  actor.root.traverse(node=>{
-   if(!node.isMesh)return;
-   const geometry=node.geometry.clone();
-   if(node.isSkinnedMesh){
-    const p=geometry.attributes.position,v=new T.Vector3();
-    for(let i=0;i<p.count;i++){
-     node.applyBoneTransform(i,v.fromBufferAttribute(p,i));
-     p.setXYZ(i,v.x,v.y,v.z);
-    }
-   }
-   geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,node.matrixWorld));
-   if(!geometry.attributes.color){
-    const color=node.material.color;
-    const rgb=new Float32Array(geometry.attributes.position.count*3);
-    for(let j=0;j<rgb.length;j+=3)color.toArray(rgb,j);
-    geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
-   }
-   group.add(new T.Mesh(geometry,node.material));
-  });
-  const arrays={position:[],normal:[],color:[]};
-  for(const part of group.children){
-   const g=part.geometry.index?part.geometry.toNonIndexed():part.geometry;
-   for(const key of Object.keys(arrays))arrays[key].push(g.attributes[key].array);
-   g.dispose();part.geometry.dispose();
-  }
-  const geometry=new T.BufferGeometry();
-  for(const [key,parts] of Object.entries(arrays)){
-   const data=new Float32Array(parts.reduce((n,a)=>n+a.length,0));
-   let offset=0;
-   for(const part of parts){data.set(part,offset);offset+=part.length;}
-   geometry.setAttribute(key,new T.BufferAttribute(data,3));
-  }
-  silhouettes.set(style,new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true})));
- }
- const proxy=silhouettes.get(style).clone();
- actor.root.add(proxy);
- return proxy;
-}
 const targets=route.map(({x,d},index)=>{
  const style=(index*5+Math.floor(index/5))%3;
  const actor=world.addActor('normal',x,TUNING.startZ-d,style);
- dress(actor,style);
- return {index,id:index,active:true,style,actor,proxy:distantFigure(actor,style),d,baseX:x,z:TUNING.startZ-d,phase:(index*1.46)%3.5};
+ const model=fitCast(actor,style);
+ return {index,id:index,active:true,style,actor,model,proxy:model.background(),d,baseX:x,z:TUNING.startZ-d,phase:(index*1.46)%3.5};
 });
-const passengers=[3,8,14,19,24,30,38,45].map((index,i)=>{
+const passengers=[3,8,14,19,27,30,38,45].map((index,i)=>{
  const source=targets[index],side=Math.sign(source.baseX);
- const actor=world.addActor(i%2?'queue':'phone',side*5.95,source.z-4.8);
- actor.root.rotation.y=-side*.95;
- return {actor,source,side};
+ const style=3+i%3;
+ const offset=i<6?11.3:13.8;
+ const lane=[3.3,3.42,3.35,3.8,3.48,3.52,3.8,3.9][i];
+ const actor=world.addActor(['queue','bench','phone'][style-3],side*lane,source.z-offset);
+ return {actor,source,side,style,lane,offset,model:fitCast(actor,style)};
 });
 const canvas=world.renderer.domElement;
 const keys=new Set();
@@ -116,6 +73,7 @@ function reset(){
   t.actor.root.position.set(t.x,0,t.z);
   t.actor.pose(0);
  }
+ for(const p of passengers)p.actor.root.position.set(p.side*p.lane,0,p.source.z-p.offset);
  for(const puff of world.smokePool)puff.life=0;
  for(const fx of world.impacts)fx.life=0;
  world.cameraKick=0;
@@ -277,20 +235,20 @@ function people(dt){
   if(depth>42||depth< -14)continue;
   const far=depth>14;
   t.proxy.visible=far;
-  t.actor.rig.visible=!far;
+  t.model.skin.visible=!far;
   if(far)continue;
-  if(t.hit){fall(t,elapsed);continue;}
+  if(t.hit){fall(t,elapsed);reaction(t,elapsed);t.model.sync();continue;}
   const moving=t.d>=99&&t.d<130;
   t.actor.pose(elapsed,{run:moving?.5:0});
   t.actor.smokingPose(elapsed,t.phase,t.style);
+  hold(t.actor,t.style);
+  t.model.remember();
+  t.model.sync();
   world.emitSmoke(t,null,dt);
  }
- for(const {actor,source,side} of passengers){
-  if(source.d-distance>30||source.d-distance< -14)continue;
-  const age=source.hit?elapsed-source.at:-1;
-  const recovered=T.MathUtils.smoothstep(age,0,.28);
-  actor.root.position.x=side*(5.85-.58*recovered);
-  actor.pose(elapsed,{affected:age<0,recover:recovered,thank:age>.2?age-.2:0});
+ for(const p of passengers){
+  if(p.source.d+p.offset-distance>36||p.source.d+p.offset-distance< -7)continue;
+  passenger(p,elapsed);
  }
 }
 function draw(dt){
@@ -305,8 +263,8 @@ function draw(dt){
  for(const t of targets){
   if(t.d-distance>40||t.d-distance< -10)t.actor.root.visible=false;
  }
- for(const {source,actor} of passengers){
-  if(source.d-distance>28||source.d-distance< -12)actor.root.visible=false;
+ for(const {actor} of passengers){
+  if(player.z-actor.root.position.z>34||player.z-actor.root.position.z< -4)actor.root.visible=false;
  }
  world.updateEffects(dt);
  world.render();
