@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#e4f1ef">
+<title>这一巴掌，为了空气 · 15 秒站台冲刺</title>
+<link rel="icon" href="../icon.svg">
+<link rel="modulepreload" href="../vendor/three.r170.min.js">
+<link rel="modulepreload" href="../world.js?v=18.0.0">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font:600 16px/1.4 system-ui,"PingFang SC",sans-serif;color:#234f57;background:#def0ef;margin:0;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+button,a{color:inherit;font:inherit;cursor:pointer;border:0;touch-action:manipulation}
+button:active{transform:scale(.97)}
+[hidden]{display:none!important}
+#world,main{position:fixed;inset:0}
+canvas{display:block;touch-action:none}
+main{pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(42px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:linear-gradient(#f7fcffdc,transparent 37%,transparent 71%,#fcfaf3f0 97%)}
+h1{font-size:clamp(37px,6.4vh,60px);line-height:1.05;letter-spacing:-.05em;text-align:center;color:#165b60;text-shadow:0 3px 0 #fffefa,0 6px 20px #fff;margin:12px 0;font-weight:1000}
+#mast{display:flex;flex-direction:column;align-items:center}
+#tag{font-size:14px;letter-spacing:.1em;border-radius:22px;padding:5px 14px;background:#fffdf3ee;border:1px solid #fff}
+#buttons,.card{pointer-events:auto;text-align:center;width:min(340px,90vw)}
+.primary{display:block;width:100%;border-radius:21px;background:#186465;box-shadow:0 4px 0 #114c52,0 9px 22px #153e492d;color:white;min-height:57px;font-size:21px;font-weight:800}
+#buttons p{font-size:15px;letter-spacing:.02em;margin:14px 0 0}
+#tools,#hud{position:fixed;top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center}
+#tools{right:max(12px,env(safe-area-inset-right));z-index:4}
+#hud{left:max(12px,env(safe-area-inset-left));font-size:16px;background:#fffef4f0;padding:6px 13px;border-radius:17px;pointer-events:none;box-shadow:0 2px 8px #285a6422}
+#hud b{font-size:24px;font-variant-numeric:tabular-nums}
+#hud small{font-size:14px}
+#tools button{width:43px;height:43px;border-radius:100%;box-shadow:0 2px 12px #24455324;background:#fffff6ee;font-size:21px;display:grid;place-items:center}
+#sound[aria-pressed=true]{opacity:.73;text-decoration:line-through;text-decoration-thickness:2px}
+#progress{position:fixed;top:0;left:0;transform-origin:left;background:#14aba2;height:4px;width:100%;pointer-events:none}
+#modal{position:fixed;inset:0;display:grid;place-items:center;background:#173e492e;backdrop-filter:blur(4px)}
+.card{background:#fffcf4f7;border:2px solid white;border-radius:30px;padding:23px;box-shadow:0 14px 50px #16484e38;max-height:95dvh;overflow:auto;touch-action:pan-y}
+h2{font-size:23px;margin:0 0 10px}.stat{font-size:48px;line-height:1.18;font-weight:900;color:#156c6b}
+#details{margin:6px 0 20px}.secondary{padding:10px 15px;background:transparent;display:inline-block;margin-top:9px;font-size:15px}
+#failure{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#f7f6f0}
+@media(max-height:580px){main{padding-block:15px}h1{font-size:32px}.primary{min-height:45px}#buttons p{margin-top:7px}.card{padding:16px}.stat{font-size:38px}}
+@media(orientation:landscape) and (max-height:600px){main{align-items:flex-start;justify-content:center;gap:8px;background:linear-gradient(90deg,#f7fcffed,transparent 48%)}#mast,#buttons{width:34vw}#buttons p{font-size:13px}#tag{font-size:12px}}
+#intro{background:#f7f6f0;isolation:isolate}
+#cover{position:absolute;inset:0;width:100%;height:calc(100% - 85px);object-fit:cover;object-position:center 68%;mask-image:linear-gradient(#000 84%,transparent);z-index:-1}
+@media(min-aspect-ratio:2/3){#cover{object-fit:contain;object-position:50% 80%}}
+@media(orientation:landscape){#cover{width:57%;height:100%;left:auto;right:0;object-fit:contain}main{align-items:flex-start;justify-content:center;gap:20px}#mast,#buttons{width:39vw}}
+@media(min-height:720px) and (orientation:portrait){#intro{padding-top:max(26px,env(safe-area-inset-top))}#intro h1{font-size:min(5.6vh,12vw)}}
+</style>
+</head>
+<body>
+<div id="world"></div>
+<main id="intro">
+ <img id="cover" alt="" fetchpriority="high" src="../art/station-cover.webp?v=17.2.0"><div id="mast"><span id="tag">清风东站 · 橡皮人版</span><h1>这一巴掌，<br>为了空气。</h1></div>
+ <div id="buttons"><button id="start" class="primary" disabled>正在准备站台…</button><p><a href="./studio.html" style="color:#185a56;text-decoration:none">查看角色与动作　↗</a></p></div>
+</main>
+<div id="progress" hidden></div>
+<div id="hud" hidden><b id="hits">0</b><small id="total"></small><span id="power" aria-label="大手掌" hidden>✋</span></div>
+<div id="tools">
+ <button id="sound" aria-label="静音">♫</button>
+ <button id="pause" hidden aria-label="暂停">Ⅱ</button>
+</div>
+<div id="modal" hidden>
+ <section class="card">
+  <h2 id="heading"></h2>
+  <div id="stats"><div id="score" class="stat"></div><div id="details"></div></div>
+  <button id="resume" class="primary">继续</button>
+  <button id="retry" class="secondary">再来一次</button>
+  <a class="secondary" href="../">返回主线</a>
+ </section>
+</div>
+<div id="failure" hidden><div class="card">站台加载未完成<br><button class="secondary" onclick="location.reload()">重新加载</button> <a class="secondary" href="../">返回主线</a></div></div>
+<script type="module">
+ import('./play.js?v=19.1.0').catch(error=>{
+  console.error(error);
+  document.getElementById('failure').hidden=false;
+ });
+</script>
+</body></html>

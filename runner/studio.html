@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>清风东站 · 橡皮人试装间</title>
+<style>
+*{box-sizing:border-box}body{background:#faf5eb;color:#184e51;font:600 15px system-ui,sans-serif;margin:0;text-align:center;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}nav,header{position:fixed;width:100%;z-index:1}header{top:max(18px,env(safe-area-inset-top));pointer-events:none}header span{font-weight:400;font-size:13px}nav{bottom:max(16px,env(safe-area-inset-bottom))}
+button,a{display:inline-block;background:#fff;color:inherit;font:inherit;border:none;padding:10px 14px;border-radius:24px;cursor:pointer;margin:3px;text-decoration:none}button[aria-pressed=true],a{color:white;background:#206764}a{margin-top:10px;padding:12px 38px} @media(max-height:510px){header{left:0;width:135px}nav{display:flex;flex-direction:column;right:6px;top:8px;width:102px;overflow:auto}a,button{padding:6px}}
+</style>
+<canvas></canvas>
+<header>清风东站　/　主角试装间<br><span>左右拖动旋转 · 双击切换正背面</span></header>
+<nav><div><button>站立</button><button>跑动</button><button>左掌</button><button>右掌</button><button>跳跃</button></div><div><button id="spin">转身</button><button id="freeze">播放动作</button></div><a href="./">试玩 15 秒　→</a></nav>
+<script type="module" src="./studio.js?v=19.1.0"></script></html>
