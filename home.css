@@ -1,91 +1,116 @@
-#home {
- justify-content:flex-start;
- gap:0;
- padding-bottom:max(14px,env(safe-area-inset-bottom));
+body:not(.playing) {
+ --art:url('./art/station-cover-sprint.webp?v=20.4.2');
+ --safe:max(12px,env(safe-area-inset-bottom));
+ --stone:#ffe5cc;
+ background:var(--stone);
+ isolation:isolate;
 }
-
-#home .boarding {
- width:min(100%,350px);
- gap:6px;
- margin-top:auto;
- padding:0;
+body:not(.playing)::before {
+ content:'';position:fixed;inset:-25px;z-index:-1;
+ background:var(--art) center 60%/cover;
+ filter:blur(22px); opacity:.82;pointer-events:none;
 }
-
-#home .home-mode {
- display:grid;
- place-items:center;
- box-sizing:border-box;
- width:100%;
- min-height:44px;
- padding:6px 12px;
- order:0;
- border:1px solid #28626b;
- border-radius:17px;
- font-size:19px;
- font-weight:850;
- line-height:1.2;
- text-align:center;
- text-decoration:none;
- box-shadow:var(--teal-shadow);
+body:not(.playing) #station-cover{
+ display:block;position:fixed;top:0;left:50%;width:min(100vw,62svh);height:auto;max-height:none;transform:translateX(-50%);
+ object-fit:contain;object-position:center top;mask-image:linear-gradient(black 79%, transparent 99%); 
 }
-
-#home #challenge-entry {
- color:#285a64;
- background:#f3d47d;
- border-color:#b7944e;
+body:not(.playing) #vignette{background:linear-gradient(transparent 63%,#ffe3c507 73%,#ffe4c8c9 90%,#fff0d7 100%)}
+body:not(.playing) #home .hero-copy{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+body:not(.playing) #home{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 0 max(var(--safe),3.2svh);overflow:visible;pointer-events:auto}
+#home .boarding{--bh:clamp(47px,7.2svh,65px);width:min(80vw,366px);gap:clamp(10px,1.8svh,17px);margin:0;padding:0;max-height:none;pointer-events:auto}
+#home #start,#home #challenge-entry{
+ --tone:#009385;--bright:#51ecce;--midtone:#12c6ae;--edge:#036968;
+ position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;
+ order:0;box-sizing:border-box;line-height:1;width:100%;height:var(--bh);
+ padding:0 8px 2px; min-height:0;
+ border:3px solid #fffdf3;border-radius:200px;
+ background:linear-gradient(177deg,var(--bright),var(--midtone) 48%,var(--tone));
+ color:#fffdf0; font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:clamp(21px,3.05svh,28px);font-weight:900;
+ letter-spacing:.02em;text-indent:.02em;
+ -webkit-text-stroke:.52px currentColor;
+ text-shadow:0 2px 0 var(--edge),0 3px 4px #37454540;
+ box-shadow:inset 0 2px 2px #ffffffb0,inset 0 -4px 1px var(--tone),0 4px 0 var(--edge),0 7px 2px #a86b4238,0 11px 15px #9d613c2e;
+ transition:transform .12s ease;cursor:pointer
 }
-
-#home #challenge-entry:hover {background:#ffe199}
-#home .home-mode:focus-visible {outline:3px solid #1d5363;outline-offset:2px}
-#home .home-mode:active {transform:translateY(1px)}
-
-.home-actions {gap:8px}
-.home-actions a,.home-actions button {flex:1;min-width:0;min-height:39px}
-
-.home-status {
- display:flex;
- flex-wrap:wrap;
- align-items:center;
- justify-content:space-between;
- gap:4px 10px;
- padding-inline:4px;
+#home #challenge-entry{--bright:#ffe979;--midtone:#ffc436;--tone:#f2981a;--edge:#be6315;color:#66360e;text-decoration:none;text-shadow:0 1px 0 #fff6be,0 2px 3px #a5581020;}
+#home .home-mode::after{
+ position:absolute;z-index:-1;inset:2px 9px 53%;content:"";border-radius:40px 40px 80% 80% / 38px 38px 15px 15px;background:linear-gradient(#ffffff4d,#fff1);pointer-events:none
 }
-
-#home #career-entry {min-height:34px;padding:4px 10px}
-#home #reward-progress-home,#home #bonus-home:not(.hidden) {
- margin:0;
- border:0;
- padding:3px 2px;
- background:none;
- border-radius:0;
- box-shadow:none;
- font-size:13px;
- line-height:1.2;
+#home .home-mode::before{content:"";position:absolute;left:6%;top:11%;width:8%;height:9%;border-radius:100%;background:#ffffffe0;transform:rotate(-13deg)}
+#home #start:active,#home #challenge-entry:active{transform:translateY(3px) scale(.98)}
+#home .home-actions{display:flex;gap:14px;order:2;align-items:center;margin:3px 0 0;width:100%}
+#home .home-actions button,#home .home-actions a,body:not(.playing) #sound {
+ border:2px solid #fffdf6;
+ background:linear-gradient(#fffef6 12%,#fff4d9);
+ box-shadow:0 3px 0 #c99461,0 5px 6px #945b3233,inset 0 -2px 2px #f5d9ae;
+ color:#166660;border-radius:24px;place-items:center;padding:4px;
+ font-size:clamp(15px,2.1svh,19px);font-weight:850;
+ min-width:0;min-height:0;height:clamp(36px,5.2svh,48px);-webkit-text-stroke:.25px currentColor
 }
-
-#home #bonus-home:not(.hidden) {
- display:inline-flex;
- align-items:center;
- min-height:32px;
- text-decoration:underline;
- text-underline-offset:3px;
+body:not(.playing) #masthead{top:max(8px,calc(env(safe-area-inset-top) + 2px));right:max(10px,calc(env(safe-area-inset-right) + 8px));left:auto;padding:0;pointer-events:none}
+#sound .home-speaker{display:none}
+body:not(.playing) #sound{
+ width:44px;height:44px;display:grid;place-items:center;padding:0;pointer-events:auto;border-radius:50%;
 }
-
-#home .glove-option {
- padding:4px 9px;
- min-height:30px;
- font-size:12px;
- background:#f7f6f0;
- border:1px solid var(--teal-edge);
+body:not(.playing) #sound .home-speaker{display:block;width:25px;height:25px}
+body:not(.playing) #sound .game-sound-note,body:not(.playing) #sound.muted::after{display:none}
+#sound .speaker-slash,#sound.muted .speaker-waves{display:none}
+#sound.muted .speaker-slash{display:block}
+#home .home-actions button,#home .home-actions a{flex:1}
+#home .home-mode:focus-visible,body:not(.playing) #sound:focus-visible{outline:3px solid #1d5363;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){
+ #home #start,#home #challenge-entry{transition:none}
 }
-#home .glove-option input {margin-block:0}
-
-@media (orientation:landscape) {
- #home {
-  flex-direction:row;
-  justify-content:space-between;
-  align-items:center;
-  padding-inline:clamp(16px,5vw,90px);
+#home .home-status {display:flex;order:4;width:100%;box-sizing:border-box;align-items:center;justify-content:space-evenly;gap:1px 5px;margin:-2px 0 0;padding:0;flex-wrap:wrap}
+#home #career-entry,#home #reward-progress-home,#home #bonus-home:not(.hidden) {
+ background:none;border:none;box-shadow:none;font-size:clamp(13px,1.8svh,16px);font-weight:750;min-height:29px;
+ color:#684429;padding:0 3px;text-shadow:0 1px 0 #fff;line-height:1.2;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;text-decoration:none
+}
+#home #reward-progress-home:before,#home #bonus-home:before {content:"🎁";font-size:1.25em}
+#home #career-total{font-size:1.13em;font-weight:900;color:#096c69}
+#home #glove-option{border:0;border-radius:30px;background:#fff9e1ab; order:3;margin:0;padding:3px 0;min-height:0;align-self:center;width:100%;text-align:center;display:flex;align-items:center;justify-content:center;gap:4px}
+#home .hidden,#home #reward-progress-home.hidden{display:none!important}
+@media(max-aspect-ratio:49/100) {
+ body:not(.playing) #station-cover{top:0; width:103vw}
+}
+@media(max-height:740px),(min-aspect-ratio:51/100) {
+ #home .boarding{--bh:clamp(42px,7.2svh,58px);gap:clamp(8px,1.5svh,13px);width:min(84vw,346px)}
+ body:not(.playing) #home{padding-bottom:max(9px,env(safe-area-inset-bottom))}
+ #home .home-actions a,#home .home-actions button{height:clamp(32px,5.4svh,40px)}
+ #home #start,#home #challenge-entry{font-size:clamp(19px,3.2svh,24px);border-width:2px}
+ #home #career-entry,#home #reward-progress-home,#home #bonus-home:not(.hidden){min-height:22px;font-size:13px}
+ #home .home-actions{gap:10px}
+}
+@media(min-aspect-ratio:59/100){
+ body:not(.playing) #station-cover {width:min(100vw,52svh);mask-image:linear-gradient(to right,transparent,#000 4% 96%, transparent),linear-gradient(#000 78%,transparent 96%);mask-composite:intersect}
+ body:has(#glove-option:not(.hidden)):not(.playing) #station-cover{width:48svh}
+}
+@media(orientation:landscape){
+ body:not(.playing) #home{justify-content:center;align-items:flex-end;padding-right:7vw}
+ body:not(.playing) #station-cover,body:has(#glove-option:not(.hidden)):not(.playing) #station-cover{left:26%;width:min(49vw,65svh)}
+ body:not(.playing) #vignette{background:linear-gradient(90deg,transparent 45%,#ffedd6ba 63%)}
+ #home .boarding{width:min(38vw,369px);gap:clamp(9px,2.5svh,20px)}
+}
+#home .home-actions button,#home .home-actions a{display:flex;justify-content:center;align-items:center;gap:.52em}
+#home .home-actions svg{width:1.42em;height:1.42em;filter:drop-shadow(0 1px .4px #074b4950)}
+#home #glove-option{color:#794516;font-weight:650}
+#home #glove-stock{color:#09786f}
+#home #use-glove{appearance:none;box-sizing:border-box;width:17px;height:17px;margin:0 2px 0 0;background:#fffdf5;border:2px solid #159488;border-radius:6px}
+#home #use-glove:checked{background:#159488}
+#home #use-glove:checked::after{content:'';display:block;width:8px;height:4px;border:solid white;border-width:0 0 2px 2px;margin:2px 1px;transform:rotate(-45deg)}
+@media(max-width:350px){#home .home-status{gap:0}#home #career-entry,#home #reward-progress-home,#home #bonus-home:not(.hidden){padding-inline:1px;gap:2px}}
+@media (max-aspect-ratio:59/100) {
+ body:not(.playing) {
+  --cover-safe:max(0px,calc(env(safe-area-inset-top,0px) - 10px));
+  --blend-height:clamp(0px, var(--cover-safe), 17px);
  }
- #home .boarding {width:min(42%,350px);margin-top:0;margin-left:auto}
+ body:not(.playing)::after {
+  content:'';position:fixed;z-index:-1;pointer-events:none;
+  top:-3px;left:-1.5vw;width:103vw;height:calc(var(--cover-safe) + var(--blend-height) + 3px);
+  background:var(--art) center top/100% 1100vw no-repeat;filter:blur(1.6px)
+ }
+ body:not(.playing) #station-cover {
+  top:var(--cover-safe);
+  mask-image:linear-gradient(transparent 0px,#000 var(--blend-height),#000 79%,transparent 99%);
+ }
 }
