@@ -1,0 +1,29 @@
+#career-entry{align-self:center;display:inline-flex;gap:.45em;align-items:center;min-height:36px;padding:5px 12px;
+ color:#285a64;background:#f7f6f0ee;border:1px solid #d0dde0;border-radius:20px;
+ text-decoration:none;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+#career-entry:hover,#career-entry:focus-visible{background:#e3eeee}
+.modal .career-increase{margin:4px auto 8px;font-size:13px;font-weight:750;line-height:1.35;color:#2c686f}
+.career-page{margin:0;min-height:100dvh;background:#f7f6f0;color:#354b55;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.career-page *{box-sizing:border-box}
+.career-page main{width:min(100%,464px);margin:auto;padding:max(18px,env(safe-area-inset-top)) 17px max(18px,env(safe-area-inset-bottom))}
+.career-page header a{display:inline-flex;align-items:center;min-height:38px;color:#326d73;text-decoration:none;font-size:14px;font-weight:750}
+.career-page h1{margin:1px 0 15px;font-size:clamp(30px,8vw,42px);letter-spacing:-.035em;color:#285a64}
+.career-summary,.career-records{padding:16px;border:1px solid #ccdadd;border-radius:20px;background:#fffef9}
+.career-label{font-weight:700;font-size:13px;color:#4d6b74}
+.career-summary h2{margin:5px 0 9px;color:#285a64;font-size:clamp(23px,7vw,32px);overflow-wrap:anywhere}
+.career-summary progress{display:block;appearance:none;width:100%;height:7px;border:none;border-radius:7px;overflow:hidden;background:#dde9ec;color:#326d73}
+.career-summary progress::-webkit-progress-bar{background:#dde9ec}
+.career-summary progress::-webkit-progress-value{background:#326d73;border-radius:8px}
+.career-summary progress::-moz-progress-bar{background:#326d73;border-radius:8px}
+#next-title{font-size:13px;line-height:1.4;margin:7px 0 13px}
+.career-page dl,.career-page dd{margin:0}
+.career-counts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.career-counts>div{padding:10px;background:#e8eff0;border-radius:12px;min-width:0}
+.career-counts dt{font-size:12px;font-weight:700}
+.career-counts dd{font-size:clamp(18px,6vw,28px);font-weight:850;color:#285a64;overflow-wrap:anywhere}
+.career-records{margin-top:10px;padding-block:4px}
+.career-records dl>div{display:flex;justify-content:space-between;gap:9px;padding:9px 0;font-size:14px}
+.career-records dl>div+div{border-top:1px solid #e9eeee}
+.career-records dd{font-weight:850;text-align:right;color:#285a64}
+.career-note{margin:12px 1px 0;font-size:12px;line-height:1.55;color:#546b73}
+.career-page a:focus-visible{outline:2px solid #326d73;outline-offset:4px}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f6f0">
+<title>个人战绩 · 这一巴掌，为了空气</title>
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./career.css?v=20.2.0">
+</head>
+<body class="career-page">
+<main>
+ <header><a id="back" href="./?v=20.2.0">‹ 返回首页</a><h1>个人战绩</h1></header>
+ <section class="career-summary" aria-labelledby="title">
+  <span class="career-label">当前称号</span>
+  <h2 id="title"></h2>
+  <progress id="title-progress" aria-label="称号进度" max="100" value="0"></progress>
+  <p id="next-title"></p>
+  <dl class="career-counts"><div><dt>累计掌数</dt><dd id="palms">0</dd></div><div><dt>累计清除烟源</dt><dd id="sources">0</dd></div></dl>
+ </section>
+ <section class="career-records" aria-label="历史战绩">
+  <dl>
+   <div><dt>主线星数</dt><dd id="stars">0 / 60</dd></div>
+   <div><dt>极限挑战最高分</dt><dd id="best-score">—</dd></div>
+   <div><dt>极限挑战最远距离</dt><dd id="best-distance">—</dd></div>
+  </dl>
+ </section>
+ <p class="career-note">掌数和烟源从本版本开始累计。主线星数与个人最佳沿用原有纪录。</p>
+</main>
+<script type="module" src="./career-page.js?v=20.2.0"></script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import {CareerCounter,careerNumber,compactCareer,readCareer} from './career.js?v=20.2.0';
 import {dressRunner} from './runner/model.js?v=20.0.0';
 import {improveStation,Interchange,tunnelBlend} from './interchange.js?v=20.1.0';
 import {ENDLESS,EndlessRun,endlessSection} from './endless.js?v=20.1.0';
@@ -50,6 +51,29 @@ let short=devMode&&query.get('segment')==='short',variant=devMode&&query.get('me
 function freshSeed(){return crypto.getRandomValues(new Uint32Array(1))[0];}
 const requestedSeed=query.has('seed')?normalizeSeed(query.get('seed')):null;
 const testChapter=devMode;
+const career=new CareerCounter(testChapter);
+const careerEntry=$('#career-entry');
+if(testChapter)careerEntry.href='./career.html?v=20.2.0&test=1';
+function refreshCareerEntry(){
+ $('#career-total').textContent=careerNumber(readCareer(testChapter).palms);
+}
+function displayRunCareer(){
+ const panel=$(endlessRun?'#challenge-career-increase':'#career-increase');
+ const palms=career.round.palms;
+ const saved=career.flush(true);
+ show('#'+panel.id,palms>0);
+ panel.textContent=palms?(saved?'本局 +'+careerNumber(palms)+' 掌':'掌数暂未保存'):'';
+ if(!palms||!saved||short)return;
+ const stamp=runId;
+ void compactCareer(testChapter,()=>round.state==='result'&&stamp===runId).then(title=>{
+  if(title&&round.state==='result'&&stamp===runId)panel.textContent='解锁称号「'+title.name+'」';
+ });
+}
+window.addEventListener('pagehide',()=>career.flush(true));
+window.addEventListener('storage',refreshCareerEntry);
+document.addEventListener('freeze',()=>career.flush(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)career.flush(true);});
+
 const levelButtons=['#choose-one','#choose-two','#choose-three','#choose-four','#choose-five','#choose-six','#choose-seven','#choose-eight','#choose-nine','#choose-ten'].map($).concat([...document.querySelectorAll('[data-upper-level]')]);
 let chapter=readChapter(testChapter);
 const requestedLevel=Number(query.get('level'));
@@ -448,6 +472,7 @@ function selectLevel(selected){
  home();
 }
 function play(gloves){
+ career.start();
  runId=Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
  if(endlessMode){seed=showcase?ENDLESS.showcaseSeed:freshSeed();endlessRun=new EndlessRun();}else updateUrl();
  reset(gloves);round.state='playing';uiState();updateHUD();
@@ -472,8 +497,8 @@ function start(){
   starting=false;$('#start').disabled=false;
  });
 }
-function home(){if(endlessRun){location.href='./';return;}reset();round.state='home';updateLevelUI();uiState();world.camera.fov=innerWidth<innerHeight?65:53;world.camera.position.set(.82,2.46,10.1);world.camera.lookAt(0,1.36,3.9);world.camera.updateProjectionMatrix();}
-function pause(){if(!['playing','ending'].includes(round.state))return;fromPause=round.state;round.state='paused';stopActionAudio();resetInput();uiState();}
+function home(){career.flush(true);refreshCareerEntry();if(endlessRun){location.href='./';return;}reset();round.state='home';updateLevelUI();uiState();world.camera.fov=innerWidth<innerHeight?65:53;world.camera.position.set(.82,2.46,10.1);world.camera.lookAt(0,1.36,3.9);world.camera.updateProjectionMatrix();}
+function pause(){if(!['playing','ending'].includes(round.state))return;career.flush(true);fromPause=round.state;round.state='paused';stopActionAudio();resetInput();uiState();}
 function resume(){if(round.state!=='paused')return;round.state=fromPause;last=performance.now();uiState();}
 function finish(){
  if(round.state!=='playing')return;
@@ -531,7 +556,7 @@ function setResultActions(won,canContinue=won){
  show('#defer-reward',Boolean(reward&&canContinue&&level<LAST_STAGE));
 }
 function challengeResult(){
- round.state='result';resetInput();stopActionAudio();uiState();
+ round.state='result';resetInput();stopActionAudio();uiState();displayRunCareer();
  const run=challengeMetrics();
  $('#challenge-final-score').textContent=run.score.toLocaleString('zh-CN');
  $('#challenge-final-run').textContent='清除 '+run.hits+' 个烟源 · '+run.distance+' 米';
@@ -554,7 +579,7 @@ function challengeResult(){
 }
 function failedChase(){
  if(endlessRun){challengeResult();return;}
- round.state='result';resetInput();stopActionAudio();world.hero.setGloves(false);world.hero.setTemporaryPalm();uiState();
+ round.state='result';resetInput();stopActionAudio();world.hero.setGloves(false);world.hero.setTemporaryPalm();uiState();displayRunCareer();
  show('#next-level',false);show('#bonus-result',false);
  $('#star-heading').textContent='未通关';
  $('#final-stars').textContent='☆☆☆';
@@ -567,7 +592,7 @@ function failedChase(){
 
 function result(){
  world.hero.setGloves(false);world.hero.setTemporaryPalm();
- round.state='result';uiState();
+ round.state='result';uiState();displayRunCareer();
  const won=level===1||scoredResult?.stars>0;
  show('#next-level',false);
  $('#again').classList.remove('primary');
@@ -708,6 +733,7 @@ function landHit(source,side,attack,contact,palms,fromAir=false){
   if(counter&&first){source.counted=true;round.hits++;}
   endlessRun.hit(round.elapsed,counter,first);
  }
+ if(!short)career.record(source);
  firstHit??=round.elapsed;
  if(level>1){
   combo=round.elapsed-lastComboHit<=.34?combo+1:1;
@@ -1291,7 +1317,7 @@ $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',te
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
 for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);
 function smokingSnapshot(s){const p=s.actor.smokePoints(),a=s.actor.cigarette.localToWorld(new T.Vector3(.07,-.13,.045)).project(world.camera),b=s.actor.cigarette.localToWorld(new T.Vector3(.42,-.13,.045)).project(world.camera);return{id:s.id,depth:player.z-s.z,phase:p.phase,exhaling:p.exhaling,tip:p.tip.toArray(),mouth:p.mouth.toArray(),cigarettePixels:Math.hypot((a.x-b.x)*innerWidth/2,(a.y-b.y)*innerHeight/2),smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).map(p=>p.type)};}
-window.airGame={snapshot:()=>({challenge:endlessRun?{...challengeMetrics(),credits:endlessRun.credits,chain:endlessRun.chain,sections:challengeSections.length,bays:world.streamBays?.length,belts:layout.belts,tunnels:layout.tunnels,jets:layout.jets,belt:activeBelt?.id??null,flight:flying(),usedJets:[...usedJets]}:null,chase:chase?.snapshot()??null,actualSpeed,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:'20.1.0',state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,lifts:layout.lifts??[],palmsOnRoute:layout.palms??[],lift:liftRun?.item.id??null,liftSeconds,palmClock,palmScale,palmLeft:Math.max(0,palmUntil-palmClock),
+window.airGame={snapshot:()=>({challenge:endlessRun?{...challengeMetrics(),credits:endlessRun.credits,chain:endlessRun.chain,sections:challengeSections.length,bays:world.streamBays?.length,belts:layout.belts,tunnels:layout.tunnels,jets:layout.jets,belt:activeBelt?.id??null,flight:flying(),usedJets:[...usedJets]}:null,chase:chase?.snapshot()??null,actualSpeed,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:'20.2.0',state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,lifts:layout.lifts??[],palmsOnRoute:layout.palms??[],lift:liftRun?.item.id??null,liftSeconds,palmClock,palmScale,palmLeft:Math.max(0,palmUntil-palmClock),
  endingPose:{hero:world.hero.root.position.toArray(),yaw:world.hero.root.rotation.y,camera:world.camera.position.toArray(),
   cameraRotation:world.camera.quaternion.toArray(),
   domeY:dome.dome.position.y,jar:dome.dome.id,jarScale:dome.dome.scale.x,jarPosition:dome.dome.position.toArray(),
@@ -1341,5 +1367,5 @@ if(query.get('auditEnding')==='1'){
  };
 }
 addEventListener('storage',event=>{if(event.key===(testChapter?TEST_CHAPTER_KEY:CHAPTER_KEY)&&round.state==='home')updateLevelUI();});
-addEventListener('pageshow',event=>{if(event.persisted&&round.state==='home')updateLevelUI();});
+addEventListener('pageshow',event=>{refreshCareerEntry();if(event.persisted&&round.state==='home')updateLevelUI();});
 home();$('#start').disabled=false;show('#loading-note',false);requestAnimationFrame(frame);
