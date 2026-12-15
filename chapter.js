@@ -5,7 +5,7 @@ import {segmentedFinale} from './finale-patterns.js?v=17.0.0';
 import {TUNING, LEVEL, rng} from './pace-config.js?v=17.0.0';
 import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=17.0.0';
 import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS} from './level-two.js?v=17.0.0';
-import {TRANSFER_CHAPTER,transferCourse} from './transfer-chapter.js?v=20.4.0';
+import {TRANSFER_CHAPTER,transferCourse} from './transfer-chapter.js?v=20.4.3';
 import {TRANSFER_FIRST_STAGE,firstStageGates} from './stage-config.js?v=20.4.0';
 
 export const CHAPTER = Object.freeze({

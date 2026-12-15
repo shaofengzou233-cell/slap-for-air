@@ -1,9 +1,9 @@
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
 
 export const TRANSFER_CHAPTER=Object.freeze({
- 21:{name:'第二十一关',title:'换乘加速',hint:'离开步道，切进候车队',description:'地下换乘通道，两侧有不同的击打路线。',ratios:[.40,.63,.81]},
- 22:{name:'第二十二关',title:'柱子后面有人',hint:'看柱侧烟雾，提前选路',description:'绕过承重柱，在大厅接住两侧人群。',ratios:[.39,.62,.80]},
- 23:{name:'第二十三关',title:'赶车的人',hint:'借速度追上快队',description:'烟民也在赶车，抓住超车机会。',ratios:[.40,.62,.79],comboBoost:true},
+ 21:{name:'第二十一关',title:'换乘加速',hint:'离开步道，切进候车队',description:'地下换乘通道，两侧有不同的击打路线。',ratios:[.40,.63,.81],pace:{base:15.5,belt:22.5}},
+ 22:{name:'第二十二关',title:'柱子后面有人',hint:'看柱侧烟雾，提前选路',description:'绕过承重柱，在大厅接住两侧人群。',ratios:[.39,.62,.80],pace:{base:14}},
+ 23:{name:'第二十三关',title:'赶车的人',hint:'借速度追上快队',description:'烟民也在赶车，抓住超车机会。',ratios:[.40,.62,.79],pace:{base:15.5,belt:22.5},comboBoost:true},
 });
 
 const ROUTES={
@@ -75,8 +75,9 @@ export function transferCourse(level,seed,fragment=null){
  const route=ROUTES[level];
  const selected=fragment?route.filter(piece=>piece.key===fragment):route;
  if(!selected.length)return transferCourse(level,seed);
+ const pace=TRANSFER_CHAPTER[level].pace;
  const layout={id:'transfer-'+level,seed,number:(seed%3)+1,targets:[],obstacles:[],courseObstacles:[],
-  belts:[],tunnels:[],jets:[],dashes:[],lifts:[],palms:[],halls:[],fragments:[],length:0,jump:false};
+  belts:[],tunnels:[],jets:[],dashes:[],lifts:[],palms:[],halls:[],fragments:[],length:0,jump:false,pace};
  const routeSide=rng(seed^Math.imul(level,0x4f1bbcdc))()<.5?-1:1;
  for(const piece of selected){
   const index=route.indexOf(piece),base=layout.length,tag='l'+level+'-'+piece.key;
@@ -101,7 +102,7 @@ export function transferCourse(level,seed,fragment=null){
   }
   for(const [i,[from,to,x]] of (piece.belt??[]).entries()){
    const delay=variation(random,.76),end=variation(random,1.25);
-   layout.belts.push({id:tag+'-belt-'+i,from:base+from+delay,to:base+to+end,x:lane(x),half:1.13});
+   layout.belts.push({id:tag+'-belt-'+i,from:base+from+delay,to:base+to+end,x:lane(x),half:1.13,speed:pace.belt-pace.base});
   }
   if(piece.tunnel){
    const [from,to]=piece.tunnel;
@@ -112,20 +113,22 @@ export function transferCourse(level,seed,fragment=null){
     kind:'column',halfX:.65,halfZ:.70,corner:.10,height:4.0});
   }
   for(const [offset,x,direction] of piece.emerge??[]){
-   const at=(base+offset)/TUNING.speed,side=sign*direction;
+   const at=(base+offset)/pace.base,side=sign*direction;
    add(offset,lane(x)+side*.74,{walk:{kind:'linear',dx:side*(1.75+random()*.64),dz:0,
     start:at-.70-variation(random,.18),end:at+.30}});
   }
   for(const [meet,x,speed,turn=0,gap=0] of piece.runners??[]){
-   const speedNow=speed+variation(random,.24);
+   const fast=gap>0;
+   const speedNow=speed+(fast?3.3:0)+variation(random,.24);
    const at=base+meet+variation(random,.36);
-   const lead=gap?0:1.75+random()*.72;
-   const start=Math.max(.25,at/TUNING.speed-lead);
-   let d=at-speedNow*lead+gap;
-   if(!gap)d=Math.max(base+1,d);
+   const lead=fast?0:1.75+random()*.72;
+   const firstPack=meet<40;
+   const release=fast?base+(firstPack?6:60):null;
+   const start=fast?null:Math.max(.25,at/pace.base-lead);
+   const d=fast?release+gap*(firstPack?.68:.50):Math.max(base+1,at-speedNow*lead);
    const until=base+piece.length-(piece.lastTrain?2:2.4);
-   add(d-base,lane(x)+variation(random,.17),{commuter:true,fast:Boolean(gap),walk:{
-    kind:'runner',start,speed:speedNow,turn:turn*sign,exit:until,gateOffset:gap?sign*.50:0,
+   add(d-base,lane(x)+variation(random,.17),{commuter:true,fast,walk:{
+    kind:'runner',start,release,speed:speedNow,turn:turn*sign,exit:until,gateOffset:fast?sign*.50:0,
    }});
   }
   if(piece.hall)layout.halls.push({id:tag,from:base,to:base+piece.length});
@@ -150,7 +153,8 @@ export function transferCourse(level,seed,fragment=null){
 
 export function commuterPosition(target,time){
  const {walk}=target,origin=target.baseZ??target.z;
- const age=Math.max(0,time-walk.start);
+ const start=walk.release==null?walk.start:target.releasedAt??Infinity;
+ const age=Math.max(0,time-start);
  const travel=Math.min(age*walk.speed,origin-zAt(walk.exit)+3.9);
  const phase=(age-.42)/1.23;
  const t=onCourse(phase,0,1);

@@ -99,10 +99,12 @@ export class Chase {
    glint.rotation.x=-Math.PI/2;glint.position.set(water.x,.063,water.z);root.add(glint);
    this.surfaceMeshes.push(glint);
   }
-  const waterSign=new T.Group();root.add(waterSign);
-  box(waterSign,water.x+Math.sign(water.x)*4.15,.53,water.z+1.83,.63,1.06,.39,'#b8c9cc');
-  this.world.sign(waterSign,'小心地滑','水渍',.61,.51,water.x+Math.sign(water.x)*4.15,.66,water.z+2.035,'#d1e6e5','#3e5557',148);
-  this.waterSign=waterSign;this.waterOrigin={x:water.x,z:water.z};
+  if(!this.endless){
+   const waterSign=new T.Group();root.add(waterSign);
+   box(waterSign,water.x+Math.sign(water.x)*4.15,.53,water.z+1.83,.63,1.06,.39,'#b8c9cc');
+   this.world.sign(waterSign,'小心地滑','水渍',.61,.51,water.x+Math.sign(water.x)*4.15,.66,water.z+2.035,'#d1e6e5','#3e5557',148);
+   this.waterSign=waterSign;this.waterOrigin={x:water.x,z:water.z};
+  }
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
   const ctx=canvas.getContext('2d');
   ctx.beginPath();ctx.arc(64,60,49,0,Math.PI*2);ctx.fillStyle='#e4704d';ctx.fill();
@@ -132,7 +134,7 @@ export class Chase {
  }
  placeWater(point){
   const x=point?.x??100,z=point?.z??100;
-  this.waterSign.position.set(x-this.waterOrigin.x,0,z-this.waterOrigin.z);
+  if(this.waterSign)this.waterSign.position.set(x-this.waterOrigin.x,0,z-this.waterOrigin.z);
   for(const mesh of this.surfaceMeshes)if(mesh!==this.splashRing){mesh.position.x=x;mesh.position.z=z;}
   Object.assign(this.water,{x,z});
   this.puddles.clear();

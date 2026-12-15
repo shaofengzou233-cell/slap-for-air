@@ -359,7 +359,7 @@ export class Interchange{
   scene.fog.color.copy(this.fog);
   scene.fog.near=38;scene.fog.far=91;
  }
- update(t,player,flight,blend,used,belt,beltAt,takeoff){
+ update(t,player,flight,blend,used,belt,beltAt,takeoff,stride=null){
   const {scene}=this.world;
   for(const {panels,ceiling,signs,item} of this.tunnels.values()){
    const dist=TUNING.startZ-player.z;
@@ -401,10 +401,11 @@ export class Interchange{
   for(const [i,trail] of this.trails.entries()){
    trail.visible=Boolean(belt);
    if(!belt)continue;
-   const u=(t*9+i*.42)%1;
+   const u=((stride===null?t*9:stride/Math.PI*1.55)+i*.42)%1;
    const entry=1-smooth(t-beltAt,0,.32);
+   const boost=belt.speed===undefined?1:belt.speed/ENDLESS.beltSpeed;
    trail.position.set(player.x+(i-.5)*.42,.073,player.z+.66+u*.71+entry*.24);
-   trail.scale.z=.96+.65*u+entry*1.03;
+   trail.scale.z=(.96+.65*u+entry*1.03)*boost;
    trail.material.opacity=(.76+.23*entry)*(1-u*.75);
   }
   if(flight){
@@ -424,14 +425,15 @@ export class Interchange{
    root.visible=depth(item.from)-player.z<70&&player.z-depth(item.to)<90;
    if(!root.visible)continue;
    let count=0;
-   for(let travel=.25+(t*ENDLESS.beltSpeed)%treadGap;travel<len-.26;travel+=treadGap){
+   const beltMotion=t*(item.speed??ENDLESS.beltSpeed);
+   for(let travel=.25+beltMotion%treadGap;travel<len-.26;travel+=treadGap){
     treadMatrix.makeScale(item.half*2-.26,1,1).setPosition(0,.207,-travel);
     treads.setMatrixAt(count++,treadMatrix);
    }
    treads.count=count;
    treads.instanceMatrix.needsUpdate=true;
    arrows.children.forEach((arrow,i)=>{
-    const travel=(t*ENDLESS.beltSpeed+i*1.8)%len;
+    const travel=(beltMotion+i*1.8)%len;
     arrow.position.z=-travel;arrow.visible=travel>.34&&travel<len-.32;
    });
   }
