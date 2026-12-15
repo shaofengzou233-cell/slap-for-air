@@ -1,5 +1,6 @@
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
 import {BOUNCE,springBox} from './bounce.js?v=20.5.0';
+import {SERVICE_GATE,serviceGate} from './warning-gate.js?v=20.5.1';
 
 export const ENDLESS={span:187.5,windowSeconds:30,qualifyingHits:3,chainSeconds:1.2,
  boostHits:4,boostSeconds:1.28,boostCooldown:6.1,boostSpeed:3.2,beltSpeed:5,groundLimit:28,
@@ -242,25 +243,23 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  }
  const water=phase===2||phase===4?point('water',96+extra(),side*2.7):
   point('water',73+extra(),-(Math.sign(belts.at(-1)?.x??side))*2.68);
- const warningRoll=rng(seed^Math.imul(index+19,0x696e6c));
- if(age>=72&&!flight&&phase!==4&&warningRoll()<.64){
-  const clear=at=>at<175&&Math.abs(base+at-water.d)>9&&
-   tunnels.every(t=>base+at>t.to+7||base+at<t.from-7)&&
-   courseObstacles.every(o=>Math.abs(base+at-o.d)>9);
-  const starts=[62,81,91,101,112,122,130,143].filter(clear);
-  const order=Math.floor(warningRoll()*starts.length);
-  for(let i=0;i<starts.length;i++){
-   const first=starts[(order+i)%starts.length];
-   const second=[25,30,35,39].map(gap=>first+gap).find(clear);
-   if(second===undefined)continue;
-   const side=warningRoll()<.5?1:-1;
-   for(const [n,at] of [first,second].entries()){
-    const closed=(n?-side:side);
-    courseObstacles.push({...point('service-gate-'+n,at,closed*2.65),kind:'gate',
-     halfX:3.25,halfZ:.18,corner:.07,height:1.62});
+ const gates=rng(seed^Math.imul(index+19,0x696e6c));
+ if(!flight&&phase!==4&&gates()<(age>=72?.65:.48)){
+  const buffer=challengePace(age)*.66;
+  const fits=(d,replace)=>Math.abs(d-water.d)>buffer+3&&
+   tunnels.every(t=>d>t.to+7||d+SERVICE_GATE.length<t.from-7)&&
+   belts.every(b=>d>b.to+8||d+SERVICE_GATE.length<b.from-8)&&
+   courseObstacles.every(o=>o===replace||Math.abs(d-o.d)>buffer+(o.kind==='cart'?6:1));
+  const candidates=[60,79,92,102,119,129,146,158].map(at=>base+at).filter(d=>fits(d));
+  let d=candidates[Math.floor(gates()*candidates.length)];
+  if(d===undefined&&age>=115){
+   const replace=courseObstacles.find(o=>o.id===id('case'));
+   if(replace&&fits(replace.d,replace)){
+    d=replace.d;
+    courseObstacles.splice(courseObstacles.indexOf(replace),1);
    }
-   break;
   }
+  if(d!==undefined)courseObstacles.push(serviceGate(id('service-gate'),d,gates()<.5?-1:1,TUNING.startZ));
  }
  // Spring boxes use their own seeded choice so other encounters keep their order.
  const springRandom=rng(seed^Math.imul(index+17,0x2b1371));
@@ -296,10 +295,19 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   add(18+roll()*3,-side*(1.94+roll()*.72),{patrol:true});
   add(151+roll()*5,side*(2.48+roll()*.79),{patrol:true});
  }
+ const gate=courseObstacles.find(item=>item.kind==='gate');
  for(const target of targets){
+  if(gate&&Math.abs(target.d-gate.d)<1.1){
+   if(target.walk){
+    const shift=target.d>gate.d?1.18:-1.18;
+    target.d+=shift;target.z-=shift;
+   }else if(target.x*gate.side> -1.05){
+    target.x=-gate.side*(1.15+Math.abs(target.x)*.56);
+   }
+  }
   if(target.walk)continue;
   for(const obstacle of courseObstacles){
-   if(obstacle.kind==="cart")continue;
+   if(obstacle.kind==="cart"||obstacle.kind==="gate")continue;
    if(Math.abs(target.d-obstacle.d)>obstacle.halfZ+.32||Math.abs(target.x-obstacle.x)>obstacle.halfX+.39)continue;
    const away=Math.sign(target.x-obstacle.x)||side;
    target.x=obstacle.x+away*(obstacle.halfX+.48);

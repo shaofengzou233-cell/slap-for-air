@@ -1,5 +1,6 @@
 import {T,box,mat,mergeColored} from './world.js?v=18.0.0';
 import {obstacleAt} from './second-chapter.js?v=17.0.0';
+import {gatePose,SERVICE_GATE} from './warning-gate.js?v=20.5.1';
 
 function columnBox({halfX:x,halfZ:z,corner:r},height,material){
  const shape=new T.Shape();
@@ -39,26 +40,27 @@ function springModel(root,obstacle){
  for(const spring of springs)spring.geometry.dispose();
 }
 
-function gateModel(root,obstacle){
- const side=Math.sign(obstacle.x),length=obstacle.halfX*2;
- const post=side*(obstacle.halfX-.19),tip=side*(-obstacle.halfX+.52);
- box(root,post,.89,0,.36,1.78,.50,'#3c414b');
- box(root,post,.095,0,.46,.19,.58,'#5c626d');
- box(root,0,1.13,0,length-.04,.84,.28,'#b92f34');
- const count=12,tile=(length-.08)/count;
+function gateModel(root){
+ const length=SERVICE_GATE.length;
+ box(root,0,.91,0,.41,1.82,.47,'#343e4a');
+ box(root,0,.11,0,.46,.22,.56,'#566674');
+ box(root,0,1.87,0,.38,.12,.36,'#5e2630');
+ const rail=new T.Group();
+ box(rail,length/2,1.10,0,length,.82,.27,'#a92c33');
+ const count=14,tile=(length-.09)/count;
  for(let i=0;i<count;i++){
-  const x=(i+.5-count/2)*tile;
-  box(root,x,1.13,0,tile,.70,.35,i%2?'#f8f4e9':'#f04c4b');
+  box(rail,.045+(i+.5)*tile,1.10,0,tile,.68,.35,i%2?'#f8f4e9':'#f04c4b');
  }
- for(const face of [-1,1]){
-  const z=face*.20;
-  box(root,tip,1.14,z,.81,.77,.11,'#591b26');
+ for(const side of [-1,1]){
+  const tip=length-.42,z=side*.195;
+  box(rail,tip,1.105,z,.78,.74,.105,'#611f2b');
   for(const turn of [-1,1]){
-   const cross=box(root,tip,1.14,z+face*.063,.61,.13,.023,'#fff3e3');
+   const cross=box(rail,tip,1.105,z+side*.055,.58,.12,.014,'#fff3e3');
    cross.rotation.z=turn*Math.PI/4;
   }
  }
- box(root,post,1.78,0,.36,.10,.36,'#541e2a');
+ mergeColored(rail);
+ return rail;
 }
 
 export function setCourseObjects(world,obstacles=[]){
@@ -66,17 +68,17 @@ export function setCourseObjects(world,obstacles=[]){
   item.root.removeFromParent();
   item.root.traverse(node=>{if(node.isMesh)node.geometry.dispose();});
   item.column?.material.dispose();
-  for(const lamp of item.lamps)lamp.material.dispose();
+  item.lamp?.material.dispose();
   if(item.worker)world.removeActor(item.worker);
  }
  world.courseObjects=obstacles.filter(item=>item.kind!=='lift').map(obstacle=>{
   const root=new T.Group();
   const {kind,halfX,height,halfZ}=obstacle;
-  let worker=null,column=null,lamps=[];
+  let worker=null,column=null,lamp=null,rail=null;
   if(kind==='spring'){
    springModel(root,obstacle);
   }else if(kind==='gate'){
-   gateModel(root,obstacle);
+   rail=gateModel(root);
   }else if(kind==='case'){
    const count=obstacle.joinedCases??1,width=halfX*2/count;
    for(let i=0;i<count;i++){
@@ -111,28 +113,31 @@ export function setCourseObjects(world,obstacles=[]){
    worker.root.scale.setScalar(.82);
   }
   if(!column&&kind!=='spring')mergeColored(root);
-  if(kind==='gate'){
-   const lamp=new T.Mesh(new T.CylinderGeometry(.135,.15,.18,12),new T.MeshBasicMaterial({color:'#ff382a'}));
-   lamp.position.set(Math.sign(obstacle.x)*(halfX-.19),1.92,0);
-   root.add(lamp);lamps.push(lamp);
+  if(rail){
+   lamp=new T.Mesh(new T.CylinderGeometry(.145,.17,.19,12),new T.MeshBasicMaterial({color:'#764045'}));
+   lamp.position.set(0,2.02,0);
+   root.add(rail,lamp);
   }
   world.scene.add(root);
-  return {root,obstacle,worker,column,lamps};
+  return {root,obstacle,worker,column,lamp,rail};
  });
  poseCourseObjects(world,0,4);
 }
 
 export function poseCourseObjects(world,time,runnerZ,runnerX=0){
- for(const {root,obstacle,worker,column,lamps,bouncedAt} of world.courseObjects??[]){
+ for(const {root,obstacle,worker,column,lamp,rail,bouncedAt} of world.courseObjects??[]){
   const {x,z}=obstacleAt(obstacle,time);
-  const visible=runnerZ-z<42&&runnerZ-z>-13;
+  const visible=runnerZ-z<(rail?51:42)&&runnerZ-z>-13;
   root.position.set(x,0,z);root.visible=visible;
   if(bouncedAt!==undefined){
    const age=time-bouncedAt;
    root.scale.y=1-.27*(1-T.MathUtils.smoothstep(age,0,.24))*Math.cos(age*23);
   }
-  if(visible)for(const [i,lamp] of lamps.entries()){
-   lamp.material.color.set(Math.floor(time*5+i)%2?'#ff3c2f':'#ac1726');
+  if(rail){
+   const pose=gatePose(obstacle,time);
+   rail.rotation.y=pose.angle;
+   lamp.material.color.set(pose.moving?(Math.floor(time*13)%2?'#ffeb65':'#ff4930'):
+    pose.closed?'#ff3328':'#764045');
   }
   if(column){
    const behind=z-runnerZ,back=Math.max(1,world.camera.position.z-runnerZ);

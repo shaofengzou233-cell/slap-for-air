@@ -1,3 +1,5 @@
+import {gateLocal,gatePose,gateRail,gateWorld} from './warning-gate.js?v=20.5.1';
+
 // The footprint is the bin lid bevel and the deepest lip of the two slots.
 export const BIN = Object.freeze({ halfX: .379, halfZ: .329, corner: .031, scale: 1.65 });
 export const RUNNER_RADIUS = .34;
@@ -55,8 +57,13 @@ export function binClearance(point,bin) {
  return Math.hypot(Math.max(x,0),Math.max(z,0))+Math.min(Math.max(x,z),0)-bin.corner;
 }
 
-export function blocksPalm(from,to,bins) {
- return bins.some(bin=>entry(from,to,bin,0)<Infinity);
+export function blocksPalm(from,to,bins,time=0) {
+ return bins.some(bin=>{
+  if(entry(from,to,bin,0)<Infinity)return true;
+  if(bin.kind!=='gate')return false;
+  const pose=gatePose(bin,time);
+  return entry(gateLocal(bin,pose,from),gateLocal(bin,pose,to),gateRail,0)<Infinity;
+ });
 }
 
 export function reachesLiftDoor(from,to,lift,height) {
@@ -67,7 +74,7 @@ export function reachesLiftDoor(from,to,lift,height) {
   Math.abs(to.x-lift.x)<lift.opening*.5-.16;
 }
 
-export function slidePastBins(from,to,bins,radius=RUNNER_RADIUS) {
+export function slidePastBins(from,to,bins,radius=RUNNER_RADIUS,limitBackward=true) {
  let position=from,goal=to,touched=null;
  // Keep the remaining movement along the contact tangent, then sweep it too.
  for(let pass=0;pass<2;pass++){
@@ -89,16 +96,48 @@ export function slidePastBins(from,to,bins,radius=RUNNER_RADIUS) {
   const alongZ=dz*(1-first)-normalZ*inward;
   // A push into the front corner must not send the runner back up the track.
   // Hold the contact position until the player moves around that corner.
-  if(alongZ>EPS)return {position,touched};
+  if(limitBackward&&alongZ>EPS)return {position,touched};
   goal={x:position.x+dx*(1-first)-normalX*inward,z:position.z+alongZ};
  }
  return {position,touched};
+}
+
+function sweepGate(from,to,gate,before,after){
+ const current=gatePose(gate,before),next=gatePose(gate,after);
+ const start=gateLocal(gate,current,from),end=gateLocal(gate,next,to);
+ if(binClearance(start,gateRail)<RUNNER_RADIUS-3e-5){
+  // The moving rail can start a step pressed against a follower. Resolve
+  // to the nearest face in rail space while preserving outward input.
+  const {x,z,halfX,halfZ}=gateRail;
+  const ends=[{axis:'z',value:z+halfZ+RUNNER_RADIUS+.002},
+   {axis:'z',value:z-halfZ-RUNNER_RADIUS-.002},
+   {axis:'x',value:x+halfX+RUNNER_RADIUS+.002},
+   {axis:'x',value:x-halfX-RUNNER_RADIUS-.002}];
+  const nearest=ends.reduce((a,b)=>Math.abs(start[a.axis]-a.value)<Math.abs(start[b.axis]-b.value)?a:b);
+  const {axis,value}=nearest;
+  const outward=Math.sign(value-start[axis]);
+  end[axis]=outward>0?Math.max(end[axis],value):Math.min(end[axis],value);
+  return gateWorld(gate,next,end);
+ }
+ const contact=slidePastBins(start,end,[gateRail],RUNNER_RADIUS,false);
+ return contact.touched?gateWorld(gate,next,contact.position):null;
 }
 
 // Sweep each moving obstacle in its own reference frame.
 export function slidePastCourse(from,to,obstacles,at,before,after,foot=0){
  let position=to,touched=null;
  for(const item of obstacles){
+  if(item.kind==='gate'){
+   if(foot>=item.height||Math.max(from.z,position.z)<item.z-gateRail.halfX*2-.65||
+    Math.min(from.z,position.z)>item.z+.70)continue;
+   const {position:pastPost,touched:post}=slidePastBins(from,position,[item]);
+   const pastRail=sweepGate(from,pastPost,item,before,after);
+   if(post||pastRail){
+    position=pastRail??pastPost;
+    touched??=item;
+   }
+   continue;
+  }
   if(foot>=item.height||Math.max(from.z,position.z)<item.z-item.halfZ-RUNNER_RADIUS||
      Math.min(from.z,position.z)>item.z+item.halfZ+RUNNER_RADIUS)continue;
   const start=at(item,before),end=at(item,after),shift=end.x-start.x;
