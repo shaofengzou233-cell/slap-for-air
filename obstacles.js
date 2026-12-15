@@ -1,4 +1,4 @@
-import {gateLocal,gatePose,gateRail,gateWorld} from './warning-gate.js?v=20.5.1';
+import {gateLocal,gatePose,gateRail,gateWorld} from './warning-gate.js?v=20.5.2';
 
 // The footprint is the bin lid bevel and the deepest lip of the two slots.
 export const BIN = Object.freeze({ halfX: .379, halfZ: .329, corner: .031, scale: 1.65 });

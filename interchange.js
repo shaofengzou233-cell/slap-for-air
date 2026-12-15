@@ -1,7 +1,7 @@
 import {T,box,mergeColored} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
 import {BOUNCE,landingReach} from './bounce.js?v=20.5.0';
-import {ENDLESS} from './endless.js?v=20.5.1';
+import {ENDLESS} from './endless.js?v=20.5.2';
 
 const smooth=T.MathUtils.smoothstep;
 const depth=d=>TUNING.startZ-d;

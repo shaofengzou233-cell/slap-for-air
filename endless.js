@@ -1,12 +1,17 @@
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
 import {BOUNCE,springBox} from './bounce.js?v=20.5.0';
-import {SERVICE_GATE,serviceGate} from './warning-gate.js?v=20.5.1';
+import {SERVICE_GATE,serviceGate} from './warning-gate.js?v=20.5.2';
 
 export const ENDLESS={span:187.5,windowSeconds:30,qualifyingHits:3,chainSeconds:1.2,
  boostHits:4,boostSeconds:1.28,boostCooldown:6.1,boostSpeed:3.2,beltSpeed:5,groundLimit:28,
  flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
 
-export function challengePace(time){
+// Advance difficulty only. Animation, rewards and reaction timers use real seconds.
+export function difficultyAge(seconds){
+ return seconds+Math.min(60,Math.max(0,seconds-10)/3);
+}
+export function challengePace(seconds){
+ const time=difficultyAge(seconds);
  const steps=[[0,12.5],[30,14.6],[60,16.6],[90,18.25],[135,20.0],[180,21.5],[240,23],[300,24]];
  for(let i=1;i<steps.length;i++){
   const [end,speed]=steps[i],[start,base]=steps[i-1];
@@ -139,7 +144,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   add(luggageRow+5.5,-side*3.65,{encounter:'case-exit'});
  }
  if(flight){
-  const offset=97+random()*4-8*Math.max(0,Math.min(1,(scheduled(97)+previewAge-65)/40)),x=side*(demo?2.54+random()*.44:3.82+random()*.72);
+  const offset=97+random()*4-8*Math.max(0,Math.min(1,(difficultyAge(scheduled(97)+previewAge)-65)/40)),x=side*(demo?2.54+random()*.44:3.82+random()*.72);
   const expectedFlight=challengeSpeed(scheduled(offset)+previewAge+1.5,{flight:true});
   const exit=Math.min(179.3,Math.max(164,offset+expectedFlight*ENDLESS.flightSeconds+1.6+landingJitter*.4));
   jets.push(point('jet',offset,x));
@@ -208,7 +213,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   group(63+extra(),[lane,lane*.86,lane*.62,lane*.15,-lane*.25].map(x=>x/side));
  }
  // Leave each lift, takeoff, recovery and belt exit usable.
- const age=scheduled(52)+previewAge;
+ const arrivalAge=scheduled(52)+previewAge,age=difficultyAge(arrivalAge);
  const roll=rng(seed^Math.imul(index+9,0x7cbe6f13));
  const zig=roll()<.5?1:-1;
  function cases(key,at,sign,count){
@@ -245,7 +250,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   point('water',73+extra(),-(Math.sign(belts.at(-1)?.x??side))*2.68);
  const gates=rng(seed^Math.imul(index+19,0x696e6c));
  if(!flight&&phase!==4&&gates()<(age>=72?.65:.48)){
-  const buffer=challengePace(age)*.66;
+  const buffer=challengePace(arrivalAge)*.66;
   const fits=(d,replace)=>Math.abs(d-water.d)>buffer+3&&
    tunnels.every(t=>d>t.to+7||d+SERVICE_GATE.length<t.from-7)&&
    belts.every(b=>d>b.to+8||d+SERVICE_GATE.length<b.from-8)&&

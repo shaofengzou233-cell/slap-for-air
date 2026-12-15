@@ -1,6 +1,6 @@
 import {T,box,mat,mergeColored} from './world.js?v=18.0.0';
 import {obstacleAt} from './second-chapter.js?v=17.0.0';
-import {gatePose,SERVICE_GATE} from './warning-gate.js?v=20.5.1';
+import {gatePose,SERVICE_GATE} from './warning-gate.js?v=20.5.2';
 
 function columnBox({halfX:x,halfZ:z,corner:r},height,material){
  const shape=new T.Shape();
@@ -83,8 +83,8 @@ export function setCourseObjects(world,obstacles=[]){
    const count=obstacle.joinedCases??1,width=halfX*2/count;
    for(let i=0;i<count;i++){
     const x=-halfX+(i+.5)*width;
-    box(root,x,height/2,0,width,height,halfZ*2,['#567486','#78685e','#507a80'][i%3]);
-    for(const side of [-1,1])box(root,x+width*.305*side,height+.007,0,.115,.014,halfZ*1.97,'#efbf63');
+    box(root,x,height/2,0,width,height,halfZ*2,'#567486');
+    for(const side of [-1,1])box(root,x+width*.305*side,height+.007,0,.115,.014,halfZ*1.97,'#a7c4d2');
     box(root,x,height+.025,0,.36,.045,.081,'#263e4d');
    }
   }else if(kind==='column'){
@@ -136,7 +136,7 @@ export function poseCourseObjects(world,time,runnerZ,runnerX=0){
   if(rail){
    const pose=gatePose(obstacle,time);
    rail.rotation.y=pose.angle;
-   lamp.material.color.set(pose.moving?(Math.floor(time*13)%2?'#ffeb65':'#ff4930'):
+   lamp.material.color.set(pose.warning?'#ffdb40':pose.moving?(Math.floor(time*13)%2?'#ffeb65':'#ff4930'):
     pose.closed?'#ff3328':'#764045');
   }
   if(column){

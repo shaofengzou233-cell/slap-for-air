@@ -2,9 +2,9 @@ import {LIFT} from './third-chapter.js?v=20.1.0';
 import {obstacleAt} from './second-chapter.js?v=20.1.0';
 import {T,box} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
-import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=20.5.1';
-import {challengePace} from './endless.js?v=20.5.1';
-import {gatePose,SERVICE_GATE} from './warning-gate.js?v=20.5.1';
+import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=20.5.2';
+import {challengePace,difficultyAge} from './endless.js?v=20.5.2';
+import {gatePose,SERVICE_GATE} from './warning-gate.js?v=20.5.2';
 
 const {startZ,speed,laneLimit}=TUNING;
 const stand=.22;
@@ -146,7 +146,7 @@ export class Chase {
   return this.endless?challengePace(time+this.previewAge):speed;
  }
  recruitChallenge(source,time,patrol=false){
-  const wave=this.challengeWave,age=time+this.previewAge;
+  const wave=this.challengeWave,age=difficultyAge(time+this.previewAge);
   const crowd=this.people.filter(p=>p.state!=='out');
   if(age<4.65||time<wave.restUntil||this.hiddenLift||this.caught||
    time-this.lastJoin<(age>=110?.43:.57)||this.selected.has(source.id))return false;
@@ -389,7 +389,7 @@ export class Chase {
   this.people=this.people.filter(person=>person.state!=='out'||person.age<.64);
   const wave=this.challengeWave;
   if(wave?.joined&&!this.caught&&!this.people.some(person=>person.state!=='out')){
-   wave.restUntil=time+1.48-.36*clamp((time+this.previewAge-70)/135,0,1);
+   wave.restUntil=time+1.48-.36*clamp((difficultyAge(time+this.previewAge)-70)/135,0,1);
    this.log('chase-wave-clear',time,{wave:wave.number,restUntil:wave.restUntil,joined:wave.joined});
    wave.joined=0;
   }
@@ -602,7 +602,7 @@ export class Chase {
   const pace=this.cleanPace(time);
   const catchup=this.endless?clamp((pace-16)/8,0,1)*clamp((gap-5.1)/5.8,0,1)*6.1:0;
   const pressure=this.endless&&time<this.pressureUntil?.82:0;
-  const chaseSpeed=this.endless?pace+catchup+pressure+(chaseAge>.42?1.63+.77*clamp((time+this.previewAge-70)/145,0,1):0):speed;
+  const chaseSpeed=this.endless?pace+catchup+pressure+(chaseAge>.42?1.63+.77*clamp((difficultyAge(time+this.previewAge)-70)/145,0,1):0):speed;
   const stride=detouring||this.endless?Math.sqrt(chaseSpeed**2-Math.min(chaseSpeed*.78,Math.abs(person.vx))**2):chaseSpeed;
   const next={x:clamp(p.x+person.vx*dt,-laneLimit,laneLimit),z:p.z-stride*dt};
   const {position,touched}=slidePastBins(p,next,this.obstacles);
