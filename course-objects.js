@@ -12,18 +12,72 @@ function columnBox({halfX:x,halfZ:z,corner:r},height,material){
  return new T.Mesh(geometry,material);
 }
 
+function springModel(root,obstacle){
+ const {halfX,halfZ,height}=obstacle;
+ const body=columnBox(obstacle,.27,mat('#f38a28'));
+ const springs=[];
+ root.add(body);
+ for(const x of [-.66,.66]){
+  const points=Array.from({length:49},(_,i)=>{
+   const angle=i/48*Math.PI*8;
+   return new T.Vector3(x+Math.cos(angle)*.145,.16+.27*i/48,Math.sin(angle)*.145);
+  });
+  const spring=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),48,.038,5,false),mat('#dae4e5'));
+  springs.push(spring);
+  root.add(spring);
+ }
+ const deck=columnBox({...obstacle,halfX:halfX-.04,halfZ:halfZ-.04},.125,mat('#ffac3b'));
+ deck.position.y=height-.125;root.add(deck);
+ const arrowY=height+.011;
+ box(root,0,arrowY,.07,.15,.023,.49,'#fff3c2');
+ const left=box(root,-.152,arrowY,-.176,.14,.023,.34,'#fff3c2');
+ const right=box(root,.152,arrowY,-.176,.14,.023,.34,'#fff3c2');
+ left.rotation.y=-Math.PI/4;right.rotation.y=Math.PI/4;
+ for(const x of [-.78,.78])box(root,x,.095,halfZ+.014,.34,.09,.07,'#705346');
+ mergeColored(root);
+ body.geometry.dispose();deck.geometry.dispose();
+ for(const spring of springs)spring.geometry.dispose();
+}
+
+function gateModel(root,obstacle){
+ const side=Math.sign(obstacle.x),length=obstacle.halfX*2;
+ const post=side*(obstacle.halfX-.19),tip=side*(-obstacle.halfX+.52);
+ box(root,post,.89,0,.36,1.78,.50,'#3c414b');
+ box(root,post,.095,0,.46,.19,.58,'#5c626d');
+ box(root,0,1.13,0,length-.04,.84,.28,'#b92f34');
+ const count=12,tile=(length-.08)/count;
+ for(let i=0;i<count;i++){
+  const x=(i+.5-count/2)*tile;
+  box(root,x,1.13,0,tile,.70,.35,i%2?'#f8f4e9':'#f04c4b');
+ }
+ for(const face of [-1,1]){
+  const z=face*.20;
+  box(root,tip,1.14,z,.81,.77,.11,'#591b26');
+  for(const turn of [-1,1]){
+   const cross=box(root,tip,1.14,z+face*.063,.61,.13,.023,'#fff3e3');
+   cross.rotation.z=turn*Math.PI/4;
+  }
+ }
+ box(root,post,1.78,0,.36,.10,.36,'#541e2a');
+}
+
 export function setCourseObjects(world,obstacles=[]){
  for(const item of world.courseObjects??[]){
   item.root.removeFromParent();
   item.root.traverse(node=>{if(node.isMesh)node.geometry.dispose();});
   item.column?.material.dispose();
+  for(const lamp of item.lamps)lamp.material.dispose();
   if(item.worker)world.removeActor(item.worker);
  }
  world.courseObjects=obstacles.filter(item=>item.kind!=='lift').map(obstacle=>{
   const root=new T.Group();
   const {kind,halfX,height,halfZ}=obstacle;
-  let worker=null,column=null;
-  if(kind==='case'){
+  let worker=null,column=null,lamps=[];
+  if(kind==='spring'){
+   springModel(root,obstacle);
+  }else if(kind==='gate'){
+   gateModel(root,obstacle);
+  }else if(kind==='case'){
    const count=obstacle.joinedCases??1,width=halfX*2/count;
    for(let i=0;i<count;i++){
     const x=-halfX+(i+.5)*width;
@@ -56,18 +110,30 @@ export function setCourseObjects(world,obstacles=[]){
    worker=world.addActor('staff',obstacle.x,obstacle.z);
    worker.root.scale.setScalar(.82);
   }
-  if(!column)mergeColored(root);
+  if(!column&&kind!=='spring')mergeColored(root);
+  if(kind==='gate'){
+   const lamp=new T.Mesh(new T.CylinderGeometry(.135,.15,.18,12),new T.MeshBasicMaterial({color:'#ff382a'}));
+   lamp.position.set(Math.sign(obstacle.x)*(halfX-.19),1.92,0);
+   root.add(lamp);lamps.push(lamp);
+  }
   world.scene.add(root);
-  return {root,obstacle,worker,column};
+  return {root,obstacle,worker,column,lamps};
  });
  poseCourseObjects(world,0,4);
 }
 
 export function poseCourseObjects(world,time,runnerZ,runnerX=0){
- for(const {root,obstacle,worker,column} of world.courseObjects??[]){
+ for(const {root,obstacle,worker,column,lamps,bouncedAt} of world.courseObjects??[]){
   const {x,z}=obstacleAt(obstacle,time);
   const visible=runnerZ-z<42&&runnerZ-z>-13;
   root.position.set(x,0,z);root.visible=visible;
+  if(bouncedAt!==undefined){
+   const age=time-bouncedAt;
+   root.scale.y=1-.27*(1-T.MathUtils.smoothstep(age,0,.24))*Math.cos(age*23);
+  }
+  if(visible)for(const [i,lamp] of lamps.entries()){
+   lamp.material.color.set(Math.floor(time*5+i)%2?'#ff3c2f':'#ac1726');
+  }
   if(column){
    const behind=z-runnerZ,back=Math.max(1,world.camera.position.z-runnerZ);
    const sightX=T.MathUtils.lerp(runnerX,world.camera.position.x,T.MathUtils.clamp(behind/back,0,1));

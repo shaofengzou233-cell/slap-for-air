@@ -1,17 +1,21 @@
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
+import {BOUNCE,springBox} from './bounce.js?v=20.5.0';
 
 export const ENDLESS={span:187.5,windowSeconds:30,qualifyingHits:3,chainSeconds:1.2,
- boostHits:4,boostSeconds:1.28,boostCooldown:6.1,boostSpeed:3.2,beltSpeed:5,groundLimit:24,
+ boostHits:4,boostSeconds:1.28,boostCooldown:6.1,boostSpeed:3.2,beltSpeed:5,groundLimit:28,
  flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
 
 export function challengePace(time){
- const left=Math.max(0,1-Math.max(0,time)/90);
- return TUNING.speed+4.75*(1-left**1.3);
+ const steps=[[0,12.5],[30,14.6],[60,16.6],[90,18.25],[135,20.0],[180,21.5],[240,23],[300,24]];
+ for(let i=1;i<steps.length;i++){
+  const [end,speed]=steps[i],[start,base]=steps[i-1];
+  if(time<end)return base+(speed-base)*Math.max(0,time-start)/(end-start);
+ }
+ return 24;
 }
-
 export function challengeSpeed(time,{flight=false,pad=0,belt=false,combo=false}={}){
  const pace=challengePace(time);
- if(flight)return pace*ENDLESS.flightSpeed;
+ if(flight)return Math.min(28.5,pace*ENDLESS.flightSpeed);
  return Math.min(ENDLESS.groundLimit,pace+Math.max(pad,belt?ENDLESS.beltSpeed:0,combo?ENDLESS.boostSpeed:0));
 }
 
@@ -126,7 +130,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  const watchAt=49.5+extra();
  add(watchAt,-side*(1.82+random()*.72),{patrol:true});
  add(watchAt+3.6,side*(1.85+random()*.91),{patrol:true});
- if(index===0||index%3===1&&phase!==4&&!flight){
+ if(!flight&&(index===0||index%3===1&&phase!==4)){
   const luggageRow=90.1+random()*3.3;
   courseObstacles.push({...point('luggage-row',luggageRow,side*.12),kind:'case',joinedCases:3,
    halfX:3.14,halfZ:.51,corner:.11,height:.40});
@@ -134,22 +138,19 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   add(luggageRow+5.5,-side*3.65,{encounter:'case-exit'});
  }
  if(flight){
-  const offset=97+random()*4,x=side*(demo?2.54+random()*.44:3.82+random()*.72);
+  const offset=97+random()*4-8*Math.max(0,Math.min(1,(scheduled(97)+previewAge-65)/40)),x=side*(demo?2.54+random()*.44:3.82+random()*.72);
   const expectedFlight=challengeSpeed(scheduled(offset)+previewAge+1.5,{flight:true});
-  const reach=expectedFlight/(TUNING.speed*ENDLESS.flightSpeed);
-  const exit=Math.min(174.5,Math.max(166,offset+expectedFlight*ENDLESS.flightSeconds+4+landingJitter));
+  const exit=Math.min(179.3,Math.max(164,offset+expectedFlight*ENDLESS.flightSeconds+1.6+landingJitter*.4));
   jets.push(point('jet',offset,x));
   courseObstacles.push({...point('jet-case',offset+21,x-side*.68),kind:'case',halfX:.91,halfZ:.50,corner:.12,height:.40});
   const turn=demo||random()<.78;
-  const lanes=[x*.84,turn?-side*(1.65+random()*.56):x*.52,
-   turn?-side*(.42+random()*.42):x*.82,side*(1.69+random()*.66)];
-  for(const [i,start] of [6.7,18.8,31.3,43.3].entries()){
-   const lane=lanes[i],d=offset+start*reach+extra()*.24;
-   const wing=Math.sign(lane)||side;
-   add(d,lane-wing*.32,{jetTarget:true,encounter:'jet-'+i});
-   add(d+.72+random()*.37,lane+wing*.40,{jetTarget:true,encounter:'jet-'+i});
-   if(i===0||i===3||random()<.58)
-    add(d+2.98+random()*.76,lane-wing*.24,{jetTarget:true,encounter:'jet-'+i});
+  const lanes=[x*.80,x*.45,turn?-side*(1.50+random()*.55):x*.38,
+   turn?-side*.55:x*.22,side*(1.30+random()*.50),side*(1.60+random()*.45)];
+  for(const [i,seconds] of [.30,.75,1.23,1.72,2.19,2.65].entries()){
+   const lane=lanes[i],d=offset+seconds*expectedFlight+extra()*.15;
+   add(d,lane-.34,{jetTarget:true,encounter:'jet-'+i});
+   add(d+.64+random()*.39,lane+.42,{jetTarget:true,encounter:'jet-'+i});
+   if(i<5)add(d+2.14+random()*.55,lane-.15,{jetTarget:true,encounter:'jet-'+i});
   }
   stagger(offset-7.5,x*.52,[[0,2,3.2],[.1,1,2.8]],'jet-approach');
   stagger(exit,landingLane+side*.46,[[0,2,3.0],[.47,2,3.1],[.10,2,3.1]],'landing');
@@ -205,12 +206,100 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   const lane=burstSide*(.45+random()*1.6);
   group(63+extra(),[lane,lane*.86,lane*.62,lane*.15,-lane*.25].map(x=>x/side));
  }
+ // Leave each lift, takeoff, recovery and belt exit usable.
+ const age=scheduled(52)+previewAge;
+ const roll=rng(seed^Math.imul(index+9,0x7cbe6f13));
+ const zig=roll()<.5?1:-1;
+ function cases(key,at,sign,count){
+  const x=sign*(count===3?1.43:2.1);
+  courseObstacles.push({...point(key,at,x),kind:'case',joinedCases:count,
+    halfX:count===3?3.06:2.06,halfZ:.48,corner:.11,height:.40});
+ }
+ if(age>=42){
+  const firstCase=courseObstacles[0];
+  firstCase.joinedCases=age>=110&&roll()<.69?3:2;
+  firstCase.x=(tunnel?Math.sign(belts[0].x):zig)*(firstCase.joinedCases===3?1.05:1.74);
+  firstCase.halfX=firstCase.joinedCases*1.02;
+  if(!flight&&phase!==4){
+   const nextCase=courseObstacles.find(o=>o.id===id('case'));
+   nextCase.joinedCases=2;nextCase.halfX=2.04;nextCase.x=-zig*1.9;
+  }
+ }
+ if(age>=76){
+  const gap=age<140?26:age<200?23:21;
+  if(!tunnel||age>=144)cases('switch',earlyCase+gap+roll()*2,-Math.sign(courseObstacles[0].x),age>184&&roll()<.65?3:2);
+  if(!flight&&phase!==4&&age>=105){
+   const next=phase===2?116:109;
+   const hitAt=next+(age>190?23:28)+roll()*2;
+   const from=zig*7.2;
+   courseObstacles.push({...point('cross',hitAt,from),kind:'cart',halfX:1.39,halfZ:.66,corner:.13,height:1.58,
+    pendingCrossing:true,travel:{from,to:-from,start:1e6,end:1e6+2}});
+   if(age>=171&&phase!==1)cases('after',hitAt+25+roll()*4,-zig,2);
+  }
+  if(age>=135&&phase===4)cases('before',85+roll()*3,zig,2);
+  if(age>=180&&flight&&!courseObstacles.some(o=>o.joinedCases===3&&o.d-base>85))cases('launch',15+roll()*2,-zig,2);
+  if(age>=118)attackWindows.push({from:base+7,to:base+27,attack:age>170&&roll()<.62?'kick':'pounce'});
+ }
+ const water=phase===2||phase===4?point('water',96+extra(),side*2.7):
+  point('water',73+extra(),-(Math.sign(belts.at(-1)?.x??side))*2.68);
+ const warningRoll=rng(seed^Math.imul(index+19,0x696e6c));
+ if(age>=72&&!flight&&phase!==4&&warningRoll()<.64){
+  const clear=at=>at<175&&Math.abs(base+at-water.d)>9&&
+   tunnels.every(t=>base+at>t.to+7||base+at<t.from-7)&&
+   courseObstacles.every(o=>Math.abs(base+at-o.d)>9);
+  const starts=[62,81,91,101,112,122,130,143].filter(clear);
+  const order=Math.floor(warningRoll()*starts.length);
+  for(let i=0;i<starts.length;i++){
+   const first=starts[(order+i)%starts.length];
+   const second=[25,30,35,39].map(gap=>first+gap).find(clear);
+   if(second===undefined)continue;
+   const side=warningRoll()<.5?1:-1;
+   for(const [n,at] of [first,second].entries()){
+    const closed=(n?-side:side);
+    courseObstacles.push({...point('service-gate-'+n,at,closed*2.65),kind:'gate',
+     halfX:3.25,halfZ:.18,corner:.07,height:1.62});
+   }
+   break;
+  }
+ }
+ // Spring boxes use their own seeded choice so other encounters keep their order.
+ const springRandom=rng(seed^Math.imul(index+17,0x2b1371));
+ if(springRandom()<.54){
+  const picks=flight?[48,55,61]:tunnel?[116,125,146]:[48,57,67,111,122];
+  const start=Math.floor(springRandom()*picks.length);
+  for(let i=0;i<picks.length;i++){
+   const at=picks[(start+i)%picks.length]+springRandom()*2;
+   const hopPace=challengePace(scheduled(at)+previewAge)*BOUNCE.speed;
+   const landing=at-.57+hopPace*BOUNCE.seconds;
+   if(landing>178||tunnels.some(t=>base+at-2<t.to&&base+landing+2>t.from)||
+    jets.some(j=>j.d<base+landing+8)||lifts.some(l=>Math.abs(l.d-base-landing)<10)||
+    courseObstacles.some(o=>{
+     const d=o.d-base;
+     return Math.abs(d-at)<2.2||Math.abs(d-landing)<5||
+      o.height>=1.5&&d>at&&d<landing;
+    }))continue;
+   const x=(springRandom()<.5?-1:1)*(springRandom()<.32?.10:1.5+springRandom()*.95);
+   const key=id('spring');
+   courseObstacles.push(springBox(key,base+at,x,TUNING.startZ));
+   const aim=springRandom()<.48?-x*.7:x*.45;
+   add(at+hopPace*.40,(x+aim)*.5,{encounter:'spring-air'});
+   add(at+hopPace*.63,aim,{encounter:'spring-air'});
+   for(const [k,dx] of [-1.20,.93,-.52,1.48].entries())
+    add(landing+.42+k*.47,aim+dx,{encounter:'spring-land'});
+   break;
+  }
+ }
  // These are ordinary visible runners before they decide to follow.
  const scout=flight?173:82;
  add(scout+random()*3,side*(3.05+random()*.85),{patrol:true});
+ if(age>=105){
+  add(18+roll()*3,-side*(1.94+roll()*.72),{patrol:true});
+  add(151+roll()*5,side*(2.48+roll()*.79),{patrol:true});
+ }
  for(const target of targets){
   if(target.walk)continue;
   for(const obstacle of courseObstacles){
+   if(obstacle.kind==="cart")continue;
    if(Math.abs(target.d-obstacle.d)>obstacle.halfZ+.32||Math.abs(target.x-obstacle.x)>obstacle.halfX+.39)continue;
    const away=Math.sign(target.x-obstacle.x)||side;
    target.x=obstacle.x+away*(obstacle.halfX+.48);
@@ -218,8 +307,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  }
  targets.sort((a,b)=>a.d-b.d);
  return {targets,courseObstacles,lifts,palms,dashes,attackWindows,tunnels,belts,jets,
-  water:phase===2||phase===4?point('water',96+extra(),side*2.7):
-   point('water',73+extra(),-(Math.sign(belts.at(-1)?.x??side))*2.68)};
+  water};
 }
 
 export class EndlessRun{

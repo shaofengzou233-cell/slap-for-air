@@ -1,9 +1,11 @@
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
+import {springBox} from './bounce.js?v=20.5.0';
 
 export const TRANSFER_CHAPTER=Object.freeze({
  21:{name:'第二十一关',title:'换乘加速',hint:'离开步道，切进候车队',description:'地下换乘通道，两侧有不同的击打路线。',ratios:[.40,.63,.81],pace:{base:15.5,belt:22.5}},
  22:{name:'第二十二关',title:'柱子后面有人',hint:'看柱侧烟雾，提前选路',description:'绕过承重柱，在大厅接住两侧人群。',ratios:[.39,.62,.80],pace:{base:14}},
  23:{name:'第二十三关',title:'赶车的人',hint:'借速度追上快队',description:'烟民也在赶车，抓住超车机会。',ratios:[.40,.62,.79],pace:{base:15.5,belt:22.5},comboBoost:true},
+ 24:{name:"第二十四关",title:"弹射换乘",hint:"踏上弹跳箱后横移",description:"借弹跳箱越障，在落地时扫过密集队伍。",ratios:[.40,.60,.76],pace:{base:15.5},comboBoost:true},
 });
 
 const ROUTES={
@@ -64,6 +66,23 @@ const ROUTES={
   ],runners:[[17,1.13,12.6,0,8.8],[19,1.43,12.9,.08,11.8],[22,1.5,13.1,.16,13.8],
    [68,-2.36,12.7,0,8.6],[71,-2.05,12.8,.10,11.3],[74,-2.18,13.0,-.12,13.5]],lastTrain:true},
  ],
+ 24:[
+  {key:'spring-entry',length:92,springs:[[33,0]],cases:[[39,0,1.72],[46,.42,1.05]],rows:[
+   [5,0],[9,.46],[13,.38,2],[17,-.46],[21,-.28],[25,.12],[29,.1],
+   [41,.65],[44,-.73],[48.9,.05,2],[50,-1.18,2],[51.2,1.02,2],[55,.6],[59,1.42],[63,2.46],[67,2.77,2],[72,2.37],[77,1.36],[82,.82],[87,1.08],
+  ]},
+  {key:'spring-cross',length:98,springs:[[29,2.52]],cases:[[36,1.25,1.40],[41,-.24,1.04]],rows:[
+   [4,1.31],[8,1.74,2],[13,2.18],[17,2.38],[21,2.48],[25,2.49],
+   [35,1.21],[39,-.8],[43,-2.08],[45.2,-2.28,2],[46.1,-2.70,2],[47.2,-1.86,2],
+   [52,-2.38],[57,-2.05],[62,-1.72],[67,-1.25,2],[71,-.68],[76,.52],[82,2.73],[87,3.52,2],[93,2.9],
+  ]},
+  {key:'spring-escape',length:109,springs:[[32,-1.88]],cases:[[38,-1.63,1.60],[45.2,-1.16,1.28]],rows:[
+   [5,2.65],[9,2.02],[13,1.42],[17,.52,2],[21,-.48],[25,-1.61],[28,-1.87],
+   [39,-.8],[43,-.6],[47.6,-.86,2],[49,-1.56,2],[50.2,.08,2],[54,-.83],[58,-.28],
+   [62,.31,2],[67,.83],[71,1.29],[75,1.57,2],[80,1.46],[84,1.37,2],[88,1.02],[92,.64,2],[96,.15],[100,-.30,2],[105,-.21],
+  ]},
+ ],
+
 };
 
 const zAt=d=>TUNING.startZ-d;
@@ -77,12 +96,12 @@ export function transferCourse(level,seed,fragment=null){
  if(!selected.length)return transferCourse(level,seed);
  const pace=TRANSFER_CHAPTER[level].pace;
  const layout={id:'transfer-'+level,seed,number:(seed%3)+1,targets:[],obstacles:[],courseObstacles:[],
-  belts:[],tunnels:[],jets:[],dashes:[],lifts:[],palms:[],halls:[],fragments:[],length:0,jump:false,pace};
+  belts:[],tunnels:[],jets:[],dashes:[],lifts:[],palms:[],halls:[],fragments:[],length:0,jump:level===24,pace};
  const routeSide=rng(seed^Math.imul(level,0x4f1bbcdc))()<.5?-1:1;
  for(const piece of selected){
   const index=route.indexOf(piece),base=layout.length,tag='l'+level+'-'+piece.key;
   const random=rng(seed^Math.imul(level*7+index,0x9e3779b9));
-  const sign=piece.lastTrain||level===23?routeSide:routeSide*(random()<.31?-1:1);
+  const sign=piece.lastTrain||level>=23?routeSide:routeSide*(random()<.31?-1:1);
   const shift=variation(random,.16);
   const lane=x=>(x+shift)*sign;
   const add=(d,x,options={})=>{
@@ -111,6 +130,14 @@ export function transferCourse(level,seed,fragment=null){
   for(const [i,[offset,x]] of (piece.columns??[]).entries()){
    layout.courseObstacles.push({...point(tag+'-column-'+i,base+offset,lane(x)),
     kind:'column',halfX:.65,halfZ:.70,corner:.10,height:4.0});
+  }
+  for(const [i,[offset,x]] of (piece.springs??[]).entries()){
+   const laneX=x===0?0:lane(x);
+   layout.courseObstacles.push(springBox(tag+'-spring-'+i,base+offset,laneX,TUNING.startZ));
+  }
+  for(const [i,[offset,x,halfX]] of (piece.cases??[]).entries()){
+   layout.courseObstacles.push({...point(tag+'-case-'+i,base+offset,lane(x)),kind:'case',
+    halfX,halfZ:.48,corner:.12,height:.40});
   }
   for(const [offset,x,direction] of piece.emerge??[]){
    const at=(base+offset)/pace.base,side=sign*direction;
@@ -144,8 +171,9 @@ export function transferCourse(level,seed,fragment=null){
  layout.targets.sort((a,b)=>a.d-b.d);
  layout.finish=Math.max(layout.targets.at(-1).d+1,layout.length-3);
  if(level>=22&&!fragment){
-  const windows=level===22?[[75,92],[163,190],[244,270]]:[[111,131],[208,233],[311,339]];
-  layout.pursuit={waterX:100,waterDistance:-90,stopDistance:layout.finish-12,waves:[],
+  const windows=level===22?[[75,92],[163,190],[244,270]]:
+   level===23?[[111,131],[208,233],[311,339]]:[[199,221],[243,271]];
+  layout.pursuit={waterX:100,waterDistance:-90,stopDistance:layout.finish-12,waves:level===24?[{key:'spring-chase',from:190,to:219,max:3,cap:3}]:[],
    attackWindows:windows.map(([from,to])=>({from,to,attack:'pounce'}))};
  }
  return layout;

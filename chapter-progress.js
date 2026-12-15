@@ -1,5 +1,5 @@
 import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD,availableGloves,rewardTier} from './glove-rewards.js?v=17.0.0';
-import {LAST_STAGE,TRANSFER_FIRST_STAGE,FIRST_STAGE_TARGETS,firstStageGates} from './stage-config.js?v=20.4.0';
+import {LAST_STAGE,TRANSFER_FIRST_STAGE,FIRST_STAGE_TARGETS,firstStageGates} from './stage-config.js?v=20.5.0';
 
 export const CHAPTER_KEY = 'air-chapter-one-v1';
 export const TEST_CHAPTER_KEY=CHAPTER_KEY+'-test';
@@ -28,12 +28,15 @@ export function readChapter(test=false) {
     }
     const lastLegacyStage=TRANSFER_FIRST_STAGE-1;
     const finishedOldRoute=records[lastLegacyStage]?.stars>0||Object.values(runs).includes(lastLegacyStage);
+    const finishedStage23=records[23]?.stars>0||Object.values(runs).includes(23);
     const storedUnlock=count(chapter?.unlocked);
     const unlocked = Math.min(LAST_STAGE, Math.max(legacy?.stars > 0 ? 3 : 1,storedUnlock,
       records[5]?.stars>0?6:0,records[10]?.stars>0?11:0,records[15]?.stars>0?16:0,
-      finishedOldRoute?TRANSFER_FIRST_STAGE:0));
+      finishedOldRoute?TRANSFER_FIRST_STAGE:0,finishedStage23?24:0));
     const lastPlayed=count(chapter?.recent)||1;
-    const recent=finishedOldRoute&&storedUnlock===lastLegacyStage&&lastPlayed===lastLegacyStage?TRANSFER_FIRST_STAGE:lastPlayed;
+    let recent=lastPlayed;
+    if(finishedOldRoute&&storedUnlock===lastLegacyStage&&lastPlayed===lastLegacyStage)recent=TRANSFER_FIRST_STAGE;
+    if(finishedStage23&&storedUnlock===23&&lastPlayed===23)recent=24;
     const skins=Array.isArray(chapter?.skins)?[...new Set(chapter.skins.filter(id=>Object.hasOwn(GLOVE_NAMES,id)))]:[];
     const skinClaims=Object.fromEntries(Object.keys(REWARD_NODES).flatMap(id=>{
       const record=chapter?.skinClaims?.[id];

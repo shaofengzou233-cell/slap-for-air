@@ -1,9 +1,32 @@
 import {T,box,mergeColored} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
-import {ENDLESS} from './endless.js?v=20.4.1';
+import {BOUNCE,landingReach} from './bounce.js?v=20.5.0';
+import {ENDLESS} from './endless.js?v=20.5.0';
 
 const smooth=T.MathUtils.smoothstep;
 const depth=d=>TUNING.startZ-d;
+
+function warningStars(root){
+ const shape=new T.Shape();
+ for(let i=0;i<10;i++){
+  const radius=i%2?.091:.20,a=Math.PI/2+i*Math.PI/5;
+  shape[i===0?'moveTo':'lineTo'](Math.cos(a)*radius,Math.sin(a)*radius);
+ }
+ shape.closePath();
+ const geometry=new T.ShapeGeometry(shape);
+ return [-1,1].map(()=>{
+  const star=new T.Group();
+  const edge=new T.Mesh(geometry,new T.MeshBasicMaterial({color:'#845322',side:T.DoubleSide}));
+  edge.scale.setScalar(1.18);
+  const fill=new T.Mesh(geometry,new T.MeshBasicMaterial({color:'#ffe567',side:T.DoubleSide}));
+  fill.position.z=.012;
+  edge.position.z=-.012;
+  const back=fill.clone();back.position.z=-.020;
+  star.add(edge,fill,back);
+  star.scale.setScalar(1.36);
+  star.visible=false;root.add(star);return star;
+ });
+}
 
 function palmOutline(geometry){
  const positions=geometry.attributes.position,points=[];
@@ -352,6 +375,38 @@ export class Interchange{
   for(const palm of this.airPalms)palm.mesh.visible=palm.link.visible=false;
   for(const trail of this.trails)trail.visible=false;
   this.pack.root.visible=this.shadow.visible=false;
+  if(this.landingFans)for(const fan of this.landingFans)fan.visible=false;
+  if(this.gateStars)for(const star of this.gateStars)star.visible=false;
+ }
+ drawLanding(t,landing){
+  if(landing&&!this.landingFans){
+   this.landingFans=[0,Math.PI/2].map(a=>{
+    const geometry=new T.RingGeometry(.12,1,30,1,a,Math.PI/2);
+    const fan=new T.Mesh(geometry,new T.MeshBasicMaterial({
+     color:'#a8f8ef',side:T.DoubleSide,transparent:true,depthWrite:false,
+    }));
+    fan.rotation.x=-Math.PI/2;this.world.scene.add(fan);return fan;
+   });
+  }
+  for(const fan of this.landingFans??[]){
+   const age=landing?t-landing.at:Infinity;
+   fan.visible=age>=0&&age<.29;
+   if(!fan.visible)continue;
+   fan.position.set(landing.x,.079,landing.z);
+   fan.scale.setScalar(landingReach(age));
+   fan.material.opacity=.48*(1-smooth(age,.065,.29));
+  }
+ }
+ drawGateWarning(t,warning){
+  const visible=Boolean(warning)&&t<warning.until;
+  if(visible&&!this.gateStars)this.gateStars=warningStars(this.world.hero.root);
+  for(const [i,star] of (this.gateStars??[]).entries()){
+   star.visible=visible;
+   if(!visible)continue;
+   const phase=t*8+i*Math.PI;
+   star.position.set(Math.cos(phase)*.66,2.48+Math.sin(phase)*.16,Math.sin(phase)*.30);
+   star.rotation.z=phase*.31;
+  }
  }
  restoreAmbient(){
   const {scene}=this.world;
@@ -359,7 +414,7 @@ export class Interchange{
   scene.fog.color.copy(this.fog);
   scene.fog.near=38;scene.fog.far=91;
  }
- update(t,player,flight,blend,used,belt,beltAt,takeoff,stride=null){
+ update(t,player,flight,blend,used,belt,beltAt,takeoff,stride=null,bounce=false){
   const {scene}=this.world;
   for(const {panels,ceiling,signs,item} of this.tunnels.values()){
    const dist=TUNING.startZ-player.z;
@@ -378,8 +433,8 @@ export class Interchange{
   scene.fog.near=38-23*blend;scene.fog.far=91-44*blend;
   this.pack.root.visible=this.shadow.visible=flight;
   for(const {mesh,link,wrist} of this.airPalms){
-   mesh.visible=link.visible=flight;
-   if(flight){
+   mesh.visible=link.visible=flight||bounce;
+   if(flight||bounce){
     link.position.copy(wrist).lerp(mesh.position,.5);
     link.scale.y=Math.abs(wrist.y-mesh.position.y);
     link.material.opacity=mesh.material.opacity*.45;

@@ -1,4 +1,4 @@
-import {readChapter,equipGlove} from './chapter-progress.js?v=20.4.0';
+import {readChapter,equipGlove} from './chapter-progress.js?v=20.5.0';
 import {GLOVE_NAMES,REWARD_NODES,STAR_DOME_REWARD} from './glove-rewards.js?v=17.0.0';
 
 import {wardrobeArt} from './wardrobe-art.js?v=17.3.0';

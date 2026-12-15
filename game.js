@@ -1,15 +1,17 @@
 import {CareerCounter,careerNumber,compactCareer,readCareer} from './career.js?v=20.2.0';
 import {dressRunner} from './runner/model.js?v=20.0.0';
-import {improveStation,Interchange,tunnelBlend,airPalmContact} from './interchange.js?v=20.4.3';
-import {ENDLESS,EndlessRun,endlessSection,challengePace,challengeSpeed} from './endless.js?v=20.4.1';
+import {improveStation,Interchange,tunnelBlend,airPalmContact} from './interchange.js?v=20.5.0';
+import {ENDLESS,EndlessRun,endlessSection,challengePace,challengeSpeed} from './endless.js?v=20.5.0';
 import {LIFT,FREE_PALM} from './third-chapter.js?v=20.1.0';
-import {LAST_STAGE,TRANSFER_FIRST_STAGE} from './stage-config.js?v=20.4.0';
-import {commuterPosition} from './transfer-chapter.js?v=20.4.3';
+import {LAST_STAGE,TRANSFER_FIRST_STAGE} from './stage-config.js?v=20.5.0';
+import {commuterPosition} from './transfer-chapter.js?v=20.5.0';
+import {BOUNCE,bounceHeight,crossesSpring,landingReach,inLandingSweep} from './bounce.js?v=20.5.0';
+import {warningGateContact} from './warning-gate.js?v=20.5.0';
 import {setChapterProps,drawChapterProps} from './lift-scene.js?v=17.1.0';
 import {JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=20.1.0';
-import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=20.4.1';
+import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=20.5.0';
 import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
-import {Chase} from './chase.js?v=20.4.3';
+import {Chase} from './chase.js?v=20.5.0';
 import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=17.0.0';
 import {sweptHand} from './contact.js?v=17.0.0';
 import {DomeEnding,DOME_TIMING} from './ending.js?v=17.0.0';
@@ -19,8 +21,8 @@ import {CHEER_WAV} from './cheer-sample.js?v=17.0.0';
 import {clamp,movementStep,canReach,Leverage,Round} from './mechanics.js?v=17.0.0';
 import {blocksPalm,reachesLiftDoor,slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=20.1.0';
 import {levelTwoCourse,readLevelTwoRecord,LEVEL_TWO_SEEDS,LEVEL_TWO_RECORD,LEVEL_TWO_BURST} from './level-two.js?v=17.0.0';
-import {CHAPTER,chapterResult,chapterStarGates,chapterBoost,chapterCourse,crossing,dashSpeed} from './chapter.js?v=20.4.3';
-import {CHAPTER_KEY,TEST_CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,saveChallenge,hasBonus,markTutorial,rewardProgress,WINS_PER_TICKET} from './chapter-progress.js?v=20.4.0';
+import {CHAPTER,chapterResult,chapterStarGates,chapterBoost,chapterCourse,crossing,dashSpeed} from './chapter.js?v=20.5.0';
+import {CHAPTER_KEY,TEST_CHAPTER_KEY,readChapter,beginChapterLevel,saveChapterResult,saveChallenge,hasBonus,markTutorial,rewardProgress,WINS_PER_TICKET} from './chapter-progress.js?v=20.5.0';
 import {setChapterTerrain} from './chapter-terrain.js?v=18.0.0';
 const $=s=>document.querySelector(s),show=(s,v=true)=>$(s).classList.toggle('hidden',!v),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let world;try{world=new World($('#world'));}catch(e){show('#load-error');throw e;}
@@ -39,8 +41,12 @@ let interchange=endlessMode?new Interchange(world):null;
 let chapterScenery=null,chapterBoostUntil=0,chapterNextBoost=0;
 let transferStride=0,transferEffort=1;
 const showcase=endlessMode&&query.get('tour')==='1';
-const previewAge=endlessMode&&[30,60,90].includes(Number(query.get('from')))?Number(query.get('from')):0;
+const previewAge=endlessMode&&[30,60,90,180,240].includes(Number(query.get('from')))?Number(query.get('from')):0;
 let flightAt=-Infinity,flightLanded=true,activeBelt=null,beltAt=-Infinity,beltSoundAt=-Infinity;
+let bounceRun=null,bounceLand=null,gateWarning=null,runFailure=null,escapeBeat=0;
+const spentSprings=new Set();
+let springBoxes=[],playerCourseObstacles=[];
+const bouncing=(t=round.elapsed)=>!!bounceRun&&t-bounceRun.at<BOUNCE.seconds;
 const flightWrist=new T.Vector3();
 const previousAirTargets=new Map();
 const usedJets=new Set();
@@ -60,7 +66,7 @@ const requestedSeed=query.has('seed')?normalizeSeed(query.get('seed')):null;
 const testChapter=devMode||Boolean(previewAge);
 const career=new CareerCounter(testChapter);
 const careerEntry=$('#career-entry');
-if(testChapter)careerEntry.href='./career.html?v=20.4.0&test=1';
+if(testChapter)careerEntry.href='./career.html?v=20.5.0&test=1';
 let careerRoll=null;
 for(const panel of document.querySelectorAll('.career-increase')){
  panel.querySelector('button').addEventListener('click',()=>drawCareerRoll(careerRoll?.until??0));
@@ -338,6 +344,7 @@ function streamChallenge(){
   const expired=challengeSections.shift();
   interchange.remove(expired);
   for(const jet of expired.jets)usedJets.delete(jet.id);
+  for(const obstacle of expired.courseObstacles)if(obstacle.kind==='spring')spentSprings.delete(obstacle.id);
   routeIndex-=expired.targets.length;
   for(const key of endlessArrays)layout[key].splice(0,expired[key].length);
   for(const target of expired.targets)chase?.selected.delete(target.id);
@@ -348,6 +355,7 @@ function streamChallenge(){
  }
  if(changed){
   setCourseObjects(world,layout.courseObstacles);
+  indexSpringBoxes();
   setChapterTerrain(world,null,layout.dashes);
   setChapterProps(world,layout.lifts,layout.palms);
  }
@@ -385,6 +393,7 @@ if(audioTrace){audioTrace.impacts.length=0;audioTrace.peakVoices=0;}dome.reset()
 short=level===1?$('#segment').value==='short':level===2&&previewTwo;
 layout=level===1?course(short,seed):level===2?levelTwoCourse(seed,short):chapterCourse(level,seed,previewFragment());
 activeBelt=null;beltAt=beltSoundAt=-Infinity;
+bounceRun=bounceLand=gateWarning=runFailure=null;escapeBeat=0;spentSprings.clear();
 chapterBoostUntil=chapterNextBoost=0;
 transferStride=0;transferEffort=1;
 if(chapterScenery){
@@ -409,6 +418,7 @@ setChapterTerrain(world,layout.ramp,layout.dashes);
 activeDash=null;gestureDismiss=0;firstBoxHint=false;firstBoxCleared=false;
 jumpAt=-Infinity;liftHop=false;courseContact=null;liftSeconds=0;
 setCourseObjects(world,layout.courseObstacles);
+indexSpringBoxes();
 liftRun=liftBypass=liftExit=null;liftStall=0;usedLifts.clear();spentPalms.clear();palmClock=0;palmUntil=0;palmScale=1;palmFx=null;world.hero.setTemporaryPalm();
 setChapterProps(world,layout.lifts,layout.palms);
 detour=blockedLast=null;combo=bestCombo=0;lastComboHit=-Infinity;scoredResult=null;
@@ -517,11 +527,11 @@ function configureRewardLink(selector,preferred){
  }));
  if(!id&&!ticket)return;
  if(location.protocol==='file:'){
-  button.href='https://shaofengzou233-cell.github.io/slap-for-air/quick-dome.html?v=20.4.0';
+  button.href='https://shaofengzou233-cell.github.io/slap-for-air/quick-dome.html?v=20.5.0';
   button.textContent='扣罩预览 · 离线奖励记录保留';
   return;
  }
- const url=new URL('./quick-dome.html?v=20.4.0',location.href);
+ const url=new URL('./quick-dome.html?v=20.5.0',location.href);
  if(id)url.searchParams.set('bonus',id);
  if(ticket)url.searchParams.set('ticket',ticket);
  if(testChapter)url.searchParams.set('test','1');
@@ -636,7 +646,7 @@ function challengeResult(){
   $('#challenge-reward-progress').textContent='奖励进度 '+(pending.length?WINS_PER_TICKET:part)+'/'+WINS_PER_TICKET+(pending.length?' · 待领取 '+pending.length+' 份':'');
   const link=$('#challenge-reward');
   show('#challenge-reward',pending.length>0);
-  if(pending.length)link.href='./quick-dome.html?v=20.4.0&challenge=1&ticket='+pending[0]+(testChapter?'&test=1':'');
+  if(pending.length)link.href='./quick-dome.html?v=20.5.0&challenge=1&ticket='+pending[0]+(testChapter?'&test=1':'');
  };
  refresh();
  const completed=runId;
@@ -646,8 +656,13 @@ function challengeResult(){
   refresh();
  });
 }
+function showContact(){
+ round.state='contact';
+ escapeBeat=.34;
+ career.flush(true);resetInput();stopActionAudio();uiState();
+}
 function failedChase(){
- if(endlessRun){challengeResult();return;}
+ if(endlessRun){showContact();return;}
  round.state='result';resetInput();stopActionAudio();world.hero.setGloves(false);world.hero.setTemporaryPalm();uiState();displayRunCareer();
  show('#next-level',false);show('#bonus-result',false);
  $('#star-heading').textContent='未通关';
@@ -749,7 +764,11 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])surface.add
 addEventListener('keydown',e=>{if(layout.jump&&round.state==='playing'&&(e.code==='Space'||e.code==='ArrowUp')){e.preventDefault();if(!e.repeat)startJump();}if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){if(round.state==='playing'){e.preventDefault();learn('steer');}keys.add(e.code);lastInput=time;}if(e.code==='Escape')round.state==='paused'?resume():pause();});addEventListener('keyup',e=>keys.delete(e.code));document.addEventListener('visibilitychange',()=>{if(document.hidden){stopEndingAudio();pause();}});addEventListener('blur',()=>{resetInput();pause();});
 function targets(){return sources.map(s=>({id:s.id,x:s.x,z:s.z,active:s.active}));}
 const attackable=source=>source.active||source.counterUntil>round.elapsed&&!source.countered;
-const usableCourseObstacles=()=>layout.courseObstacles??[];
+function indexSpringBoxes(){
+ const items=layout.courseObstacles??[];
+ springBoxes=items.filter(item=>item.kind==='spring');
+ playerCourseObstacles=springBoxes.length?items.filter(item=>item.kind!=='spring'):items;
+}
 function reachable(source){
  if(!attackable(source))return false;
  if(palmScale<=1)return canReach(player,source.active?source:{x:source.x,z:source.z,active:true});
@@ -777,7 +796,8 @@ function findTarget(side){
  }
  return best;
 }
-function landHit(source,side,attack,contact,palms,fromAir=false){
+function landHit(source,side,attack,contact,palms,special=null){
+ const fromAir=special==='jet'||special==='bounce-air';
  const heavy=!!attack?.heavy;
  const counter=!source.active;
  if(counter){
@@ -804,15 +824,16 @@ function landHit(source,side,attack,contact,palms,fromAir=false){
    events.push({kind:'commuter-boost',time:round.elapsed,distance:round.distance});
   }
  }
- Object.assign(source,{active:false,state:'falling',age:0,side,heavy,fromAir,startX:source.x,startZ:source.z});
+ const recoverScale=endlessRun&&source.pursuer?1-.32*clamp((round.elapsed+previewAge-65)/116,0,1):1;
+ Object.assign(source,{active:false,state:'falling',age:0,side,heavy,fromAir,recoverScale,startX:source.x,startZ:source.z});
  source.actor.cigarette.visible=false;
  world.clearSmoke(source.id);
  const cameraKick=world.cameraKick;
- world.impact(contact.point,heavy||fromAir,fromAir?-side:side);
- if(fromAir)world.cameraKick=cameraKick;
- pendingImpacts.push({time:round.elapsed,heavy,side,finale:source.finale,fromAir});
+ world.impact(contact.point,heavy||Boolean(special),fromAir?-side:side);
+ if(special)world.cameraKick=cameraKick;
+ pendingImpacts.push({time:round.elapsed,heavy,side,finale:source.finale,fromAir:Boolean(special)});
  if(heavy)leverage.consume(source.id,player.z);
- events.push({kind:fromAir?'jet-hit':counter?'lift-counter':heavy?'heavy-hit':'quick-hit',target:source.id,side,
+ events.push({kind:special?special+'-hit':counter?'lift-counter':heavy?'heavy-hit':'quick-hit',target:source.id,side,
   hand:side<0?'left':'right',throwSide:fromAir?-side:side,time:round.elapsed,
   palmGap:world.hero.palmPosition(-side).distanceTo(point(source)),
   contact:{part:contact.part,body:contact.body,fraction:contact.fraction,point:contact.point.toArray(),
@@ -830,9 +851,11 @@ function beginSwing(target,side,dt){
 }
 
 function attackStep(dt,run,poseTime,previousPlayer){
- if(liftRun||flying()){
+ if(liftRun||flying()||bouncing()||bounceLand&&round.elapsed-bounceLand.at<=BOUNCE.sweepSeconds){
   swings=[null,null];previousHands=null;previousTorsos.clear();
-  if(flying())airStrike();
+  if(flying())airStrike(flightHeight(round.elapsed),flightAt,'jet');
+  else if(bouncing())airStrike(heightInAir(),bounceRun.at-.24,'bounce-air');
+  else if(!liftRun)landingStrike();
   return;
  }
  for(const s of sources){
@@ -920,20 +943,20 @@ function closePassedTargets(){
   source.active=false;
   if(endlessRun&&source.patrol&&chase?.patrol(source,round.elapsed)){world.clearSmoke(source.id);continue;}
   round.missed++;
-  if(!flying())endlessRun?.breakChain();
+  if(!flying()&&!bouncing())endlessRun?.breakChain();
   events.push({kind:'passed',target:source.id,time:round.elapsed,x:source.x-player.x,
    ...(source.walk?.kind==='linear'?{depth:player.z-source.z,worldX:source.x,worldZ:source.z}:{}),
   });
  }
 }
 
-function fallDuration(s){return TUNING.combat.takeoff+(s.heavy?.47:s.pursuer?.29:.36)+(s.pursuer?.15:.30);}
+function fallDuration(s){return TUNING.combat.takeoff+((s.heavy?.47:s.pursuer?.29:.36)+(s.pursuer?.15:.30))*(s.recoverScale??1);}
 
 function poseFall(s,age){
- const airborne=s.heavy?.47:s.pursuer?.29:.36;
+ const airborne=(s.heavy?.47:s.pursuer?.29:.36)*(s.recoverScale??1);
  const flight=Math.max(0,age-TUNING.combat.takeoff);
  const air=clamp(flight/airborne,0,1);
- const roll=clamp((flight-airborne)/(s.pursuer?.15:.30),0,1);
+ const roll=clamp((flight-airborne)/((s.pursuer?.15:.30)*(s.recoverScale??1)),0,1);
  const lateral=(s.pursuer?.68:1)*((s.heavy?1.75:1.3)*(1-(1-air)**2)+.37*roll);
  const spin=s.fall===1?Math.PI*.57:Math.PI*.46;
  const side=s.fromAir?-s.side:s.side;
@@ -995,19 +1018,21 @@ function updatePeople(dt){
 const followRunCamera={height:12.55,back:8.05,lookAhead:2.05};
 let actualSpeed=0,activeDash=null,jumpAt=-Infinity,jumpLead=1,liftHop=false,courseContact=null;
 const jumpPose=()=>{
+ if(bouncing())return {jumpProgress:(round.elapsed-bounceRun.at)/BOUNCE.seconds,jumpLead,jumpOffset:heightInAir()};
  const jumpProgress=(round.elapsed-jumpAt)/jumpDuration();
  return layout.jump&&jumpProgress<=1.13?{jumpProgress,jumpLead,jumpOffset:heightInAir()}:null;
 };
 const jumpDuration=()=>liftHop?LIFT.exitHopSeconds:JUMP.seconds;
 const heightInAir=(t=round.elapsed)=>{
  if(flying(t))return flightHeight(t);
+ if(bounceRun)return bounceHeight(t-bounceRun.at);
  const age=t-jumpAt;
  if(!liftHop)return jumpHeight(age);
  const progress=clamp(age/LIFT.exitHopSeconds,0,1);
  return 4*LIFT.exitHopHeight*progress*(1-progress);
 };
 function startJump(){
- if(round.state!=='playing'||!layout.jump||flying()||round.elapsed-jumpAt<jumpDuration()||groundAt(player.z)>.08)return;
+ if(round.state!=='playing'||!layout.jump||flying()||bouncing()||round.elapsed-jumpAt<jumpDuration()||groundAt(player.z)>.08)return;
  jumpLead=Math.sin(stridePhase??time*14)<0?-1:1;
  liftHop=false;
  jumpAt=round.elapsed;
@@ -1016,6 +1041,7 @@ function startJump(){
 }
 const forwardPace=()=>{
  const pad=dashSpeed(activeDash?[activeDash]:null,round.distance);
+ if(bouncing())return (endlessRun?challengePace(round.elapsed+previewAge):layout.pace.base)*BOUNCE.speed;
  if(chapterScenery)return layout.pace.base+Math.max(pad,activeBelt?.speed??0,
   round.elapsed<chapterBoostUntil?ENDLESS.boostSpeed:0);
  if(!endlessRun)return runSpeed(round.distance,short,boostTuning)+Math.max(pad,
@@ -1047,7 +1073,7 @@ function followCamera(){
  const openView=level===2&&chase?followRunCamera:c;
  const edgeFollow=Math.sign(player.x)*Math.max(0,Math.abs(player.x)-3)*.40;
  const blend=endlessRun||chapterScenery?tunnelBlend(layout.tunnels,round.distance):0;
- const tunnelFollow=chapterScenery ? .68 : .88;
+ const tunnelFollow=chapterScenery||endlessRun ? .68 : .88;
  const cameraX=T.MathUtils.lerp(player.x*c.lateralFollow+edgeFollow,player.x*tunnelFollow,blend);
  const lift=flying()?flightHeight(round.elapsed):0;
  const view=blend?{height:T.MathUtils.lerp(openView.height,3.72,blend),back:T.MathUtils.lerp(openView.back,6.5,blend),
@@ -1094,7 +1120,7 @@ function showGesture(){
  delete guide.dataset.dismiss;
  const unseen=id=>!learned.has(id)&&!chapter.tutorials[id];
  let clue=(level===1||endlessRun)&&round.distance<25&&unseen('steer')?'steer':null;
- if(!testChapter&&!liftRun&&!flying()&&layout.jump&&unseen('jump')&&layout.courseObstacles?.some(item=>
+ if(!testChapter&&level!==24&&!liftRun&&!flying()&&layout.jump&&unseen('jump')&&layout.courseObstacles?.some(item=>
   item!==box&&item.kind==='case'&&!item.id.includes('jet-case')&&item.d>=round.distance-.4&&item.d<=round.distance+24))clue='jump';
  show('#gesture-guide',Boolean(clue&&!testChapter));
  if(clue&&!testChapter){
@@ -1192,11 +1218,11 @@ function moveRunner(step){
  if(caseBypass){
   const {item,side}=caseBypass;
   if(player.z<item.z-item.halfZ-RUNNER_RADIUS)caseBypass=null;
-  else if(Math.abs(goal-item.x)<item.halfX+RUNNER_RADIUS)
+  else if(endlessRun?(goal-item.x)*side<item.halfX+RUNNER_RADIUS+.05:Math.abs(goal-item.x)<item.halfX+RUNNER_RADIUS)
    goal=item.x+side*(item.halfX+RUNNER_RADIUS+.30);
  }
  const next=movementStep(player,step,goal,forwardPace()*(flying()?1:chase?.slowdown()??1));
- if(endlessRun&&chase?.slip>0&&!flying()){
+ if(endlessRun&&chase?.slip>0&&!flying()&&!bouncing()){
   const grip=TUNING.lateralSpeed*step*(chase.slip>.25?.30:.62);
   next.x=player.x+clamp(next.x-player.x,-grip,grip);
  }
@@ -1217,7 +1243,7 @@ function moveRunner(step){
   return moveInLift(step);
  }
  if(layout.courseObstacles?.length){
-  const moved=slidePastCourse(player,next,usableCourseObstacles(),obstacleAt,round.elapsed,round.elapsed+step,height);
+  const moved=slidePastCourse(player,next,playerCourseObstacles,obstacleAt,round.elapsed,round.elapsed+step,height);
   const lift=moved.touched;
   if(lift?.kind==='lift'&&moved.position.z>next.z+1e-5){
    const aligned=Math.abs(steerX-lift.x)<lift.opening*.5-.16;
@@ -1233,9 +1259,13 @@ function moveRunner(step){
   const blocking=moved.touched?.kind==='cart'&&moved.position.z-next.z<step*2.6?null:moved.touched;
   if(blocking&&courseContact!==blocking.id){
    const item=blocking;
-   if((item.kind==='column'||endlessRun&&item.kind==='case')&&!caseBypass)
+   if((item.kind==='column'||(endlessRun||level===24)&&item.kind==='case')&&!caseBypass)
     caseBypass={item,side:Math.sign(steerX-item.x)||1};
    events.push({kind:item.kind+'-contact',id:item.id,time:round.elapsed,distance:round.distance,x:player.x});
+   if(item.kind==='gate'&&endlessRun){
+    caseBypass={item,side:-Math.sign(item.x)};
+    hitWarningGate(item);
+   }
    chase?.stumble(round.elapsed,'player-bump',player);
    endlessRun?.breakChain();
   }
@@ -1269,8 +1299,8 @@ function moveRunner(step){
  blockedLast=touched;
  return position;
 }
-function airStrike(){
- const t=round.elapsed,height=flightHeight(t);
+function airStrike(height,takeoff,special){
+ const t=round.elapsed;
  const candidates=sources.filter(s=>s.active&&Math.abs(s.x-player.x)<3.35&&
   player.z-s.z<3.5&&player.z-s.z>-1.5);
  if(height>=.58){
@@ -1280,7 +1310,7 @@ function airStrike(){
    if(d>=0&&d<=reach&&Math.abs(x)<2.4)interchange.startAirSweep(Math.sign(x)||strikeSide,t);
   }
  }
- const palms=interchange.airPalms.map(palm=>interchange.sampleAirPalm(palm,t,flightAt,height));
+ const palms=interchange.airPalms.map(palm=>interchange.sampleAirPalm(palm,t,takeoff,height));
  if(height>=.58){
   for(const target of candidates){
    const first=Math.sign(target.x-player.x)===-1?1:0;
@@ -1292,7 +1322,7 @@ function airStrike(){
     strikeSide=-side;
     const contactPoint=new T.Vector3(target.x,1.07,target.z);
     interchange.impact(t,target.x,target.z,side);
-    landHit(target,side,null,{point:contactPoint,part:'air-palm',body:'upper torso',fraction},[],true);
+    landHit(target,side,null,{point:contactPoint,part:'air-palm',body:'upper torso',fraction},[],special);
     break;
    }
   }
@@ -1300,11 +1330,56 @@ function airStrike(){
  previousAirTargets.clear();
  for(const target of candidates)if(target.active)previousAirTargets.set(target,{x:target.x,z:target.z});
 }
+function hitWarningGate(item){
+ const previous=gateWarning;
+ const result=warningGateContact(previous,item.id,round.elapsed);
+ gateWarning=result.warning;
+ if(result.failed){
+  runFailure='warning-gate';
+  events.push({kind:'warning-gate-failed',id:item.id,first:previous.id,time:round.elapsed});
+  tone(135,.22,.095,58);
+ }else if(previous!==gateWarning){
+  events.push({kind:'warning-gate-hit',id:item.id,time:round.elapsed,until:gateWarning.until});
+  if(chase)chase.contactGraceUntil=round.elapsed+.46;
+  tone(440,.12,.070,207);
+ }
+}
+function stepBounce(previous){
+ const t=round.elapsed;
+ if(bounceRun&&t-bounceRun.at>=BOUNCE.seconds){
+  bounceLand={at:t,x:player.x,z:player.z};
+  events.push({kind:'bounce-land',id:bounceRun.id,time:t,distance:round.distance,x:player.x});
+  bounceRun=null;interchange.clearAirPalms();previousAirTargets.clear();
+  tone(118,.075,.068,83);
+ }
+ if(bounceRun||liftRun||flying()||bounceLand&&t-bounceLand.at<BOUNCE.sweepSeconds)return;
+ const spring=springBoxes.find(item=>!spentSprings.has(item.id)&&crossesSpring(previous,player,item));
+ if(!spring)return;
+ spentSprings.add(spring.id);
+ bounceRun={id:spring.id,at:t};
+ const sceneBox=world.courseObjects.find(item=>item.obstacle===spring);
+ if(sceneBox)sceneBox.bouncedAt=t;
+ jumpAt=-Infinity;liftHop=false;caseBypass=null;
+ interchange.clearAirPalms();previousAirTargets.clear();
+ events.push({kind:'bounce-start',id:spring.id,time:t,distance:round.distance,x:player.x});
+ tone(172,.19,.075,589);tone(325,.075,.036,655);
+}
+function landingStrike(){
+ if(!bounceLand)return;
+ const radius=landingReach(round.elapsed-bounceLand.at);
+ for(const target of sources){
+  if(!target.active||!inLandingSweep(bounceLand,target,radius)||
+   playerCourseObstacles.some(item=>item.height>1&&blocksPalm(bounceLand,target,[obstacleAt(item,round.elapsed)])))continue;
+  const side=Math.sign(target.x-bounceLand.x)||strikeSide;
+  const contact={point:new T.Vector3(target.x,1.07,target.z),part:'landing-palm',body:'upper torso',fraction:1};
+  landHit(target,side,null,contact,[],'bounce-land');
+ }
+}
 function stepInterchange(previous){
  const t=round.elapsed,d=round.distance;
  const picked=layout.jets.find(jet=>!usedJets.has(jet.id)&&previous.z>=jet.z-.76&&player.z<=jet.z+.76
   &&Math.abs(player.x-jet.x)<.94);
- if(picked&&!flying()&&!liftRun){
+ if(picked&&!flying()&&!liftRun&&!bouncing()){
   usedJets.add(picked.id);flightAt=t;flightLanded=false;jumpAt=-Infinity;liftHop=false;
   interchange.clearAirPalms();
   previousAirTargets.clear();
@@ -1319,7 +1394,7 @@ function stepInterchange(previous){
   events.push({kind:'jet-land',time:t,distance:d,x:player.x});
   tone(92,.09,.045,160);
  }
- const belt=air||player.y>.15?null:layout.belts.find(item=>d>=item.from&&d<item.to&&Math.abs(player.x-item.x)<item.half)??null;
+ const belt=air||bouncing()||player.y>.15?null:layout.belts.find(item=>d>=item.from&&d<item.to&&Math.abs(player.x-item.x)<item.half)??null;
  if(belt!==activeBelt){
   if(activeBelt){
    events.push({kind:'belt-exit',time:t,distance:d,id:activeBelt.id});
@@ -1369,13 +1444,23 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    if(level>=11||endlessRun)tickPalm(step);
    if(previousPlayer.y>0&&!player.y)events.push({kind:'jump-land',time:round.elapsed,distance:TUNING.startZ-player.z,x:player.x});
    round.distance=Math.min(exitDistance,TUNING.startZ-player.z);
+   if(springBoxes.length||bounceRun)stepBounce(previousPlayer);
    if(chapterScenery){
     stepInterchange(previousPlayer);
     advanceTransferStride(step);
    }
    if(endlessRun){
+    advanceTransferStride(step);
     if(round.elapsed<=steerIntentUntil||left||right)endlessRun.windowSteer+=Math.abs(player.x-previousPlayer.x);
     streamChallenge();
+    for(const item of playerCourseObstacles){
+     if(!item.pendingCrossing||item.d-round.distance>36)continue;
+     item.pendingCrossing=false;
+     const span=2.65-.64*clamp((round.elapsed+previewAge-105)/110,0,1);
+     const arrival=round.elapsed+(item.d-round.distance)/(challengePace(round.elapsed+previewAge)+.85);
+     item.travel.start=arrival-span/2;
+     item.travel.end=arrival+span/2;
+    }
     stepInterchange(previousPlayer);
     if(endlessRun.advance(round.elapsed)){
      void saveChallenge(runId,endlessRun.credits,challengeMetrics(),testChapter).then(saved=>{
@@ -1416,6 +1501,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    ready=T.MathUtils.damp(ready,approaching?1:0,approaching?26:15,step);
    attackStep(step,run,poseTime,previousPlayer);
    closePassedTargets();
+   if(runFailure==='warning-gate'){showContact();break;}
    const wasSlipping=chase?.slip>0;
    chase?.step(step,player,round.distance,round.elapsed,previousPlayer);
    if(!wasSlipping&&chase?.slip>0)endlessRun?.breakChain();
@@ -1426,16 +1512,17 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
   if(round.distance>exitDistance-21)dome.showJar();
   if(round.distance>exitDistance-13)dome.fillSpectators();
   if(boostAt!==null)world.lightBoost(Math.max(0,1-(round.elapsed-boostAt)/boost.cueTime));
-  world.hero.pose(time,{run:chapterScenery?transferEffort:liftRun?.38:run,
-   stridePhase:chapterScenery?transferStride:stridePhase,groundedStride:true,
+  world.hero.pose(time,{run:chapterScenery||endlessRun?transferEffort:liftRun?.38:run,
+   stridePhase:chapterScenery||endlessRun?transferStride:stridePhase,groundedStride:true,
    lean:chase?.slip?Math.sin(chase.slip*15)*.48:0,ready,swings,...jumpPose()});
-  if(flying()){
-   const h=flightHeight(round.elapsed),strength=T.MathUtils.smoothstep(h,0,1.4);
+  if(flying()||bouncing()){
+   const h=heightInAir(),strength=T.MathUtils.smoothstep(h,0,1.4);
+   const takeoff=flying()?flightAt:bounceRun.at-.24;
    const hero=world.hero;
    hero.pose(time,{run:0});
    hero.body.rotation.x=.23*strength;
    for(const palm of interchange.airPalms){
-    const {arm,wrist}=palm,cross=interchange.poseAirPalm(palm,round.elapsed,flightAt,h);
+    const {arm,wrist}=palm,cross=interchange.poseAirPalm(palm,round.elapsed,takeoff,h);
     if(arm.side===strikeSide)hero.body.rotation.y=-strikeSide*cross*.24;
     hero.solveArm(arm,hero.body.worldToLocal(hero.root.localToWorld(flightWrist.copy(wrist))));
     arm.wrist.rotation.set(.55+cross*.48,arm.side*.34,0);
@@ -1443,19 +1530,32 @@ function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-l
    for(const leg of hero.legs){
     leg.hip.rotation.x=.36*strength;leg.knee.rotation.x=.62*strength;
    }
+  }else if(bounceLand&&round.elapsed-bounceLand.at<.23){
+   const swing=T.MathUtils.smoothstep(round.elapsed-bounceLand.at,0,.12);
+   for(const arm of world.hero.arms){
+    flightWrist.set(arm.side*(.36+swing*.65),.16,.56-swing*.48);
+    world.hero.solveArm(arm,flightWrist);
+   }
   }
   poseCourseObjects(world,round.elapsed,player.z,player.x);
   if(level>=11||endlessRun)drawChapterProps(world,liftRun,usedLifts,spentPalms,round.elapsed,player.z);
   updatePeople(dt);chase?.pose(time);followCamera();updateHUD();if(frameTimes.length<4000)frameTimes.push(elapsed*1000);world.sampleFrame(elapsed*1000);if(round.distance>=exitDistance)finish();
- }else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'&&!chase?.caught){animateEnding(Math.min(elapsed,.05));}
+ }else if(round.state==='contact'){
+  escapeBeat-=dt;
+  if(escapeBeat<=0)challengeResult();
+ }else if(round.state==='ending'){animateEnding(dt);}else if(round.state==='result'&&!endlessRun&&!chase?.caught){animateEnding(Math.min(elapsed,.05));}
  showPursuitEdgeCue();
  world.cutaway(player.z);
  world.cullActors();
  if(round.state!=='result'||endAge<3.0)world.updateEffects(round.state==='result'?Math.min(elapsed,.05):dt);
- if(endlessRun||chapterScenery)interchange.update(round.elapsed,player,flying(),
-  tunnelBlend(layout.tunnels,round.distance),usedJets,activeBelt,beltAt,flightAt,chapterScenery?transferStride:null);
+ if(endlessRun||chapterScenery){
+  interchange.update(round.elapsed,player,flying(),tunnelBlend(layout.tunnels,round.distance),
+   usedJets,activeBelt,beltAt,flightAt,transferStride,bouncing());
+  interchange.drawLanding(round.elapsed,bounceLand);
+  interchange.drawGateWarning(round.elapsed,gateWarning);
+ }
  if(round.state!=='home'){
-  syncHero(ready,swings,heightInAir(),chapterScenery?transferStride:stridePhase,round.state!=='playing'||flying());
+  syncHero(ready,swings,heightInAir(),chapterScenery||endlessRun?transferStride:stridePhase,round.state!=='playing'||flying()||bouncing());
   world.render();
  }
  if(round.state==='playing')maxDraws=Math.max(maxDraws,world.renderer.info.render.calls);
@@ -1467,7 +1567,7 @@ $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',te
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
 for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);
 function smokingSnapshot(s){const p=s.actor.smokePoints(),a=s.actor.cigarette.localToWorld(new T.Vector3(.07,-.13,.045)).project(world.camera),b=s.actor.cigarette.localToWorld(new T.Vector3(.42,-.13,.045)).project(world.camera);return{id:s.id,depth:player.z-s.z,phase:p.phase,exhaling:p.exhaling,tip:p.tip.toArray(),mouth:p.mouth.toArray(),cigarettePixels:Math.hypot((a.x-b.x)*innerWidth/2,(a.y-b.y)*innerHeight/2),smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).map(p=>p.type)};}
-window.airGame={snapshot:()=>({challenge:endlessRun?{...challengeMetrics(),cruise:challengePace(round.elapsed+previewAge),previewAge,credits:endlessRun.credits,chain:endlessRun.chain,sections:challengeSections.length,bays:world.streamBays?.length,belts:layout.belts,tunnels:layout.tunnels,jets:layout.jets,belt:activeBelt?.id??null,flight:flying(),usedJets:[...usedJets]}:null,chase:chase?.snapshot()??null,actualSpeed,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:'20.4.3',state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,lifts:layout.lifts??[],palmsOnRoute:layout.palms??[],lift:liftRun?.item.id??null,liftSeconds,palmClock,palmScale,palmLeft:Math.max(0,palmUntil-palmClock),
+window.airGame={snapshot:()=>({challenge:endlessRun?{...challengeMetrics(),cruise:challengePace(round.elapsed+previewAge),failure:runFailure??(chase?.caught?'pursuit':null),gateWarning,previewAge,credits:endlessRun.credits,chain:endlessRun.chain,sections:challengeSections.length,bays:world.streamBays?.length,belts:layout.belts,tunnels:layout.tunnels,jets:layout.jets,belt:activeBelt?.id??null,flight:flying(),usedJets:[...usedJets]}:null,chase:chase?.snapshot()??null,actualSpeed,bounce:bounceRun?{...bounceRun}:null,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:'20.5.0',state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,lifts:layout.lifts??[],palmsOnRoute:layout.palms??[],lift:liftRun?.item.id??null,liftSeconds,palmClock,palmScale,palmLeft:Math.max(0,palmUntil-palmClock),
  endingPose:{hero:world.hero.root.position.toArray(),yaw:world.hero.root.rotation.y,camera:world.camera.position.toArray(),
   cameraRotation:world.camera.quaternion.toArray(),
   domeY:dome.dome.position.y,jar:dome.dome.id,jarScale:dome.dome.scale.x,jarPosition:dome.dome.position.toArray(),
