@@ -114,3 +114,26 @@ body:not(.playing) #sound .game-sound-note,body:not(.playing) #sound.muted::afte
   mask-image:linear-gradient(transparent 0px,#000 var(--blend-height),#000 79%,transparent 99%);
  }
 }
+
+/* The trial shortcut and the map share one picker. */
+#home .home-actions{gap:clamp(6px,2vw,10px)}
+#home .home-actions :is(button,a){gap:.25em;white-space:nowrap;font-size:clamp(14px,4.1vw,17px)}
+#home .home-actions #open-trials{flex:1.46;background:linear-gradient(#fffdea,#fff0bb);color:#875010}
+#map-dialog.trials-only{width:min(calc(100% - 28px),380px);padding:16px}
+#map-dialog.trials-only :is(#stage-map,#transfer-picker,.trial-group h3){display:none}
+#map-dialog.trials-only .map-title{font-size:21px;margin:5px 0 18px}
+.trial-group{clear:both;margin:0 0 12px}
+.trials-only .trial-group{margin:0}
+.trial-group h3{font-size:15px;margin:0 0 7px;color:#186d66}
+.trial-group small{display:block;color:#526664;margin:10px 0 0;text-align:center;font-size:12px}
+.trial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.trial-grid button{display:grid;place-content:center;gap:3px;border-radius:15px;cursor:pointer;color:#185751;background:linear-gradient(#f4fff9,#dcf4ee);border:1px solid #96cec1;box-shadow:0 2px #8abfb3;padding:10px 3px;font-weight:700;font-size:14px;min-height:68px}
+.trial-grid b{font-size:17px;color:#087568}
+.trial-grid button:active{transform:translateY(2px);box-shadow:none}
+.trial-grid button[aria-pressed=true]{outline:2px solid #109285;outline-offset:-2px}
+@media(orientation:landscape) and (max-width:700px){
+ #home .boarding{width:46vw}
+ body:not(.playing) #home{padding-right:4vw}
+ #home .home-actions :is(button,a){font-size:13px}
+}
+#transfer-picker .level-picker{grid-template-columns:repeat(4,minmax(0,1fr))}

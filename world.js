@@ -80,12 +80,13 @@ export class World{
   for(const x of [-5.05,5.05]){box(segment,x,.03,-12,.10,.018,24,'#e7b64c');box(segment,x+(x>0?.35:-.35),.03,-12,.085,.017,24,'#e3e6e3');const tactile=x+(x>0?-.45:.45);box(segment,tactile,.027,-12,.32,.025,24,'#d5af58');for(let z=-.15;z>-24;z-=.36)for(const dx of [-.09,0,.09])box(segment,tactile+dx,.046,z,.035,.012,.23,'#ebcb72');}
   for(let x=-5.4;x<=5.4;x+=1.2)box(segment,x,.025,-12,.015,.008,24,'#8f9ea7');for(let z=0;z>-24;z-=1.2)box(segment,0,.025,z,11.1,.008,.014,'#91a0a9');
   for(const x of [-7.35,7.35]){box(segment,x,-1.4,-12,3.35,.22,24,'#52616c');for(let z=0;z>-24;z-=.72)box(segment,x,-1.22,z,2.6,.15,.18,'#7d8589');for(const rail of [-.72,.72])box(segment,x+rail,-1.1,-12,.13,.14,24,'#b6c0c7');}
+  const fixedTrain=new T.Group();
   // A 24 m visual bay compresses event distances without changing the carriage proportions.
-  box(segment,7.35,1.15,-12,3.2,3.35,23.5,'#e0e4e7');box(segment,7.35,2.80,-12,2.95,.24,23.3,'#c7d0d6');
-  box(segment,5.738,1.8,-12,.025,.89,23.3,'#293c4b');box(segment,5.718,.74,-12,.023,.11,23.3,'#2c527a');box(segment,5.714,.6,-12,.02,.035,23.3,'#8a9ca9');
-  for(let z=-1.7;z>-23.5;z-=2.65){box(segment,5.71,1.82,z,.018,.69,1.72,'#345565');box(segment,5.695,2.09,z,.012,.045,1.65,'#7996a5');box(segment,5.69,1.8,z+.76,.012,.65,.035,'#233844');}
-  for(const z of [-3,-21]){box(segment,5.70,1.18,z,.055,2.27,1.10,'#b6c3cb');box(segment,5.66,1.18,z,.022,2.15,.98,'#dce2e5');box(segment,5.64,1.72,z,.018,.74,.68,'#304451');box(segment,5.62,1.17,z,.018,2.14,.022,'#61737e');box(segment,5.56,.10,z,.32,.13,1.10,'#7e909b');}
-  box(segment,7.35,1.0,-23.89,2.5,2.45,.28,'#3a4854');for(let z=-23.73;z>-24;z-=.06)box(segment,5.94,1.04,z,.18,2.45,.024,'#6c7780');
+  box(fixedTrain,7.35,1.15,-12,3.2,3.35,23.5,'#e0e4e7');box(fixedTrain,7.35,2.80,-12,2.95,.24,23.3,'#c7d0d6');
+  box(fixedTrain,5.738,1.8,-12,.025,.89,23.3,'#293c4b');box(fixedTrain,5.718,.74,-12,.023,.11,23.3,'#2c527a');box(fixedTrain,5.714,.6,-12,.02,.035,23.3,'#8a9ca9');
+  for(let z=-1.7;z>-23.5;z-=2.65){box(fixedTrain,5.71,1.82,z,.018,.69,1.72,'#345565');box(fixedTrain,5.695,2.09,z,.012,.045,1.65,'#7996a5');box(fixedTrain,5.69,1.8,z+.76,.012,.65,.035,'#233844');}
+  for(const z of [-3,-21]){box(fixedTrain,5.70,1.18,z,.055,2.27,1.10,'#b6c3cb');box(fixedTrain,5.66,1.18,z,.022,2.15,.98,'#dce2e5');box(fixedTrain,5.64,1.72,z,.018,.74,.68,'#304451');box(fixedTrain,5.62,1.17,z,.018,2.14,.022,'#61737e');box(fixedTrain,5.56,.10,z,.32,.13,1.10,'#7e909b');}
+  box(fixedTrain,7.35,1.0,-23.89,2.5,2.45,.28,'#3a4854');for(let z=-23.73;z>-24;z-=.06)box(fixedTrain,5.94,1.04,z,.18,2.45,.024,'#6c7780');
   box(segment,-12,-.12,-12,4,.25,24,'#a6b2ba');
   const support=new T.Group();
   box(support,0,3.13,0,.34,6.26,.34,'#d0d8dd');
@@ -99,6 +100,10 @@ export class World{
    box(canopy,0,6.9,z-3,3.2,.08,6.1,'#c0ced8');for(const x of [-4.3,-1.7,1.7,4.3])box(canopy,x,6.48,z-3,.065,.10,6.1,'#899ba9');
   }
   mergeColored(segment);mergeColored(canopy);
+  // Trials supply their own moving doors. Keep a single shared mesh for the regular carriage.
+  const carriage=mergeColored(fixedTrain);
+  carriage.name='fixed-carriage';
+  segment.add(carriage);
   this.stationTail=[];
   for(let i=-1;i<17;i++){
    const s=segment.clone(true);s.position.z=-i*24;this.stage.add(s);
@@ -138,6 +143,12 @@ export class World{
   this.lookBackSign.rotation.y=Math.PI;
   this.lookBackSign.material.side=T.FrontSide;
   const scenery=new T.Group();for(let i=0;i<18;i++){ball(scenery,-17-(i%3)*3,1.6+(i%4)*.5,-i*12,3,2.8,4,'#819b9c');}mergeColored(scenery);this.stage.add(scenery);
+ }
+ setTrainVisible(visible){
+  for(const bay of this.stage.children){
+   const train=bay.children.find(child=>child.name==='fixed-carriage');
+   if(train)train.visible=visible;
+  }
  }
  widenPlatform(){const cache=new Map(),wide=x=>Math.abs(x)<=5.6?x*1.5:x+Math.sign(x)*2.8;for(const root of [this.stage,this.roof])root.traverse(m=>{if(!m.isMesh)return;if(m.geometry.attributes.color){if(!cache.has(m.geometry)){const g=m.geometry.clone(),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setX(i,wide(p.getX(i)));p.needsUpdate=true;g.computeBoundingSphere();cache.set(m.geometry,g);}m.geometry=cache.get(m.geometry);}else m.position.x=wide(m.position.x);});}
  streamStation(z){

@@ -34,13 +34,13 @@ function crossedBody(from,to,runnerBefore,runner){
 }
 const clamp=T.MathUtils.clamp;
 // Both the floor mesh and the point test use these same sampled shoreline vertices.
-export function waterShape(seed, x, z, classic=false){
+export function waterShape(seed, x, z, classic=false,width=1,depth=1){
  const phase=(seed%97)*.31;
  const outline=Array.from({length:64},(_,i)=>{
   const angle=i*Math.PI/32;
   const radius=.931+.035*Math.sin(3*angle+phase)+.021*Math.cos(5*angle-phase)+.012*Math.sin(7*angle+phase*2);
   const shoreline=classic?radius:.896+.061*Math.sin(2*angle+phase)+.139*Math.sin(3*angle-phase)+.040*Math.cos(4*angle+phase);
-  return {x:Math.cos(angle)*Math.min(1,shoreline)*1.34,z:Math.sin(angle)*Math.min(1,shoreline)*(classic?2.6:1.14)};
+  return {x:Math.cos(angle)*Math.min(1,shoreline)*1.34*width,z:Math.sin(angle)*Math.min(1,shoreline)*(classic?2.6:1.14)*depth};
  });
  const bounds={left:Math.min(...outline.map(p=>p.x)),right:Math.max(...outline.map(p=>p.x)),
   back:Math.min(...outline.map(p=>p.z)),front:Math.max(...outline.map(p=>p.z))};
@@ -66,8 +66,9 @@ export class Chase {
   this.runnerVx=0;this.runnerLane=0;
   this.challengeWave=this.endless?{number:0,joined:0,cap:0,openUntil:0,restUntil:0}:null;
   this.immunity=0;this.contactGraceUntil=0;this.dangerUntil=0;this.pressureUntil=0;this.lastMistake=-Infinity;this.lastPursuitSetback=-Infinity;this.slip=0;this.done=false;this.caught=false;this.puddles=new Set();this.notice=null;
+  this.trialPace=pursuit?.chasePace??speed;this.previewSight=Boolean(pursuit?.visibleCatch);this.hideWaterSign=pursuit?.hideWaterSign;this.followFrom=pursuit?.startDistance;this.followUntil=pursuit?.allowExtraUntil;
   const side=seed===209?-1:1;
-  this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48));
+  this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48),false,pursuit?.waterWidth,pursuit?.waterDepth);
   this.stopDistance=pursuit?.stopDistance??266;
   this.waves=pursuit?.waves??secondWaves;
   this.attackWindows=pursuit?.attackWindows??[];
@@ -101,7 +102,7 @@ export class Chase {
    glint.rotation.x=-Math.PI/2;glint.position.set(water.x,.063,water.z);root.add(glint);
    this.surfaceMeshes.push(glint);
   }
-  if(!this.endless){
+  if(!this.endless&&!this.hideWaterSign){
    const waterSign=new T.Group();root.add(waterSign);
    box(waterSign,water.x+Math.sign(water.x)*4.15,.53,water.z+1.83,.63,1.06,.39,'#b8c9cc');
    this.world.sign(waterSign,'小心地滑','水渍',.61,.51,water.x+Math.sign(water.x)*4.15,.66,water.z+2.035,'#d1e6e5','#3e5557',148);
@@ -143,7 +144,7 @@ export class Chase {
  }
  patrol(source,time){return this.recruitChallenge(source,time,true);}
  cleanPace(time){
-  return this.endless?challengePace(time+this.previewAge):speed;
+  return this.endless?challengePace(time+this.previewAge):this.trialPace;
  }
  recruitChallenge(source,time,patrol=false){
   const wave=this.challengeWave,age=difficultyAge(time+this.previewAge);
@@ -196,7 +197,7 @@ export class Chase {
   const crowd=this.people.filter(p=>p.state!=='out');
   const advanced=section?.lunge&&!this.advancedUsed.has(section.key);
   const normalMax=pursuitLimits[this.level]??4;
-  const from=followStarts[this.level]??43;
+  const from=this.followFrom??followStarts[this.level]??43;
   const growth=clamp((source.d-from)/(this.stopDistance-from-8)*(this.level>=18?1.2:1),0,1);
   const nearLift=this.courseObstacles.some(item=>item.kind==='lift'&&
    item.d-source.d>=LIFT.recruitTail&&item.d-source.d<=LIFT.recruitLead);
@@ -204,7 +205,7 @@ export class Chase {
   const extra=nearLift?LIFT.recruitExtra:0;
   const cap=Math.min(max,Math.max(section?.cap??1,2+Math.floor((normalMax-1)*growth))+extra);
   const reserve=!advanced&&this.waves.some(w=>w.lunge&&!this.advancedUsed.has(w.key)&&source.d<w.to);
-  const eligible=section||source.d>=from&&source.d<this.stopDistance-8;
+  const eligible=section||source.d>=from&&source.d<Math.min(this.stopDistance-8,this.followUntil??Infinity);
   const inWave=section?crowd.filter(p=>p.wave===section.key).length:0;
   const selected=eligible&&!this.done&&!this.selected.has(source.id)&&
    crowd.length<Math.min(max,cap-(reserve?1:0))&&
@@ -339,7 +340,7 @@ export class Chase {
  }
  canCatch(person,time){
   return !this.hiddenLift&&this.immunity<=0&&
-   (!this.endless||((person.visibleFor??0)>=.35&&person.visibleNow&&time>=this.contactGraceUntil));
+   (!this.endless&&!this.previewSight||((person.visibleFor??0)>=.35&&person.visibleNow&&time>=this.contactGraceUntil));
  }
  step(dt,player,distance,time,previousPlayer){
   this.time=time;
@@ -361,7 +362,7 @@ export class Chase {
   this.startWindowAttack(distance,time,player);
   const runnerPace=this.endless?(previousPlayer.z-player.z)/Math.max(.001,dt):0;
   for(const person of this.people){
-   if(this.endless){
+   if(this.endless||this.previewSight){
     const p=person.source.actor.root.position;
     chaseProjection.set(p.x,p.y+.58,p.z).project(this.world.camera);
     person.visibleNow=Math.abs(chaseProjection.x)<.94&&Math.abs(chaseProjection.y)<.91&&Math.abs(chaseProjection.z)<1&&
@@ -602,7 +603,7 @@ export class Chase {
   const pace=this.cleanPace(time);
   const catchup=this.endless?clamp((pace-16)/8,0,1)*clamp((gap-5.1)/5.8,0,1)*6.1:0;
   const pressure=this.endless&&time<this.pressureUntil?.82:0;
-  const chaseSpeed=this.endless?pace+catchup+pressure+(chaseAge>.42?1.63+.77*clamp((difficultyAge(time+this.previewAge)-70)/145,0,1):0):speed;
+  const chaseSpeed=this.endless?pace+catchup+pressure+(chaseAge>.42?1.63+.77*clamp((difficultyAge(time+this.previewAge)-70)/145,0,1):0):this.trialPace;
   const stride=detouring||this.endless?Math.sqrt(chaseSpeed**2-Math.min(chaseSpeed*.78,Math.abs(person.vx))**2):chaseSpeed;
   const next={x:clamp(p.x+person.vx*dt,-laneLimit,laneLimit),z:p.z-stride*dt};
   const {position,touched}=slidePastBins(p,next,this.obstacles);
