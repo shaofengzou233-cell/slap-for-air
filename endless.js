@@ -7,11 +7,14 @@ export const ENDLESS={span:187.5,windowSeconds:30,qualifyingHits:3,chainSeconds:
  flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
 
 // Advance difficulty only. Animation, rewards and reaction timers use real seconds.
-export function difficultyAge(seconds){
- return seconds+Math.min(60,Math.max(0,seconds-10)/3);
+export function difficultyAge(seconds,distance=0){
+ // Accelerate between 400 and 490 m without changing the opening or the late cap.
+ const u=Math.max(0,Math.min(1,(distance-400)/90));
+ const early=44*u*u*(3-2*u)*Math.max(0,Math.min(1,(137.5-seconds)/97.5));
+ return seconds+Math.min(60,Math.max(0,seconds-10)/3)+early;
 }
-export function challengePace(seconds){
- const time=difficultyAge(seconds);
+export function challengePace(seconds,distance=0){
+ const time=difficultyAge(seconds,distance);
  const steps=[[0,12.5],[30,14.6],[60,16.6],[90,18.25],[135,20.0],[180,21.5],[240,23],[300,24]];
  for(let i=1;i<steps.length;i++){
   const [end,speed]=steps[i],[start,base]=steps[i-1];
@@ -19,8 +22,8 @@ export function challengePace(seconds){
  }
  return 24;
 }
-export function challengeSpeed(time,{flight=false,pad=0,belt=false,combo=false}={}){
- const pace=challengePace(time);
+export function challengeSpeed(time,{flight=false,pad=0,belt=false,combo=false,distance=0}={}){
+ const pace=challengePace(time,distance);
  if(flight)return Math.min(28.5,pace*ENDLESS.flightSpeed);
  return Math.min(ENDLESS.groundLimit,pace+Math.max(pad,belt?ENDLESS.beltSpeed:0,combo?ENDLESS.boostSpeed:0));
 }
@@ -56,8 +59,8 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  const targets=[],courseObstacles=[],lifts=[],palms=[],dashes=[],attackWindows=[],belts=[],tunnels=[],jets=[];
  const scheduled=offset=>{
   const gap=base+offset-distance;
-  const midpoint=time+previewAge+gap/(2*challengePace(time+previewAge));
-  return time+gap/challengePace(midpoint);
+  const midpoint=time+previewAge+gap/(2*challengePace(time+previewAge,distance));
+  return time+gap/challengePace(midpoint,distance+gap/2);
  };
  const add=(offset,x,options={})=>{
   targets.push({...point('target-'+targets.length,offset,Math.max(-5.4,Math.min(5.4,x))),
@@ -144,19 +147,43 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   add(luggageRow+5.5,-side*3.65,{encounter:'case-exit'});
  }
  if(flight){
-  const offset=97+random()*4-8*Math.max(0,Math.min(1,(difficultyAge(scheduled(97)+previewAge)-65)/40)),x=side*(demo?2.54+random()*.44:3.82+random()*.72);
-  const expectedFlight=challengeSpeed(scheduled(offset)+previewAge+1.5,{flight:true});
+  const offset=97+random()*4-8*Math.max(0,Math.min(1,(difficultyAge(scheduled(97)+previewAge,base+97)-65)/40)),x=side*(demo?2.54+random()*.44:3.82+random()*.72);
+  const expectedFlight=challengeSpeed(scheduled(offset)+previewAge+1.5,{flight:true,distance:base+offset+37});
   const exit=Math.min(179.3,Math.max(164,offset+expectedFlight*ENDLESS.flightSeconds+1.6+landingJitter*.4));
   jets.push(point('jet',offset,x));
   courseObstacles.push({...point('jet-case',offset+21,x-side*.68),kind:'case',halfX:.91,halfZ:.50,corner:.12,height:.40});
-  const turn=demo||random()<.78;
-  const lanes=[x*.80,x*.45,turn?-side*(1.50+random()*.55):x*.38,
-   turn?-side*.55:x*.22,side*(1.30+random()*.50),side*(1.60+random()*.45)];
-  for(const [i,seconds] of [.30,.75,1.23,1.72,2.19,2.65].entries()){
-   const lane=lanes[i],d=offset+seconds*expectedFlight+extra()*.15;
-   add(d,lane-.34,{jetTarget:true,encounter:'jet-'+i});
-   add(d+.64+random()*.39,lane+.42,{jetTarget:true,encounter:'jet-'+i});
-   if(i<5)add(d+2.14+random()*.55,lane-.15,{jetTarget:true,encounter:'jet-'+i});
+  // Sweep through unequal bursts. Budget the route in flight seconds, so a
+  // late-game takeoff still gets its last crowd before the descent.
+  const air=rng(seed^Math.imul(index+11,0x41ab932d));
+  const count=4+Math.floor(air()*3),total=22+Math.floor(air()*9);
+  const sizes=Array(count).fill(2);
+  for(let left=total-2*count;left>0;left--){
+   const room=sizes.flatMap((n,i)=>n<8?[i]:[]);
+   sizes[room[Math.floor(air()*room.length)]]++;
+  }
+  // Mix a short pickup with a close-packed finish, or reverse the accent.
+  const accent=air()<.55?count-1:1;
+  const small=(accent+1+Math.floor(air()*(count-1)))%count;
+  while(sizes[accent]<7&&sizes[small]>2){sizes[accent]++;sizes[small]--;}
+  const turn=1+Math.floor(air()*(count-2));
+  const widths=sizes.map(n=>Math.ceil(n/2)+air()*.84);
+  const gaps=sizes.slice(1).map(()=>.85+air()*1.5);
+  const unit=2.40/[...widths,...gaps].reduce((a,b)=>a+b,0);
+  let clock=.23,center=x*.80;
+  for(const [i,n] of sizes.entries()){
+   const style=Math.floor(air()*3),duration=widths[i]*unit;
+   const aim=i===turn?-side*(1.7+air()*1.65):i===count-1?side*(.6+air()*2.25):(air()-.45)*5.8;
+   const next=center+Math.max(-3.65,Math.min(3.65,aim-center));
+   const rows=style===0?n:Math.ceil(n/2),wing=.56+air()*.48;
+   for(let j=0;j<n;j++){
+    const row=style===0?j:Math.floor(j/2),u=row/Math.max(1,rows-1);
+    const lane=center+(next-center)*u;
+    const spread=style===0?0:(j%2?1:-1)*wing*(style===1?1:.55+u*.74);
+    const at=clock+duration*u+(style!==0&&j%2?.017:0);
+    add(offset+at*expectedFlight,lane+spread+(air()-.5)*.23,
+      {jetTarget:true,encounter:'jet-'+i});
+   }
+   center=next;clock+=duration+(gaps[i]??0)*unit;
   }
   stagger(offset-7.5,x*.52,[[0,2,3.2],[.1,1,2.8]],'jet-approach');
   stagger(exit,landingLane+side*.46,[[0,2,3.0],[.47,2,3.1],[.10,2,3.1]],'landing');
@@ -213,7 +240,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   group(63+extra(),[lane,lane*.86,lane*.62,lane*.15,-lane*.25].map(x=>x/side));
  }
  // Leave each lift, takeoff, recovery and belt exit usable.
- const arrivalAge=scheduled(52)+previewAge,age=difficultyAge(arrivalAge);
+ const arrivalAge=scheduled(52)+previewAge,age=difficultyAge(arrivalAge,base+52);
  const roll=rng(seed^Math.imul(index+9,0x7cbe6f13));
  const zig=roll()<.5?1:-1;
  function cases(key,at,sign,count){
@@ -221,7 +248,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   courseObstacles.push({...point(key,at,x),kind:'case',joinedCases:count,
     halfX:count===3?3.06:2.06,halfZ:.48,corner:.11,height:.40});
  }
- if(age>=42){
+ if(age>=42||index===2){
   const firstCase=courseObstacles[0];
   firstCase.joinedCases=age>=110&&roll()<.69?3:2;
   firstCase.x=(tunnel?Math.sign(belts[0].x):zig)*(firstCase.joinedCases===3?1.05:1.74);
@@ -231,7 +258,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
    nextCase.joinedCases=2;nextCase.halfX=2.04;nextCase.x=-zig*1.9;
   }
  }
- if(age>=76){
+ if(age>=76||index===2){
   const gap=age<140?26:age<200?23:21;
   if(!tunnel||age>=144)cases('switch',earlyCase+gap+roll()*2,-Math.sign(courseObstacles[0].x),age>184&&roll()<.65?3:2);
   if(!flight&&phase!==4&&age>=105){
@@ -250,7 +277,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   point('water',73+extra(),-(Math.sign(belts.at(-1)?.x??side))*2.68);
  const gates=rng(seed^Math.imul(index+19,0x696e6c));
  if(!flight&&phase!==4&&gates()<(age>=72?.65:.48)){
-  const buffer=challengePace(arrivalAge)*.66;
+  const buffer=challengePace(arrivalAge,base+52)*.66;
   const fits=(d,replace)=>Math.abs(d-water.d)>buffer+3&&
    tunnels.every(t=>d>t.to+7||d+SERVICE_GATE.length<t.from-7)&&
    belts.every(b=>d>b.to+8||d+SERVICE_GATE.length<b.from-8)&&
@@ -273,7 +300,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   const start=Math.floor(springRandom()*picks.length);
   for(let i=0;i<picks.length;i++){
    const at=picks[(start+i)%picks.length]+springRandom()*2;
-   const hopPace=challengePace(scheduled(at)+previewAge)*BOUNCE.speed;
+   const hopPace=challengePace(scheduled(at)+previewAge,base+at)*BOUNCE.speed;
    const landing=at-.57+hopPace*BOUNCE.seconds;
    if(landing>178||tunnels.some(t=>base+at-2<t.to&&base+landing+2>t.from)||
     jets.some(j=>j.d<base+landing+8)||lifts.some(l=>Math.abs(l.d-base-landing)<10)||
@@ -294,6 +321,13 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   }
  }
  // These are ordinary visible runners before they decide to follow.
+ // The third stretch begins at 375 m. Let visible runners close in before
+ // the opposite-side luggage; the belt or a jump remains an escape.
+ if(index===2){
+  add(27+roll()*3,-side*2.45,{patrol:true});
+  add(56+roll()*2,side*3.65,{patrol:true});
+  attackWindows.push({from:base+43,to:base+55,attack:'pounce'});
+ }
  const scout=flight?173:82;
  add(scout+random()*3,side*(3.05+random()*.85),{patrol:true});
  if(age>=105){

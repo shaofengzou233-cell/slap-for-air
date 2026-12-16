@@ -1,4 +1,4 @@
-import {EXTRA_ROUTES,EXTRA_STAGES,buildExpress} from './express-stages.js?v=21.0.0';
+import {EXTRA_ROUTES,EXTRA_STAGES,buildExpress} from './express-stages.js?v=21.1.0';
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
 import {BOUNCE,springBox} from './bounce.js?v=20.5.0';
 
@@ -167,6 +167,7 @@ export function trialCourse(level,seed){
   group('outer-bank',water+15,water+19,-4.85,-4.2,3,'line');
   group('detour',water+4,water+16,4.35,3.35,3,'line');
   group('under-roof',168,187,2.5,edge,6);
+  palm(164,2.45);
   cases(196,1.1);group('second-lure',203,229,-4.4,2.35,8,'split');
   group('splash-cut',238,247,2.05,.8,4,'pair');
   group('third-lure',253,268,-3,-1.8,5,'line');

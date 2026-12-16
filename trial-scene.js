@@ -1,6 +1,6 @@
 import {T,box,mergeColored} from './world.js?v=20.5.3';
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
-import {railPassengerPose,TRAIN} from './trial-courses.js?v=21.0.0';
+import {railPassengerPose,TRAIN} from './trial-courses.js?v=21.1.0';
 
 const FRONT=TRAIN.front,PORT=1.24,OPEN=.46;
 const zAt=d=>TUNING.startZ-d;

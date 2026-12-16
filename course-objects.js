@@ -136,7 +136,9 @@ export function setCourseObjects(world,obstacles=[]){
 export function poseCourseObjects(world,time,runnerZ,runnerX=0){
  for(const {root,obstacle,worker,column,lamp,rail,bouncedAt} of world.courseObjects??[]){
   const {x,z}=obstacleAt(obstacle,time);
-  const visible=runnerZ-z<(rail?51:42)&&runnerZ-z>-13;
+  // A long divider can still span the runner after its centre is behind the camera.
+  const extent=obstacle.kind==='queue'?obstacle.halfZ:0;
+  const visible=runnerZ-z<(rail?51:42)+extent&&runnerZ-z>-13-extent;
   root.position.set(x,0,z);root.visible=visible;
   if(bouncedAt!==undefined){
    const age=time-bouncedAt;

@@ -106,6 +106,7 @@ export function saveChapterResult(level,score,test,runId){
       chapter.unlocked=Math.max(chapter.unlocked,Math.min(LAST_STAGE,level+1));
       if(typeof runId==='string'&&/^[a-f0-9-]{24,64}$/.test(runId)&&!Object.hasOwn(chapter.runs,runId)){
         chapter.runs[runId]=level;
+        bankFullCollection(chapter);
       }
     }
     for(const [key,value] of Object.entries(chapter.records)){
@@ -125,12 +126,29 @@ export function saveChapterResult(level,score,test,runId){
 export function saveChallenge(runId,credits,record,test=false){
  if(typeof runId!=='string'||!/^[a-f0-9-]{24,64}$/.test(runId))return Promise.resolve(false);
  return changeChapter(chapter=>{
-  if(count(credits)>count(chapter.challengeRuns[runId]))chapter.challengeRuns[runId]=credits;
+  if(count(credits)>count(chapter.challengeRuns[runId])){
+   chapter.challengeRuns[runId]=credits;
+   bankFullCollection(chapter);
+  }
   for(const metric of ['score','hits','distance']){
    chapter.challengeBest[metric]=Math.max(count(chapter.challengeBest[metric]),count(record[metric]));
   }
   return true;
  },false,test);
+}
+
+export function collectionComplete(chapter){
+ return Object.keys(GLOVE_NAMES).every(key=>chapter.skins?.includes(key));
+}
+
+// After the last unlock every further ticket would only give a boost.
+// Credit it inside the same locked save, including unspent tickets from older builds.
+function bankFullCollection(chapter){
+ if(!collectionComplete(chapter))return;
+ for(const ticket of rewardProgress(chapter).pending){
+  chapter.ticketClaims[ticket]={skin:null,boost:true,auto:true};
+  chapter.gloves++;
+ }
 }
 
 export function rewardProgress(chapter){
@@ -185,6 +203,7 @@ export async function claimRewards(hits,{id=null,ticket=null,test=false}={}){
   }
   record=ticketRecord?{...ticketRecord,fixed}:fixed;
   if(ticketRecord)chapter.ticketClaims[ticket]=record;
+  bankFullCollection(chapter);
   return true;
  },true,test);
  if(saved)return record;

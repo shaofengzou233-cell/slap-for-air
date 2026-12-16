@@ -4,7 +4,7 @@ import {GLOVE_NAMES,STAR_DOME_REWARD,REWARD_NODES} from './glove-rewards.js?v=17
 import {World, T} from './world.js?v=18.0.0';
 import {COVER, makeCrowd, crowdPositions, sizeAt, aimFrom, coveredAtLanding} from './quick-dome-config.js?v=1.1';
 
-import {readChapter, hasBonus, claimRewards, rewardProgress, equipGlove} from './chapter-progress.js?v=21.0.0';
+import {readChapter, hasBonus, claimRewards, rewardProgress, equipGlove} from './chapter-progress.js?v=21.1.0';
 
 const byId = id => document.getElementById(id);
 const pad = byId('dome-pad');

@@ -1,4 +1,4 @@
-import {TRIAL_STAGES,trialCourse} from './trial-courses.js?v=21.0.0';
+import {TRIAL_STAGES,trialCourse} from './trial-courses.js?v=21.1.0';
 import {rephrase} from './course-rhythm.js?v=17.0.0';
 import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=17.0.0';
 import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=17.0.0';

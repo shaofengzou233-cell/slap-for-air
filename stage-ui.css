@@ -26,3 +26,39 @@
 @media(prefers-reduced-motion:reduce) {
  #case-swipe .case-hand,#case-swipe .case-touch {animation:none}
 }
+
+/* Use the same number during play, pause and settlement. */
+#score-counter #live-stage{display:block;font-size:16px;line-height:1.2;font-weight:850;color:#116b67;letter-spacing:0;white-space:nowrap}
+#score-counter{top:max(12px,env(safe-area-inset-top));padding-top:8px}
+#score-counter #live-score{font-size:26px}
+#result .result-ticket{padding:20px 23px 12px;border-radius:26px;border:1px solid #fff;background:#fffdf6}
+#result #result-level-label{font-size:18px;line-height:1.4;font-weight:850;letter-spacing:0;color:#245756;margin:0 0 7px}
+#result #star-heading{background:none;box-shadow:none;color:#127f77;font-size:27px;margin:0 0 3px;padding:0;letter-spacing:1px}
+#result .final-stars{letter-spacing:.03em;line-height:1.13;color:#ffb62f;text-shadow:0 2px #cd7e23}
+#result .score-details{margin:9px 0 3px;gap:8px}
+#result #star-gap:empty{display:none}
+#result .career-increase{margin:7px 0;background:transparent;padding:2px 0}
+#result #career-increase strong{font-size:20px}
+#result .result-ticket>.reward-progress{order:2;margin:3px 0;min-height:29px;border-top:1px solid #cce2db;padding-top:6px}
+#result #bonus-result:not(.hidden){display:inline-flex;align-items:center;justify-content:center;color:#116660;width:auto;min-height:39px;margin:0;font-weight:800;font-size:16px;gap:6px}
+#result #bonus-result:not(.hidden)::before{content:'🎁'}
+#result #bonus-result:not(.hidden)~*{display:none}
+#result .result-ticket .primary{width:100%;min-height:52px;background:linear-gradient(#138d83,#08766f);border:1px solid #106e69;box-shadow:0 3px #075953;font-size:21px;border-radius:19px;margin:9px 0 6px}
+#result .result-ticket .primary:active{transform:translateY(2px);box-shadow:none}
+#result .replay-actions,#result .result-actions{margin:0}
+#result .result-ticket .secondary,#result #back-home.text-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:41px;margin:0;padding:6px 4px;box-shadow:none;background:transparent;border:none;font-size:16px;font-weight:750}
+#result .result-ticket:has(#next-level:not(.hidden)) .replay-actions:has(#new-round.hidden){display:contents}
+#result .result-ticket:has(#next-level:not(.hidden)) .result-actions:has(#share.hidden){display:contents}
+#result .result-ticket:has(#next-level:not(.hidden)):has(#new-round.hidden) {display:grid;grid-template-columns:1fr 1fr}
+#result .result-ticket:has(#next-level:not(.hidden)):has(#new-round.hidden)>*{grid-column:1/-1}
+#result .result-ticket:has(#next-level:not(.hidden)):has(#new-round.hidden) :is(#again,#back-home){grid-column:auto;order:4}
+#result .result-ticket:has(#next-level.hidden):has(#back-home.primary) .result-actions{order:3}
+@media(max-height:660px){
+ #result .result-ticket{padding:11px 14px 6px}
+ #result #result-level-label{font-size:16px;margin-bottom:3px}
+ #result #star-heading{font-size:21px}
+ #result .final-stars,#result #final-score{font-size:32px}
+ #result .score-details{gap:4px;margin:4px 0}
+ #result .career-increase,#result #star-gap{margin:2px 0}
+ #result .result-ticket .primary{min-height:45px;font-size:19px}
+}
