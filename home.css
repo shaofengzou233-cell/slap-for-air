@@ -115,33 +115,16 @@ body:not(.playing) #sound .game-sound-note,body:not(.playing) #sound.muted::afte
  }
 }
 
-/* The trial shortcut and the map share one picker. */
+/* The public home offers the map and the wardrobe. */
 #home .home-actions{gap:clamp(6px,2vw,10px)}
 #home .home-actions :is(button,a){gap:.25em;white-space:nowrap;font-size:clamp(14px,4.1vw,17px)}
-#home .home-actions #open-trials{flex:1.46;background:linear-gradient(#fffdea,#fff0bb);color:#875010}
-#map-dialog.trials-only{width:min(calc(100% - 28px),380px);padding:16px}
-#map-dialog.trials-only :is(#stage-map,#transfer-picker,.trial-group h3){display:none}
-#map-dialog.trials-only .map-title{font-size:21px;margin:5px 0 18px}
-.trial-group{clear:both;margin:0 0 12px}
-.trials-only .trial-group{margin:0}
-.trial-group h3{font-size:15px;margin:0 0 7px;color:#186d66}
-.trial-group small{display:block;color:#526664;margin:10px 0 0;text-align:center;font-size:12px}
-.trial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.trial-grid button{display:grid;place-content:center;gap:3px;border-radius:15px;cursor:pointer;color:#185751;background:linear-gradient(#f4fff9,#dcf4ee);border:1px solid #96cec1;box-shadow:0 2px #8abfb3;padding:10px 3px;font-weight:700;font-size:14px;min-height:68px}
-.trial-grid b{font-size:17px;color:#087568}
-.trial-grid button:active{transform:translateY(2px);box-shadow:none}
-.trial-grid button[aria-pressed=true]{outline:2px solid #109285;outline-offset:-2px}
+#challenge-gate #challenge-rule{font-size:clamp(13px,3.7vw,16px);margin:4px 0 18px;color:#416264;font-weight:600;line-height:1.55}
+#challenge-gate .modal{background:#fffdf5}
+#challenge-gate #challenge-start{background:linear-gradient(#0e9f90,#08766f);box-shadow:0 3px #075953;text-shadow:none;color:white;border:0}
+#home #glove-option{min-height:30px;gap:6px}
+#home #glove-stock{padding-left:7px;border-left:1px solid #bfaf9277}
 @media(orientation:landscape) and (max-width:700px){
  #home .boarding{width:46vw}
  body:not(.playing) #home{padding-right:4vw}
  #home .home-actions :is(button,a){font-size:13px}
 }
-#transfer-picker .level-picker{grid-template-columns:repeat(4,minmax(0,1fr))}
-
-#map-dialog:not(.trials-only) .trial-group{display:none}
-#map-dialog.trials-only{max-height:88dvh;overflow:auto;overscroll-behavior:contain}
-#map-dialog.trials-only .trial-grid{grid-template-columns:repeat(3,1fr);gap:8px}
-#map-dialog.trials-only .trial-grid button{padding:6px 0;font-size:12px;min-height:54px}
-#map-dialog.trials-only .trial-grid b{font-size:15px}
-#map-dialog .express-picker .level-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
-#map-dialog .express-picker summary{padding:10px 4px;color:#096e66;font-weight:700}

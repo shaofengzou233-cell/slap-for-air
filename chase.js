@@ -3,7 +3,7 @@ import {obstacleAt} from './second-chapter.js?v=20.1.0';
 import {T,box} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
 import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=20.5.2';
-import {challengePace,difficultyAge} from './endless.js?v=21.1.0';
+import {challengePace,difficultyAge} from './endless.js?v=21.2.0';
 import {gatePose,SERVICE_GATE} from './warning-gate.js?v=20.5.2';
 
 const {startZ,speed,laneLimit}=TUNING;
@@ -157,14 +157,14 @@ export class Chase {
   const crowd=this.people.filter(p=>p.state!=='out');
   if(age<4.65||time<wave.restUntil||this.hiddenLift||this.caught||
    time-this.lastJoin<(age>=110?.43:.57)||this.selected.has(source.id))return false;
-  const refill=wave.joined&&age>=105&&crowd.length>0&&crowd.length<=2&&
+  const refill=wave.joined&&age>=78&&crowd.length>0&&crowd.length<=2&&
    time>=wave.refillAt&&wave.joined<wave.cap+3;
   if(wave.joined&&!refill&&(time>wave.openUntil||wave.joined>=wave.cap))return false;
   const slot=offsets.findIndex((_,i)=>!crowd.some(p=>p.slot===i));
   if(slot<0)return false;
   if(!wave.joined){
    wave.number++;
-   wave.cap=age<18?2:age<52?3:age<114?4:age<177?5:6;
+   wave.cap=age<18?2:age<50?3:age<102?4:age<165?5:6;
    wave.openUntil=time+2.95;
    wave.refillAt=wave.openUntil+.8;
    this.log('chase-wave-start',time,{wave:wave.number,cap:wave.cap,target:source.id});
@@ -311,6 +311,8 @@ export class Chase {
   const deck=split&&player.x<0&&distance>=r.start+r.up&&distance<=r.start+r.up+r.deck-18;
   if(split&&!deck)return;
   const clearance=this.pressure?this.trialPace*(window?.attack==='kick'?1.23:1.04):11;
+  if(this.endless&&(time<this.contactGraceUntil||this.courseObstacles.some(o=>
+   o.kind==='gate'&&o.d>distance-2&&o.d<distance+this.cleanPace(time)*1.18)))return;
   if(!window||this.courseObstacles.some(o=>(!deck||o.x<0)&&o.d>=distance-1&&o.d<distance+clearance))return;
   const chosen=this.people.filter(p=>{
    if(p.state!=='chase')return false;
@@ -320,12 +322,13 @@ export class Chase {
    if(this.pressure&&(!p.visibleNow||p.visibleFor<.17))return false;
    const standardGap=this.pressure?(kick?7.3:5.4):(kick?10.2:8.4);
    const reach=this.endless?Math.min(standardGap,(kick?15:11.1)-Math.min(17.25,this.cleanPace(time))*(kick?.40:.31)+.6):standardGap;
-   return gap>2.05&&gap<reach&&Math.abs(root.x-player.x)<3.45;
+   return gap>(this.endless?1.4:2.05)&&gap<reach&&Math.abs(root.x-player.x)<3.45;
   }).sort((a,b)=>a.source.actor.root.position.z-b.source.actor.root.position.z)[0];
   if(!chosen)return;
   const p=chosen.source.actor.root.position;
   chosen.attack=window.attack;chosen.state='windup';chosen.age=0;chosen.lockedX=undefined;
-  this.windowUsed.add(window);this.lungeUntil=time+2.25;
+  this.windowUsed.add(window);
+  this.lungeUntil=time+(this.endless?2.25-.40*clamp((distance-180)/300,0,1):2.25);
   this.log('lunge-windup',time,{target:chosen.source.id,x:p.x,z:p.z,gap:p.z-player.z,attack:chosen.attack});
  }
  counter(source,time){

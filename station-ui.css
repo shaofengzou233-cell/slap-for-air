@@ -1,0 +1,53 @@
+#map-dialog,#rank-board{box-sizing:border-box;border:0;margin:auto;padding:0;border-radius:24px;overflow:hidden;width:min(94vw,430px);max-height:90dvh;background:#fffdf5;color:#124f54;box-shadow:0 15px 60px #142e4860}
+#map-dialog[open],#rank-board[open]{display:flex;flex-direction:column}
+.station-head{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;flex:none;padding:8px 10px;background:#fffcf3;box-shadow:0 2px 8px #14646825;z-index:2}
+#map-dialog .map-title,#rank-board h2{text-align:center;font-size:21px;margin:0;grid-column:2;font-weight:900;letter-spacing:.06em}
+.station-head :is(.dialog-close,#locate){float:none;width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center;margin:auto;background:#e4f3ee;color:#165d63;font-size:24px;cursor:pointer;padding:8px}
+.station-head #locate svg{width:24px;height:24px}
+#stage-map{display:block;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
+#stage-map .route-zone{position:relative;isolation:isolate;container-type:inline-size;overflow:hidden}
+.route-zone svg,.route-zone .level-picker{position:absolute;inset:0;width:100%;height:100%;display:block}
+.route-zone h3{position:absolute;top:3.7cqw;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;color:#fff;background:#1b646c;border:2px solid #fff;border-radius:1.8em;margin:0;line-height:1.6;font-size:clamp(14px,4.45cqw,18px);padding:0 .95em;box-shadow:0 3px 0 #21556632}
+#stage-map .level-picker button{position:absolute;transform:translate(-50%,-50%);overflow:visible;padding:0;min-height:0;width:clamp(41px,14cqw,59px);height:auto;aspect-ratio:1;opacity:1;border-radius:50%;color:#fff;background:linear-gradient(#49d9b6,#059f91);border:3px solid #fff;box-shadow:0 4px 0 #166663,0 6px 7px #15486250,inset 0 3px #fff5;outline:none}
+#stage-map button b{font-size:clamp(18px,6.1cqw,26px);font-weight:900;text-shadow:0 2px #2056604f}
+#stage-map .level-picker button:disabled{color:#556d7b;background:linear-gradient(#edf6fb,#c1d6de);box-shadow:0 4px 0 #829dad,0 6px 6px #466e7a33}
+#stage-map button:disabled b{text-shadow:0 1px white}
+#stage-map .level-picker button[aria-pressed=true],#stage-map .level-picker button:focus-visible{color:#704319;background:linear-gradient(#ffe56f,#ffb335);box-shadow:0 4px 0 #bb6522,0 0 0 5px #fff7,0 7px 12px #a8593955}
+#stage-map button[aria-pressed=true] b{text-shadow:0 1px #fff6}
+#stage-map .level-picker button[data-stars]:after{position:absolute;left:50%;bottom:-2.7cqw;transform:translateX(-50%);color:#ffdb58;text-shadow:0 1px #a66426;font-size:clamp(12px,4cqw,16px);letter-spacing:1px;line-height:1.25;white-space:nowrap;background:#225c63;padding:0 5px;border-radius:14px}
+#stage-map .level-picker button[data-stars=""]:after,#stage-map button small{display:none}
+#stage-map button.map-current:not(:disabled):before{content:"";position:absolute;left:50%;top:-16px;transform:translateX(-50%);border-top:11px solid #ff9c25;border-left:9px solid transparent;border-right:9px solid transparent;filter:drop-shadow(0 1px 1px white)}
+#rank-home{position:fixed;top:max(8px,calc(env(safe-area-inset-top) + 2px));left:max(10px,calc(env(safe-area-inset-left) + 8px));display:flex;align-items:center;justify-content:center;gap:3px;height:42px;padding:4px 10px 4px 6px;background:linear-gradient(#fffef6,#fff4d9);border:2px solid white;box-shadow:0 3px #c99461,0 5px 6px #945b3233;color:#166660;font-weight:850;font-size:14px;border-radius:23px;z-index:3;cursor:pointer}
+#rank-home svg{width:25px;height:25px}
+#rank-board [hidden],.rank-open[hidden]{display:none!important}
+#rank-board{text-align:center;padding-bottom:12px}
+#rank-board button,.rank-open{color:#1a6264;cursor:pointer;font-weight:750}
+#rank-stats{display:flex;justify-content:space-evenly;font-size:12px;color:#537477;background:linear-gradient(#d4f2e9,#edfaf3);padding:16px 2px;flex:none}
+#rank-stats b{display:block;color:#135654;font-size:clamp(14px,4.7vw,20px);margin-top:4px}
+#rank-tabs,#rank-filter{display:flex;gap:5px;justify-content:center;flex:none;margin:11px 15px 0}
+#rank-board nav button{border:0;background:transparent;padding:8px 2px;border-radius:18px;flex:1}
+#rank-board #rank-tabs button[aria-pressed=true],#rank-share,#rank-invite button{background:#10877a;border:none;color:white;border-radius:18px;padding:8px}
+#rank-board #rank-filter button[aria-pressed=true]{background:#e4f4ef}
+#rank-scope{align-self:center;margin:11px 0 0;font-size:15px;color:#27585b;background:#f0f5f2;border:0;border-radius:9px;padding:7px 12px}
+#rank-list{padding:0;margin:10px 14px 0;list-style:none;min-height:58px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.standing{display:grid;grid-template-columns:36px 1fr auto;align-items:center;text-align:left;font-size:14px;gap:7px;padding:9px 12px 9px 4px;border-bottom:1px solid #d4e5df}
+.standing b{display:grid;place-items:center;width:28px;height:28px;margin:auto;border-radius:50%;background:#e0eeeb;font-size:15px}
+.standing:nth-child(1) b{background:#ffcd60;color:#865208}
+.standing small{display:block;margin-top:2px;color:#547675}
+.standing.my-row{background:#fff0c9;border-radius:12px;border:0}
+.empty-rank{padding:20px;color:#628080}
+#rank-note{margin:12px auto 6px;color:#5a7777;font-size:13px;line-height:1.35}
+#rank-board #rank-share{align-self:center;color:white;padding:10px 26px;margin:4px 0}
+#rank-details{padding:8px;font-size:14px;font-weight:700;color:#227370;text-decoration:none}
+.rank-open{align-self:center;font-size:15px;border:none;background:#e1f2ed;padding:6px 16px;border-radius:30px;margin:2px auto 5px}
+#rank-invite{flex:none;padding:9px;background:#fff0cc}
+#rank-invite span{display:block;font-size:14px;margin-bottom:6px}
+#rank-link{margin:4px 12px}
+@media(max-height:470px){#rank-board{overflow:auto}#rank-list{flex:none;max-height:45dvh}#rank-stats{padding:6px 0}}
+#rank-home{flex-direction:column;gap:0;padding:3px 0 5px;width:48px;height:54px;border-radius:18px;font-size:11px;line-height:1.1}
+#rank-home svg{width:27px;height:27px}
+.station-head .dialog-close{font-family:Arial,sans-serif;font-size:26px;line-height:1;padding:0}
+#rank-board #rank-tabs button,#rank-board #rank-filter button{font-size:14px;min-height:36px}
+#rank-board #rank-tabs button{font-size:16px}
+#rank-board .standing small{font-size:12px}
+#rank-board .standing strong{font-variant-numeric:tabular-nums}

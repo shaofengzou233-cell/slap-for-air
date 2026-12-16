@@ -361,7 +361,7 @@ function displayReward(record,animate=false){
   const skin=record.skin??record.fixed?.skin;
   byId('reward').querySelector('b').textContent=skin?GLOVE_NAMES[skin]:'手套已集齐';
   byId('reward-note').textContent=(record.skin?'已收藏':'奖励已发放')+
-    (record.boost?' · 大手套增益 +1':'')+(record.fixed?' · 关卡奖励 '+(GLOVE_NAMES[record.fixed.skin]??'大手套增益'):'')+(test?' · 仅保存到测试收藏':'');
+    (record.boost?' · 闯关大手掌 +1':'')+(record.fixed?' · 关卡奖励 '+(GLOVE_NAMES[record.fixed.skin]??'闯关大手掌'):'')+(test?' · 仅保存到测试收藏':'');
   const equip=byId('equip-reward');
   equip.hidden=!skin;
   equip.textContent=readChapter(test).equippedSkin===skin?'已佩戴':'立即戴上';

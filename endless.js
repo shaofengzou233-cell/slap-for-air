@@ -6,12 +6,18 @@ export const ENDLESS={span:187.5,windowSeconds:30,qualifyingHits:3,chainSeconds:
  boostHits:4,boostSeconds:1.28,boostCooldown:6.1,boostSpeed:3.2,beltSpeed:5,groundLimit:28,
  flightSeconds:3,flightSpeed:1.5,flightHeight:2.55,showcaseSeed:764057};
 
-// Advance difficulty only. Animation, rewards and reaction timers use real seconds.
+// The distance curve applies to movement and encounter generation only.
+// A slower runner still advances on the old clock. Never rewind after a boost.
+const ramp=[[30,0],[100,27],[185,51],[280,80],[375,114],[490,166],
+ [600,202],[950,246],[1600,300]];
 export function difficultyAge(seconds,distance=0){
- // Accelerate between 400 and 490 m without changing the opening or the late cap.
- const u=Math.max(0,Math.min(1,(distance-400)/90));
- const early=44*u*u*(3-2*u)*Math.max(0,Math.min(1,(137.5-seconds)/97.5));
- return seconds+Math.min(60,Math.max(0,seconds-10)/3)+early;
+ const clock=seconds+Math.min(60,Math.max(0,seconds-10)/3);
+ if(distance<=ramp[0][0])return clock;
+ for(let i=1;i<ramp.length;i++){
+  const [end,age]=ramp[i],[start,prev]=ramp[i-1];
+  if(distance<=end)return Math.max(clock,prev+(age-prev)*(distance-start)/(end-start));
+ }
+ return Math.max(clock,300);
 }
 export function challengePace(seconds,distance=0){
  const time=difficultyAge(seconds,distance);
@@ -38,7 +44,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  const before=cycle===0?(demo?4:11-intro):cycle%2?3:2;
  const filler=choice()<.5?0:1;
  const pool=[5,6,4,4,filler];
- let family=[before===5?6:5,4,filler,4,before===5?5:6,tail];
+ let family=[4,5,filler,4,6,tail];
  for(let attempt=0;index>=2&&attempt<50;attempt++){
   const list=[...pool];
   for(let i=list.length-1;i>0;i--){
@@ -47,10 +53,14 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   }
   list.push(tail);
   const firstNew=list.slice(0,3).filter(v=>v===5||v===6);
+  // The first two stretches already include a belt and a jet. Keep the third
+  // on the ground, and move the next power-up later in the same shuffle.
+  if(cycle===0&&(list[0]===5||list[0]===6))continue;
   if(firstNew.length!==1||list[0]===before||list.some((v,i)=>v===list[i-1]))continue;
   family=list;break;
  }
  const phase=index===0?(demo?7:intro):index===1?(demo?4:11-intro):family[slot];
+ const slalom=index===2;
  const tunnel=phase===5||phase===7,flight=phase===6||phase===7;
  const side=random()<.5?1:-1;
  const extra=()=>((random()-.5)*5.6);
@@ -208,7 +218,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   const offset=phase===2?116:109;
   courseObstacles.push({...point('case',offset,-side*1.8),kind:'case',halfX:1.128,halfZ:.48,corner:.12,height:.40});
  }
- attackWindows.push({from:base+61,to:base+88,attack:'pounce'});
+ attackWindows.push({from:base+54,to:base+99,attack:index>=1&&side>0?'kick':'pounce'});
  attackWindows.push({from:base+(flight?167:phase===4?115:137),to:base+(flight?184:phase===4?135:178),
   attack:index>3&&phase===3?'kick':'pounce'});
  if(phase===4){
@@ -250,7 +260,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  }
  if(age>=42||index===2){
   const firstCase=courseObstacles[0];
-  firstCase.joinedCases=age>=110&&roll()<.69?3:2;
+  firstCase.joinedCases=slalom||age>=110&&roll()<.69?3:2;
   firstCase.x=(tunnel?Math.sign(belts[0].x):zig)*(firstCase.joinedCases===3?1.05:1.74);
   firstCase.halfX=firstCase.joinedCases*1.02;
   if(!flight&&phase!==4){
@@ -258,9 +268,13 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
    nextCase.joinedCases=2;nextCase.halfX=2.04;nextCase.x=-zig*1.9;
   }
  }
- if(age>=76||index===2){
+ if(age>=76||index===1||slalom){
   const gap=age<140?26:age<200?23:21;
-  if(!tunnel||age>=144)cases('switch',earlyCase+gap+roll()*2,-Math.sign(courseObstacles[0].x),age>184&&roll()<.65?3:2);
+  if(!tunnel||age>=144||index===1){
+   const dir=-Math.sign(courseObstacles[0].x);
+   const at=earlyCase+(slalom?20+roll()*3:gap+roll()*2);
+   cases('switch',at,dir,slalom||age>184&&roll()<.65?3:2);
+  }
   if(!flight&&phase!==4&&age>=105){
    const next=phase===2?116:109;
    const hitAt=next+(age>190?23:28)+roll()*2;
@@ -269,14 +283,30 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
     pendingCrossing:true,travel:{from,to:-from,start:1e6,end:1e6+2}});
    if(age>=171&&phase!==1)cases('after',hitAt+25+roll()*4,-zig,2);
   }
-  if(age>=135&&phase===4)cases('before',85+roll()*3,zig,2);
+  if(age>=135&&phase===4&&!slalom)cases('before',85+roll()*3,zig,2);
   if(age>=180&&flight&&!courseObstacles.some(o=>o.joinedCases===3&&o.d-base>85))cases('launch',15+roll()*2,-zig,2);
-  if(age>=118)attackWindows.push({from:base+7,to:base+27,attack:age>170&&roll()<.62?'kick':'pounce'});
+  if(!slalom)attackWindows.push({from:base+7,to:base+37,attack:age>170&&roll()<.62?'kick':'pounce'});
  }
- const water=phase===2||phase===4?point('water',96+extra(),side*2.7):
+ const middleGate=slalom&&roll()<.5;
+ const water=slalom?point('water',middleGate?12+roll()*3:84+extra(),-zig*2.9):phase===2||phase===4?point('water',96+extra(),side*2.7):
   point('water',73+extra(),-(Math.sign(belts.at(-1)?.x??side))*2.68);
  const gates=rng(seed^Math.imul(index+19,0x696e6c));
- if(!flight&&phase!==4&&gates()<(age>=72?.65:.48)){
+ if(slalom){
+  // No two jumps required in succession. At each cluster the clear side of
+  // the previous obstacle leads to a decision, then the next capture group.
+  const entry=middleGate?84+roll()*3:16+roll()*2;
+  courseObstacles.push(serviceGate(id('service-gate'),base+entry,-zig,TUNING.startZ));
+  const follow=courseObstacles.find(o=>o.id===id('switch'));
+  for(const [i,o] of [courseObstacles[0],follow].entries()){
+   const lane=-Math.sign(o.x)*3.48;
+   const d=o.d-base;
+   stagger(d+2,lane,[[0,2,2.6],[.32,1,3]],'cut-'+i);
+  }
+  // Clear the centre toward the next low row. The gate never needs a jump.
+  const next=courseObstacles.find(o=>o.id===id('case'));
+  Object.assign(next,{x:zig*1.2,joinedCases:3,halfX:3.06});
+  attackWindows.push({from:base+20,to:base+39,attack:'pounce'});
+ }else if(!flight&&phase!==4&&gates()<(age>=72?.65:.48)){
   const buffer=challengePace(arrivalAge,base+52)*.66;
   const fits=(d,replace)=>Math.abs(d-water.d)>buffer+3&&
    tunnels.every(t=>d>t.to+7||d+SERVICE_GATE.length<t.from-7)&&
@@ -295,7 +325,7 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  }
  // Spring boxes use their own seeded choice so other encounters keep their order.
  const springRandom=rng(seed^Math.imul(index+17,0x2b1371));
- if(springRandom()<.54){
+ if(!slalom&&springRandom()<.54){
   const picks=flight?[48,55,61]:tunnel?[116,125,146]:[48,57,67,111,122];
   const start=Math.floor(springRandom()*picks.length);
   for(let i=0;i<picks.length;i++){
@@ -326,7 +356,8 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  if(index===2){
   add(27+roll()*3,-side*2.45,{patrol:true});
   add(56+roll()*2,side*3.65,{patrol:true});
-  attackWindows.push({from:base+43,to:base+55,attack:'pounce'});
+  add(91+roll()*3,-zig*3.75,{patrol:true});
+  attackWindows.push({from:base+43,to:base+58,attack:'pounce'});
  }
  const scout=flight?173:82;
  add(scout+random()*3,side*(3.05+random()*.85),{patrol:true});
