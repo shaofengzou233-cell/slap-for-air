@@ -1,6 +1,6 @@
 import {T,box,mergeColored} from './world.js?v=20.5.3';
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
-import {railPassengerPose,TRAIN} from './trial-courses.js?v=20.6.0';
+import {railPassengerPose,TRAIN} from './trial-courses.js?v=21.0.0';
 
 const FRONT=TRAIN.front,PORT=1.24,OPEN=.46;
 const zAt=d=>TUNING.startZ-d;
@@ -103,6 +103,13 @@ export class TrialScene{
   const {scene}=this.world;
   scene.background.set('#9db1c1');
   scene.fog.color.set('#bbcdd8');scene.fog.near=29;scene.fog.far=83;
+  const fade=this.layout.rainStop;
+  if(fade){
+   const progress=T.MathUtils.smoothstep(TUNING.startZ-player.z,fade-12,fade+7);
+   this.rain.material.opacity=.39*(1-progress);
+   scene.background.lerp(new T.Color('#d9edf2'),progress);
+   this.daylight.light.intensity=this.daylight.strength*(.73+.27*progress);
+  }
   const attr=this.rain.geometry.attributes.position;
   for(const [i,[x,z,seed,size]] of this.drops.entries()){
    const h=((seed-t*(1.76+seed% .45))%1+1)%1;

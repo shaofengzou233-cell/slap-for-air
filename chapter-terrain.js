@@ -10,7 +10,7 @@ function bridgeMesh(ramp) {
  const deck=new T.Group(), first=ramp.start-10, end=ramp.start+ramp.up+ramp.deck+ramp.down, last=end+9;
  const surface=new T.Group(), structure=new T.Group(), rails=new T.Group();
  const yAt=d=>floorTop+.008+rampHeight(ramp,d);
- const edge=d=>bridgeLimit(ramp,d)+.34;
+ const edge=d=>ramp.split?2.60:bridgeLimit(ramp,d)+.34;
  const geometry=(rows,color)=>{
   const positions=[], indices=[];
   for(const [i,verts] of rows.entries()){
@@ -76,6 +76,7 @@ export function setChapterTerrain(world,ramp,dashes=[]){
  if(world.chapterDeck)world.chapterDeck.visible=false;
  if(ramp&&!world.chapterDecks.has(ramp)){
   world.chapterDeck=bridgeMesh(ramp);
+  if(ramp.split)world.chapterDeck.position.x=-3.14;
   world.sign(world.chapterDeck,'上行廊桥','↑   通过两端出入口',2.85,.61,0,3.2,zAt(ramp.start-2),'#305965','#efffff',125);
   world.scene.add(world.chapterDeck);
   world.chapterDecks.set(ramp,world.chapterDeck);
@@ -83,11 +84,11 @@ export function setChapterTerrain(world,ramp,dashes=[]){
  world.chapterDeck=world.chapterDecks.get(ramp)??null;
  if(world.chapterDeck)world.chapterDeck.visible=true;
  world.bridgeOcclusion=ramp?[zAt(ramp.start+ramp.up+ramp.deck+ramp.down+3),zAt(ramp.start-3)]:null;
- world.groundHeight=ramp?(z,x=0)=>Math.abs(x)<=bridgeLimit(ramp,TUNING.startZ-z)+.34?
+ world.groundHeight=ramp?(z,x=0)=>(ramp.split?Math.abs(x+3.14)<=2.65:Math.abs(x)<=bridgeLimit(ramp,TUNING.startZ-z)+.34)?
   rampHeight(ramp,TUNING.startZ-z):0:null;
- world.groundGrade=ramp?(z,x=0)=>Math.abs(x)<=bridgeLimit(ramp,TUNING.startZ-z)+.34?
+ world.groundGrade=ramp?(z,x=0)=>(ramp.split?Math.abs(x+3.14)<=2.65:Math.abs(x)<=bridgeLimit(ramp,TUNING.startZ-z)+.34)?
   rampGrade(ramp,TUNING.startZ-z):0:null;
- world.bridgeLimit=ramp?z=>bridgeLimit(ramp,TUNING.startZ-z):null;
+ world.bridgeLimit=ramp&&!ramp.split?z=>bridgeLimit(ramp,TUNING.startZ-z):null;
  const dashKey=JSON.stringify(dashes);
  if(world.dashKey===dashKey)return;
  world.dashKey=dashKey;

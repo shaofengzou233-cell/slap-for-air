@@ -1,7 +1,9 @@
+import {EXTRA_ROUTES,EXTRA_STAGES,buildExpress} from './express-stages.js?v=21.0.0';
 import {TUNING,rng} from './pace-config.js?v=17.0.0';
 import {BOUNCE,springBox} from './bounce.js?v=20.5.0';
 
 export const TRIAL_STAGES=Object.freeze({
+ ...EXTRA_STAGES,
  25:{name:'第 25 关',title:'极速换乘',hint:'借步道甩开追兵，提前切出抢落点',description:'步道冲刺，弹跳切入。',ratios:[.60,.75,.875]},
  30:{name:'第 30 关',title:'空中接力',hint:'起跳后横移，对准第二只橙箱',description:'空中接力，落地连掌。',ratios:[.64,.78,.89]},
  32:{name:'第 32 关',title:'暴雨追逐',hint:'临近积水再跳，让追兵滑倒',description:'引追兵入水，换边连击。',ratios:[.61,.75,.85]},
@@ -13,6 +15,7 @@ const zAt=d=>TUNING.startZ-d;
 const point=(id,d,x)=>({id,d,x,z:zAt(d)});
 const bound=(x,min,max)=>Math.min(max,Math.max(min,x));
 const stages={
+ ...EXTRA_ROUTES,
  25:{base:15.5,length:451,attacks:[32,103,197,256,309],pressure:1.34},
  30:{base:16.4,length:420,attacks:[29,80,117,150,232,282,317],pressure:1.48},
  32:{base:15.8,length:412,attacks:[39,85,163,212,289,330],pressure:1.34},
@@ -34,7 +37,7 @@ export function trialCourse(level,seed){
  function add(d,x,encounter,options={}){
   // Keep feet clear of the spring or luggage underneath a flight path.
   for(const item of layout.courseObstacles){
-   if(item.kind==='cart'||Math.abs(x-item.x)>item.halfX+.3)continue;
+   if(item.kind==='cart'||item.kind==='queue'||Math.abs(x-item.x)>item.halfX+.3)continue;
    const dz=d-item.d,room=item.halfZ+.33;
    if(Math.abs(dz)<room)d=item.d+(dz<0?-room:room);
   }
@@ -77,9 +80,33 @@ export function trialCourse(level,seed){
  function landing(d,x){
   group('landing',d,d+6,x,x-.65,4,'pair');
  }
+ function doors(offsets){
+  for(const [i,offset] of offsets.entries()){
+   const d=extra(offset,1.8),id=token('door-'+i);
+   // The second door follows a sprint pad. Allow the last walker to light up
+   // with at least half a second to react even when the pad was taken.
+   const door={id,d,z:zAt(d),release:d-(i===1?47:35),passengers:[]};
+   layout.doors.push(door);
+   for(let n=0;n<8;n++)door.passengers.push({door:id,delay:.64+Math.floor(n/2)*.19+extra(0,.05),
+    entryZ:zAt(d+(n%2?.38:-.38)),endX:6.18+(n%3)*.5,endZ:zAt(d+(n%2?1:-1)*(2.45+n*1.24)),
+    walkFor:1.18+n*.063,kind:n%3===0?'phone':n%2?'chat':'queue'});
+   const reverse=random()<.5;
+   for(let n=0;n<7;n++){
+    const end=d+16+n*2.88+extra(0,.32),cross=(n<4)!==reverse;
+    const x=cross?extra(3.5,.25):extra(4.95,.39);
+    add(end,x,'door-wave-'+i,{doorWalk:{
+     door:id,delay:.65+Math.floor(n/2)*.15,entryZ:zAt(d+(n%2?.48:-.48)),
+     endX:x,endZ:zAt(end),walkFor:1.13+n*.085,lightFor:.28+random()*.08,
+     drift:cross?extra(-8.15,.6):extra(-.85,.4),duration:extra(1.64,.22),
+    }});
+   }
+  }
+ }
  const flank=sign(),edge=extra(4.65,.4);
  group('opening',5,24,0,flank*3.1,6,'split');
- if(level===25){
+ if(EXTRA_ROUTES[level]){
+  buildExpress(level,layout,{group,side,flank,edge,extra,add,token,point,pad,belt,tunnel,spring,cases,cart,palm,landing,doors});
+ }else if(level===25){
   tunnel(56,196);tunnel(280,371);
   group('threshold',30,54,-flank*3.8,1.75,7);
   belt(69,98,2.65);
@@ -149,26 +176,7 @@ export function trialCourse(level,seed){
   group('last-cut',323,339,edge,2.6,5,'cross');
  }else{
   group('approach',32,58,-flank*edge,2.85,7,'split');
-  for(const [i,offset] of [53,130,222,309].entries()){
-   const d=extra(offset,1.8),id=token('door-'+i);
-   // The second door follows a sprint pad. Allow the last walker to light up
-   // with at least half a second to react even when the pad was taken.
-   const door={id,d,z:zAt(d),release:d-(i===1?47:35),passengers:[]};
-   layout.doors.push(door);
-   for(let n=0;n<8;n++)door.passengers.push({door:id,delay:.64+Math.floor(n/2)*.19+extra(0,.05),
-    entryZ:zAt(d+(n%2?.38:-.38)),endX:6.18+(n%3)*.5,endZ:zAt(d+(n%2?1:-1)*(2.45+n*1.24)),
-    walkFor:1.18+n*.063,kind:n%3===0?'phone':n%2?'chat':'queue'});
-   const reverse=random()<.5;
-   for(let n=0;n<7;n++){
-    const end=d+16+n*2.88+extra(0,.32),cross=(n<4)!==reverse;
-    const x=cross?extra(3.5,.25):extra(4.95,.39);
-    add(end,x,'door-wave-'+i,{doorWalk:{
-     door:id,delay:.65+Math.floor(n/2)*.15,entryZ:zAt(d+(n%2?.48:-.48)),
-     endX:x,endZ:zAt(end),walkFor:1.13+n*.085,lightFor:.28+random()*.08,
-     drift:cross?extra(-8.15,.6):extra(-.85,.4),duration:extra(1.64,.22),
-    }});
-   }
-  }
+  doors([53,130,222,309]);
   group('after-door',95,114,-edge,-2,6,'cross');
   pad(114,-2,21);group('rush',120,137,-2,2.45,6,'split');
   group('chase',170,190,side*3.75,side*-2.5,7,'split');
@@ -187,6 +195,19 @@ export function trialCourse(level,seed){
  group('final-a',finale+4,finale+16,3.9*lane,2.7*lane,5,'pair');
  group('final-b',finale+26,finale+39,-2.7*lane,-edge*lane,6,'pair');
  group('final-c',finale+49,finale+64,1.7*lane,3.5*lane,7,'pair');
+ for(const item of layout.courseObstacles.filter(o=>o.kind==='queue')){
+  for(const t of layout.targets){
+   if(Math.abs(t.d-item.d)>item.halfZ+.4)continue;
+   const offset=t.x-item.x;
+   if(Math.abs(offset)<.81)t.x=item.x+(Math.sign(offset)||1)*.81;
+  }
+ }
+ if(layout.ramp?.split){
+  for(const t of layout.targets){
+   if(t.encounter==='upper')t.x=bound(t.x,-5.05,-1.15);
+   if(t.encounter==='lower')t.x=bound(t.x,1.10,5.25);
+  }
+ }
  layout.targets.sort((a,b)=>a.d-b.d);
  return layout;
 }

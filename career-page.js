@@ -1,5 +1,5 @@
-import {LAST_STAGE} from './stage-config.js?v=20.5.0';
-import {readChapter} from './chapter-progress.js?v=20.5.0';
+import {LAST_STAGE} from './stage-config.js?v=21.0.0';
+import {readChapter} from './chapter-progress.js?v=21.0.0';
 import {careerNumber,careerTitle,compactCareer,readCareer} from './career.js?v=20.2.0';
 
 const test=new URLSearchParams(location.search).get('test')==='1';

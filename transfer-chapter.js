@@ -2,10 +2,10 @@ import {TUNING,rng} from './pace-config.js?v=17.0.0';
 import {springBox} from './bounce.js?v=20.5.0';
 
 export const TRANSFER_CHAPTER=Object.freeze({
- 21:{name:'第二十一关',title:'换乘加速',hint:'离开步道，切进候车队',description:'地下换乘通道，两侧有不同的击打路线。',ratios:[.40,.63,.81],pace:{base:15.5,belt:22.5}},
- 22:{name:'第二十二关',title:'柱子后面有人',hint:'看柱侧烟雾，提前选路',description:'绕过承重柱，在大厅接住两侧人群。',ratios:[.39,.62,.80],pace:{base:14}},
- 23:{name:'第二十三关',title:'赶车的人',hint:'借速度追上快队',description:'烟民也在赶车，抓住超车机会。',ratios:[.40,.62,.79],pace:{base:15.5,belt:22.5},comboBoost:true},
- 24:{name:"第二十四关",title:"弹射换乘",hint:"踏上弹跳箱后横移",description:"借弹跳箱越障，在落地时扫过密集队伍。",ratios:[.40,.60,.76],pace:{base:15.5},comboBoost:true},
+ 21:{name:'第二十一关',title:'换乘加速',hint:'离开步道，切进候车队',description:'地下换乘通道，两侧有不同的击打路线。',ratios:[.40,.63,.81],pace:{base:15.5,tunnel:22,belt:29}},
+ 22:{name:'第二十二关',title:'柱子后面有人',hint:'看柱侧烟雾，提前选路',description:'绕过承重柱，在大厅接住两侧人群。',ratios:[.39,.62,.80],pace:{base:14,tunnel:22}},
+ 23:{name:'第二十三关',title:'赶车的人',hint:'借速度追上快队',description:'烟民也在赶车，抓住超车机会。',ratios:[.40,.62,.79],pace:{base:15.5,tunnel:22,belt:29},comboBoost:true},
+ 24:{name:"第二十四关",title:"弹射换乘",hint:"踏上弹跳箱后横移",description:"借弹跳箱越障，在落地时扫过密集队伍。",ratios:[.40,.60,.76],pace:{base:16.4},comboBoost:true},
 });
 
 const ROUTES={
@@ -121,7 +121,7 @@ export function transferCourse(level,seed,fragment=null){
   }
   for(const [i,[from,to,x]] of (piece.belt??[]).entries()){
    const delay=variation(random,.76),end=variation(random,1.25);
-   layout.belts.push({id:tag+'-belt-'+i,from:base+from+delay,to:base+to+end,x:lane(x),half:1.13,speed:pace.belt-pace.base});
+   layout.belts.push({id:tag+'-belt-'+i,from:base+from+delay,to:base+to+end,x:lane(x),half:1.13,speed:pace.belt-(piece.tunnel?pace.tunnel:pace.base)});
   }
   if(piece.tunnel){
    const [from,to]=piece.tunnel;
@@ -140,7 +140,7 @@ export function transferCourse(level,seed,fragment=null){
     halfX,halfZ:.48,corner:.12,height:.40});
   }
   for(const [offset,x,direction] of piece.emerge??[]){
-   const at=(base+offset)/pace.base,side=sign*direction;
+   const at=(base+offset)/(pace.tunnel??pace.base),side=sign*direction;
    add(offset,lane(x)+side*.74,{walk:{kind:'linear',dx:side*(1.75+random()*.64),dz:0,
     start:at-.70-variation(random,.18),end:at+.30}});
   }
@@ -173,7 +173,7 @@ export function transferCourse(level,seed,fragment=null){
  if(level>=22&&!fragment){
   const windows=level===22?[[75,92],[163,190],[244,270]]:
    level===23?[[111,131],[208,233],[311,339]]:[[199,221],[243,271]];
-  layout.pursuit={waterX:100,waterDistance:-90,stopDistance:layout.finish-12,waves:level===24?[{key:'spring-chase',from:190,to:219,max:3,cap:3}]:[],
+  layout.pursuit={pressure:1.16,chasePace:pace.base,visibleCatch:true,waterX:100,waterDistance:-90,stopDistance:layout.finish-12,waves:level===24?[{key:'spring-chase',from:190,to:219,max:3,cap:3}]:[],
    attackWindows:windows.map(([from,to])=>({from,to,attack:'pounce'}))};
  }
  return layout;

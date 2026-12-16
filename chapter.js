@@ -1,3 +1,4 @@
+import {TRIAL_STAGES,trialCourse} from './trial-courses.js?v=21.0.0';
 import {rephrase} from './course-rhythm.js?v=17.0.0';
 import {THIRD_CHAPTER,thirdChapterCourse} from './third-chapter.js?v=17.0.0';
 import {SECOND_CHAPTER,secondChapterCourse} from './second-chapter.js?v=17.0.0';
@@ -5,8 +6,8 @@ import {segmentedFinale} from './finale-patterns.js?v=17.0.0';
 import {TUNING, LEVEL, rng} from './pace-config.js?v=17.0.0';
 import {thirdCourse,thirdLayoutIssues,walkingPosition} from './third-course.js?v=17.0.0';
 import {LEVEL_TWO_SEEDS, LEVEL_TWO_BOOST, STAR_THRESHOLDS} from './level-two.js?v=17.0.0';
-import {TRANSFER_CHAPTER,transferCourse} from './transfer-chapter.js?v=20.5.0';
-import {TRANSFER_FIRST_STAGE,firstStageGates} from './stage-config.js?v=20.5.0';
+import {TRANSFER_CHAPTER,transferCourse} from './transfer-chapter.js?v=21.0.0';
+import {TRANSFER_FIRST_STAGE,firstStageGates} from './stage-config.js?v=21.0.0';
 
 export const CHAPTER = Object.freeze({
   2:{name:'第二关', title:'站台追逐', description:'打完有人追，可以绕过水渍把人甩开。', hint:'一路连掌，绕开障碍', gates:STAR_THRESHOLDS},
@@ -15,6 +16,7 @@ export const CHAPTER = Object.freeze({
   ...SECOND_CHAPTER,
   ...THIRD_CHAPTER,
   ...TRANSFER_CHAPTER,
+  ...TRIAL_STAGES,
   5:{name:'第五关', title:'冲刺脱身', description:'踩上箭头加速，留意身后准备前扑的追赶者。', hint:'踩箭头加速 · 看准预备动作换边', gates:[4900,8800,9700], boost:208},
 });
 
@@ -150,6 +152,7 @@ function skybridgeCourse(seed,variant) {
 const validLayout=targets=>thirdLayoutIssues(targets).length===0;
 
 export function chapterCourse(level, seed, fragment=null) {
+  if(TRIAL_STAGES[level])return trialCourse(level,seed);
   if(level>=TRANSFER_FIRST_STAGE)return transferCourse(level,seed,fragment);
   if(level>=11)return thirdChapterCourse(level,seed);
   if(level>=6)return secondChapterCourse(level,seed);

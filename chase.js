@@ -70,6 +70,7 @@ export class Chase {
   const side=seed===209?-1:1;
   this.water=waterShape(seed,pursuit?.waterX??side*2.55,startZ-(pursuit?.waterDistance??48),false,pursuit?.waterWidth,pursuit?.waterDepth);
   this.pressure=pursuit?.pressure??0;
+  this.fork=layout.ramp?.split?layout.ramp:null;
   this.pools=[this.water,...(pursuit?.pools??[]).map(({x,d,width,depth})=>waterShape(seed+d,x,startZ-d,false,width,depth))];
   this.stopDistance=pursuit?.stopDistance??266;
   this.waves=pursuit?.waves??secondWaves;
@@ -297,13 +298,14 @@ export class Chase {
   }
   const rate=Math.min(1,this.cleanPace(time)*LIFT.routePace*dt/Math.max(.001,dist));
   const moved=this.courseMovement(person,{x:p.x+dx*rate,z:p.z+dz*rate},dt,time,player);
-  p.set(moved.x,this.ground(moved.z),moved.z);
+  p.set(moved.x,this.ground(moved.z,moved.x),moved.z);
   if(dist>.12)person.source.actor.root.rotation.y=Math.atan2(dx,dz);
  }
  startWindowAttack(distance,time,player){
   if(this.hiddenLift||time<this.lungeUntil||time<this.exitRecoveryUntil||
    (this.endless&&player.y>.4)||this.people.some(p=>p.state==='windup'||p.state==='pounce'))return;
   const window=this.attackWindows.find(w=>distance>=w.from&&distance<w.to&&!this.windowUsed.has(w));
+  if(this.fork&&distance>=this.fork.start-22&&distance<this.fork.start+this.fork.up+this.fork.deck+this.fork.down+3)return;
   const clearance=this.pressure?this.trialPace*(window?.attack==='kick'?1.23:1.04):11;
   if(!window||this.courseObstacles.some(o=>o.d>=distance-1&&o.d<distance+clearance))return;
   const chosen=this.people.filter(p=>{
@@ -366,7 +368,7 @@ export class Chase {
    this.log('escape',time);return;
   }
   const pool=this.pools.find(w=>wet(player,w));
-  if(pool&&!(player.y>0)&&this.ground(player.z)<.07&&!this.puddles.has(pool)){
+  if(pool&&!(player.y>0)&&this.ground(player.z,player.x)<.07&&!this.puddles.has(pool)){
    this.puddles.add(pool);this.stumble(time,'player-slip',player);this.splash(player,time);
   }
   this.startWindowAttack(distance,time,player);
@@ -413,7 +415,7 @@ export class Chase {
  checkWater(person,time){
   if(person.state==='out'||person.state==='down')return false;
   const p=person.source.actor.root.position;
-  if(p.y>.07||this.ground(p.z)>.07||!this.pools.some(w=>wet(p,w)))return false;
+  if(p.y>.07||this.ground(p.z,p.x)>.07||!this.pools.some(w=>wet(p,w)))return false;
   this.drop(person,time,'chase-slip');
   this.splash(p,time);
   return true;
@@ -425,7 +427,7 @@ export class Chase {
   person.source.state='chase-exit';
   this.log(kind,time,{target:person.source.id,x:person.source.actor.root.position.x,z:person.source.actor.root.position.z});
  }
- ground(z){return this.terrain?(this.world.groundHeight?.(z)??0):0;}
+ ground(z,x){return this.terrain?(this.world.groundHeight?.(z,this.fork?x:0)??0):0;}
  lane(x,z){
   const limit=this.terrain?(this.world.bridgeLimit?.(z)??laneLimit):laneLimit;
   return clamp(x,-limit,limit);
@@ -465,9 +467,9 @@ export class Chase {
    const aim={x:T.MathUtils.lerp(person.origin.x,person.goal.x,t),z:T.MathUtils.lerp(person.origin.z,person.goal.z,t)};
    const move=this.courseMovement(person,aim,dt,time,player,Math.min(p.y,y));
    p.set(move.x,y,move.z);
-   if(person.state==='trip'){p.y=this.ground(p.z);return;}
+   if(person.state==='trip'){p.y=this.ground(p.z,p.x);return;}
    if(person.blocker){
-    person.state='recover';person.age=0;p.y=this.ground(p.z);
+    person.state='recover';person.age=0;p.y=this.ground(p.z,p.x);
     this.log('lunge-blocked',time,{target:person.source.id,id:person.blocker,attack:person.attack});
     return;
    }
@@ -543,7 +545,7 @@ export class Chase {
    const trip=person.trip;
    const to={x:this.lane(p.x+trip.side*3.4*dt,p.z),z:p.z-speed*.19*dt};
    const next=this.courseMovement(person,to,dt,time,player);
-   p.set(next.x,this.ground(next.z),next.z);
+   p.set(next.x,this.ground(next.z,next.x),next.z);
    if(person.age>=tripSeconds){
     this.log('chase-trip-end',time,{target:source.id,id:trip.id,gap:p.z-player.z,previousGap:trip.gap,
      lost:person.age-(trip.z-p.z)/speed});
@@ -564,7 +566,7 @@ export class Chase {
    p.x=safe.x;p.z=safe.z;
    if(this.terrain)p.x=this.lane(p.x,p.z);
    if(person.age<stand-.075*sprint)return;
-   person.state=person.form?'form':'chase';person.age=0;p.y=this.ground(p.z);root.rotation.set(0,Math.PI,0);
+   person.state=person.form?'form':'chase';person.age=0;p.y=this.ground(p.z,p.x);root.rotation.set(0,Math.PI,0);
    this.log('chase-run',time,{target:source.id,x:p.x,z:p.z});
    if(person.state==='form')return;
   }
@@ -637,11 +639,18 @@ export class Chase {
    if(Math.abs(nextZ-runner.z)<minimum&&Math.abs(nextX-runner.x)<Math.abs(p.x-runner.x))nextX=p.x;
   }
   const move=this.courseMovement(person,{x:nextX,z:nextZ},dt,time,player);
-  p.set(this.lane(move.x,move.z),this.ground(move.z),move.z);
+  if(this.fork){
+   const r=this.fork,d=startZ-move.z;
+   if(d>=r.start&&d<r.start+r.up+r.deck+r.down){
+    person.upper??=p.x<0;
+    move.x=person.upper?clamp(move.x,-5.3,-1):Math.max(.4,move.x);
+   }
+  }
+  p.set(this.lane(move.x,move.z),this.ground(move.z,move.x),move.z);
   if(person.state==='trip')return;
   root.rotation.y=Math.PI-clamp(person.vx*.050,-.49,.49);
   if(this.checkWater(person,time))return;
-  if(this.canCatch(person,time)&&gap<2&&Math.abs(p.y-this.ground(player.z)-(player.y??0))<.79&&crossedBody(from,p,previousPlayer,player)){
+  if(this.canCatch(person,time)&&gap<2&&Math.abs(p.y-this.ground(player.z,player.x)-(player.y??0))<.79&&crossedBody(from,p,previousPlayer,player)){
    this.log('caught',time,{target:source.id,x:p.x,z:p.z,runner:{...player}});this.caught=true;
   }
  }
@@ -722,7 +731,7 @@ export class Chase {
     const progress=clamp(age/stand,0,1);
     const eased=progress*progress*(3-2*progress);
     actor.root.quaternion.copy(groundPose.q).slerp(new T.Quaternion().setFromAxisAngle(up,Math.PI),eased);
-    actor.root.position.y=this.ground(actor.root.position.z)+(groundPose.y-this.ground(groundPose.z))*(1-eased);
+    actor.root.position.y=this.ground(actor.root.position.z,actor.root.position.x)+(groundPose.y-this.ground(groundPose.z,actor.root.position.x))*(1-eased);
     for(const arm of actor.arms)arm.shoulder.rotation.x=-.88*Math.sin(progress*Math.PI);
     for(const leg of actor.legs)leg.knee.rotation.x=.64*Math.sin(progress*Math.PI);
     actor.body.rotation.x=.26*(1-progress);
@@ -732,7 +741,7 @@ export class Chase {
     for(const arm of actor.arms)arm.shoulder.rotation.x=-Math.max(0,1.05-age);
    }else if(state==='out'){
     actor.root.rotation.x=-Math.min(1,age*4)*1.41;
-    actor.root.position.y=this.ground(actor.root.position.z)+.45*Math.min(1,age*4);
+    actor.root.position.y=this.ground(actor.root.position.z,actor.root.position.x)+.45*Math.min(1,age*4);
    }
   }
  }

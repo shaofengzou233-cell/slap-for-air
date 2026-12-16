@@ -137,3 +137,11 @@ body:not(.playing) #sound .game-sound-note,body:not(.playing) #sound.muted::afte
  #home .home-actions :is(button,a){font-size:13px}
 }
 #transfer-picker .level-picker{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+#map-dialog:not(.trials-only) .trial-group{display:none}
+#map-dialog.trials-only{max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+#map-dialog.trials-only .trial-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+#map-dialog.trials-only .trial-grid button{padding:6px 0;font-size:12px;min-height:54px}
+#map-dialog.trials-only .trial-grid b{font-size:15px}
+#map-dialog .express-picker .level-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
+#map-dialog .express-picker summary{padding:10px 4px;color:#096e66;font-weight:700}

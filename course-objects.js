@@ -95,6 +95,15 @@ export function setCourseObjects(world,obstacles=[]){
    box(stripes,0,.80,halfZ+.002,halfX*1.68,.11,.018,'#cfb270');
    box(stripes,0,.80,-halfZ-.002,halfX*1.68,.11,.018,'#cfb270');
    mergeColored(stripes);root.add(stripes);
+  }else if(kind==='queue'){
+   const count=Math.ceil(2*halfZ/2.6);
+   for(let i=0;i<=count;i++){
+    const z=halfZ*(2*i/count-1);
+    box(root,0,.06,z,.43,.12,.38,'#3a5764');
+    box(root,0,.64,z,.105,1.15,.105,'#acc6ce');
+    box(root,0,1.24,z,.20,.20,.19,'#05476d');
+   }
+   for(const y of [.46,1.08])box(root,0,y,0,.11,.15,2*halfZ,'#1789b0');
   }else if(kind==='seat'){
    box(root,0,.41,0,halfX*2,.20,halfZ*2,'#587d92');
    box(root,0,.87,0,.16,.71,halfZ*2,'#517c94');
