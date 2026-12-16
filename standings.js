@@ -9,8 +9,8 @@ export function cleared(chapter){
 }
 export function rankOf(list,score){return 1+list.filter(n=>n>score).length;}
 export function readInvite(hash){
- if(!/^#score=[a-f0-9]{12}(?:\.[0-9]{1,15}){4,5}$/.test(hash))return null;
- const [id,...fields]=hash.slice(7).split('.'),[palms,levels,distance,date,campaign]=fields.map(Number);
+ if(!/^#score=[a-f0-9]{12}(?:\.[0-9]{1,15}){3,5}$/.test(hash))return null;
+ const [id,...fields]=hash.slice(7).split('.'),[palms,levels,distance,date,campaign]=(fields.length===3?[fields[0],0,...fields.slice(1)]:fields).map(Number);
  if(![palms,levels,distance,date].every(safe)||levels>LAST_STAGE||date<1||date>Date.now()+86400000)return null;
  if(campaign!==undefined&&(!safe(campaign)||campaign>palms))return null;
  return {id,palms,levels,distance,date,campaign};
@@ -21,17 +21,19 @@ function element(tag,text,cls){
 }
 
 // A link previews one snapshot. Only a confirmed, newer score replaces a saved one.
-export function friendRows(mine,peers,preview=null){
+export function friendRows(mine,peers,preview=null,distanceOnly=false){
  const scores=new Map([[mine.id,mine]]);
  for(const p of [...peers,preview]){
   if(!p||p.id===mine.id||!safe(p.palms)||!safe(p.date))continue;
   const saved=scores.get(p.id);
   if(!saved||p.date>saved.date)scores.set(p.id,p);
  }
- const sorted=[...scores.values()].sort((a,b)=>b.palms-a.palms);
+ const metric=distanceOnly?'distance':'palms';
+ const sorted=[...scores.values()].filter(p=>!distanceOnly||safe(p.distance)&&p.distance>0)
+  .sort((a,b)=>b[metric]-a[metric]);
  let rank=0;
  return sorted.map((p,i)=>{
-  if(!i||p.palms!==sorted[i-1].palms)rank=i+1;
+  if(!i||p[metric]!==sorted[i-1][metric])rank=i+1;
   return {...p,place:sorted.length>1?rank:null};
  });
 }
@@ -44,44 +46,45 @@ export function setupRanks(test){
  const id=read('id',null)??Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>v.toString(16).padStart(2,'0')).join('');
  write('id',id);
  const friends=()=>{const items=read('friends',[]);return Array.isArray(items)?items:[];};
- let preview=null,lastDistance=0;
+ let preview=null,lastDistance=0,distanceOnly=false;
  function me(){
-  const ch=readChapter(test),{palms,campaign}=readCareer(test,true);
-  return {id,palms,campaign,levels:cleared(ch),distance:Math.max(lastDistance,ch.challengeBest.distance||0),date:Date.now()};
+  const ch=readChapter(test),{palms}=readCareer(test);
+  return {id,palms,distance:Math.max(lastDistance,ch.challengeBest.distance||0),date:Date.now()};
  }
  function row(p){
   const self=p.id===id,item=element('li','','standing'+(self?' my-row':''));
   if(p.place)item.dataset.place=p.place;
   const label=self?'我':'跑友 '+p.id.slice(-4).toUpperCase();
-  const detail=element('small','','rank-line');
-  detail.append(element('span','已过 '+p.levels+' 关'),
-    element('span',safe(p.campaign)?'闯关 '+careerNumber(p.campaign)+' 掌':'闯关 —','rank-campaign'),
-    element('span','极限 '+careerNumber(p.distance)+' 米','rank-distance'));
-  item.append(element('b',p.place??'—'),element('span',label,'rank-name'),element('strong',careerNumber(p.palms)+' 掌'),detail);
+  item.append(element('b',p.place??'—'),element('span',label,'rank-name'));
+  if(!distanceOnly)item.append(element('strong',careerNumber(p.palms)+' 掌','rank-palms'));
+  item.append(element(distanceOnly?'strong':'span',careerNumber(p.distance||0)+' 米','rank-distance'));
   return item;
  }
- function open(){
-  const scores=friendRows(me(),friends(),preview);
+ function open(extreme){
+  distanceOnly=extreme;
+  board.classList.toggle('distance-only',extreme);
+  $('rank-heading').textContent=extreme?'极限挑战榜':'好友总榜';
+  const scores=friendRows(me(),friends(),preview,extreme);
   list.replaceChildren(...scores.map(row));
   share.textContent=preview?'保存好友成绩':'邀请好友比一比';
   field.hidden=true;note.textContent='';
   if(!board.open)board.showModal();
   list.scrollTop=0;
  }
- $('rank-home').onclick=open;
+ $('rank-home').onclick=()=>open(false);
  board.addEventListener('close',()=>{preview=null;});
  share.onclick=async()=>{
   if(preview){
    if(!write('friends',[preview,...friends().filter(p=>p.id!==preview.id)])){
     note.textContent='未能保存好友成绩';return;
    }
-   preview=null;open();return;
+   preview=null;open(distanceOnly);return;
   }
-  const mine=me(),link=new URL('./?v=21.2.2'+(test?'&test=1':''),location.href);
-  link.hash='score='+[id,mine.palms,mine.levels,mine.distance,mine.date,mine.campaign].join('.');
+  const mine=me(),link=new URL('./?v=21.2.3'+(distanceOnly?'&challenge=1':'')+(test?'&test=1':''),location.href);
+  link.hash='score='+[id,mine.palms,mine.distance,mine.date].join('.');
   if(navigator.share){
    try{
-    await navigator.share({title:'这一巴掌，为了空气',text:'我打了 '+careerNumber(mine.palms)+' 掌，来比一比！',url:link.href});
+    await navigator.share({title:'这一巴掌，为了空气',text:distanceOnly?'极限挑战我跑了 '+careerNumber(mine.distance)+' 米，来比一比！':'我打了 '+careerNumber(mine.palms)+' 掌，来比一比！',url:link.href});
     return;
    }catch(e){if(e.name==='AbortError')return;}
   }
@@ -95,7 +98,7 @@ export function setupRanks(test){
  const invite=readInvite(location.hash);
  if(invite&&!test&&invite.id!==id){
   if(!friends().some(p=>p.id===invite.id&&p.date>=invite.date))preview=invite;
-  open();
+  open(invite.distance>0&&new URLSearchParams(location.search).get('challenge')==='1');
  }
  if(invite)history.replaceState(null,'',location.pathname+location.search);
  return function record(stage,runId,value,hits,stars,palms){
@@ -106,7 +109,7 @@ export function setupRanks(test){
   const prev=read(name,[]);
   if(Array.isArray(prev))write(name,[entry,...prev.filter(r=>r.id!==runId)].slice(0,50));
   button.hidden=false;
-  button.textContent='好友排行榜 ›';
-  button.onclick=open;
+  button.textContent=stage?'好友总榜 ›':'极限挑战榜 ›';
+  button.onclick=()=>open(!stage);
  };
 }
