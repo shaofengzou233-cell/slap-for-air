@@ -3,7 +3,7 @@ import {obstacleAt} from './second-chapter.js?v=20.1.0';
 import {T,box} from './world.js?v=18.0.0';
 import {TUNING} from './pace-config.js?v=17.0.0';
 import {slidePastBins,slidePastCourse,RUNNER_RADIUS} from './obstacles.js?v=20.5.2';
-import {challengePace,difficultyAge} from './endless.js?v=21.2.0';
+import {challengePace,difficultyAge} from './endless.js?v=21.2.1';
 import {gatePose,SERVICE_GATE} from './warning-gate.js?v=20.5.2';
 
 const {startZ,speed,laneLimit}=TUNING;
@@ -155,22 +155,27 @@ export class Chase {
  recruitChallenge(source,time,patrol=false){
   const wave=this.challengeWave,age=difficultyAge(time+this.previewAge,this.distance);
   const crowd=this.people.filter(p=>p.state!=='out');
-  if(age<4.65||time<wave.restUntil||this.hiddenLift||this.caught||
-   time-this.lastJoin<(age>=110?.43:.57)||this.selected.has(source.id))return false;
-  const refill=wave.joined&&age>=78&&crowd.length>0&&crowd.length<=2&&
-   time>=wave.refillAt&&wave.joined<wave.cap+3;
-  if(wave.joined&&!refill&&(time>wave.openUntil||wave.joined>=wave.cap))return false;
+  // An elevator turns the current pack into a counter-combo. Fill its approach
+  // from real runners, even if the previous wave just tripped over the cases.
+  const approach=source.encounter==='lift-approach';
+  const cap=age<18?3:age<50?4:age<102?5:age<165?6:8;
+  const interval=approach?.135:age>=110?.27:.38;
+  if(age<4.65||(!approach&&time<wave.restUntil)||this.hiddenLift||this.caught||
+   crowd.length>=(approach?LIFT.recruitLimit:cap)||
+   time-this.lastJoin<interval||this.selected.has(source.id))return false;
+  const refill=wave.joined&&age>=50&&crowd.length<=Math.ceil(cap*.6)&&time>=wave.refillAt;
+  if(!approach&&wave.joined&&!refill&&(time>wave.openUntil||wave.joined>=wave.cap))return false;
   const slot=offsets.findIndex((_,i)=>!crowd.some(p=>p.slot===i));
   if(slot<0)return false;
   if(!wave.joined){
    wave.number++;
-   wave.cap=age<18?2:age<50?3:age<102?4:age<165?5:6;
+   wave.cap=cap;
    wave.openUntil=time+2.95;
-   wave.refillAt=wave.openUntil+.8;
+   wave.refillAt=time+1.5;
    this.log('chase-wave-start',time,{wave:wave.number,cap:wave.cap,target:source.id});
   }
   if(refill){
-   wave.refillAt=time+1.4;
+   wave.refillAt=time+.62;
    this.log('chase-refill',time,{wave:wave.number,target:source.id,count:crowd.length+1});
   }
   wave.joined++;
@@ -302,6 +307,7 @@ export class Chase {
   if(dist>.12)person.source.actor.root.rotation.y=Math.atan2(dx,dz);
  }
  startWindowAttack(distance,time,player){
+  // A single shared attack slot, regardless of the number of followers.
   if(this.hiddenLift||time<this.lungeUntil||time<this.exitRecoveryUntil||
    (this.endless&&player.y>.4)||this.people.some(p=>p.state==='windup'||p.state==='pounce'))return;
   const window=this.attackWindows.find(w=>distance>=w.from&&distance<w.to&&!this.windowUsed.has(w));

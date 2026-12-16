@@ -118,7 +118,8 @@ body:not(.playing) #sound .game-sound-note,body:not(.playing) #sound.muted::afte
 /* The public home offers the map and the wardrobe. */
 #home .home-actions{gap:clamp(6px,2vw,10px)}
 #home .home-actions :is(button,a){gap:.25em;white-space:nowrap;font-size:clamp(14px,4.1vw,17px)}
-#challenge-gate #challenge-rule{font-size:clamp(13px,3.7vw,16px);margin:4px 0 18px;color:#416264;font-weight:600;line-height:1.55}
+#home #glove-scope{color:#754811;font-size:12px;white-space:nowrap}
+#use-glove:not(:checked)~#glove-scope{display:none}
 #challenge-gate .modal{background:#fffdf5}
 #challenge-gate #challenge-start{background:linear-gradient(#0e9f90,#08766f);box-shadow:0 3px #075953;text-shadow:none;color:white;border:0}
 #home #glove-option{min-height:30px;gap:6px}

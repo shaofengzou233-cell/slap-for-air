@@ -22,7 +22,7 @@ export function careerTitle(palms){
 
 function base(raw){
  const value=safeJson(raw);
- return {palms:count(value?.palms),sources:count(value?.sources),shownThrough:count(value?.shownThrough),
+ return {campaign:Math.min(count(value?.campaign),count(value?.palms)),palms:count(value?.palms),sources:count(value?.sources),shownThrough:count(value?.shownThrough),
   applied:Array.isArray(value?.applied)?value.applied.filter(name=>typeof name==='string'):[]};
 }
 function pending(storage,key){
@@ -33,33 +33,34 @@ function pending(storage,key){
   if(!name?.startsWith(prefix))continue;
   const row=safeJson(storage.getItem(name));
   const palms=count(row?.palms),sources=count(row?.sources);
-  if(palms&&sources<=palms)entries.push({name,palms,sources});
+  if(palms&&sources<=palms)entries.push({name,palms,sources,campaign:Math.min(count(row.campaign),palms)});
  }
  return entries;
 }
 function combine(snapshot,rows){
- for(const {name,palms,sources} of rows){
+ for(const {name,palms,sources,campaign} of rows){
   if(snapshot.applied.includes(name))continue;
   snapshot.palms+=palms;
+  snapshot.campaign+=campaign;
   snapshot.sources+=sources;
  }
  return snapshot;
 }
 
-export function readCareer(test=false){
+export function readCareer(test=false,split=false){
  try{
   const key=keyFor(test),storage=localStorage;
   // A different tab may compact while this view is scanning journal keys.
   for(let retry=0;retry<4;retry++){
    const raw=storage.getItem(key),rows=pending(storage,key);
    if(raw===storage.getItem(key)){
-    const {palms,sources}=combine(base(raw),rows);
-    return {palms,sources};
+    const {palms,sources,campaign}=combine(base(raw),rows);
+    return split?{palms,sources,campaign}:{palms,sources};
    }
   }
-  const {palms,sources}=combine(base(storage.getItem(key)),pending(storage,key));
-  return {palms,sources};
- }catch{return {palms:0,sources:0};}
+  const {palms,sources,campaign}=combine(base(storage.getItem(key)),pending(storage,key));
+  return split?{palms,sources,campaign}:{palms,sources};
+ }catch{return split?{palms:0,sources:0,campaign:0}:{palms:0,sources:0};}
 }
 
 function withCareerLock(key,apply){
@@ -109,16 +110,17 @@ export class CareerCounter{
  constructor(test=false){
   this.test=test;
   this.key=keyFor(test);
-  this.queue={palms:0,sources:0};
+  this.queue={palms:0,sources:0,campaign:0};
   this.round={palms:0,sources:0};
   this.seen=new WeakSet();
   this.timer=null;
   this.lastCompaction=0;
  }
- record(source){
+ record(source,campaign=false){
   const first=!this.seen.has(source);
   this.seen.add(source);
   this.queue.palms++;
+  if(campaign)this.queue.campaign++;
   this.round.palms++;
   if(first){this.queue.sources++;this.round.sources++;}
   if(this.timer===null)this.timer=setTimeout(()=>this.flush(),JOURNAL_INTERVAL);
@@ -130,7 +132,7 @@ export class CareerCounter{
    try{
     const id=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
     localStorage.setItem(this.key+':batch:'+id,JSON.stringify(this.queue));
-    this.queue={palms:0,sources:0};
+    this.queue={palms:0,sources:0,campaign:0};
    }catch{return false;}
   }
   if(forceCompact||Date.now()-this.lastCompaction>=COMPACT_INTERVAL){

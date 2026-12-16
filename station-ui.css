@@ -24,10 +24,10 @@
 #rank-board button,.rank-open{color:#1a6264;cursor:pointer;font-weight:750}
 #rank-stats{display:flex;justify-content:space-evenly;font-size:12px;color:#537477;background:linear-gradient(#d4f2e9,#edfaf3);padding:16px 2px;flex:none}
 #rank-stats b{display:block;color:#135654;font-size:clamp(14px,4.7vw,20px);margin-top:4px}
-#rank-tabs,#rank-filter{display:flex;gap:5px;justify-content:center;flex:none;margin:11px 15px 0}
+#rank-tabs,#rank-filter,#rank-personal{display:flex;gap:5px;justify-content:center;flex:none;margin:11px 15px 0}
 #rank-board nav button{border:0;background:transparent;padding:8px 2px;border-radius:18px;flex:1}
 #rank-board #rank-tabs button[aria-pressed=true],#rank-share,#rank-invite button{background:#10877a;border:none;color:white;border-radius:18px;padding:8px}
-#rank-board #rank-filter button[aria-pressed=true]{background:#e4f4ef}
+#rank-board #rank-personal button[aria-pressed=true],#rank-board #rank-filter button[aria-pressed=true]{background:#e4f4ef}
 #rank-scope{align-self:center;margin:11px 0 0;font-size:15px;color:#27585b;background:#f0f5f2;border:0;border-radius:9px;padding:7px 12px}
 #rank-list{padding:0;margin:10px 14px 0;list-style:none;min-height:58px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 .standing{display:grid;grid-template-columns:36px 1fr auto;align-items:center;text-align:left;font-size:14px;gap:7px;padding:9px 12px 9px 4px;border-bottom:1px solid #d4e5df}
@@ -47,7 +47,10 @@
 #rank-home{flex-direction:column;gap:0;padding:3px 0 5px;width:48px;height:54px;border-radius:18px;font-size:11px;line-height:1.1}
 #rank-home svg{width:27px;height:27px}
 .station-head .dialog-close{font-family:Arial,sans-serif;font-size:26px;line-height:1;padding:0}
-#rank-board #rank-tabs button,#rank-board #rank-filter button{font-size:14px;min-height:36px}
+#rank-board #rank-tabs button,#rank-board #rank-filter button,#rank-board #rank-personal button{font-size:14px;min-height:36px}
 #rank-board #rank-tabs button{font-size:16px}
+#rank-board #rank-filter{margin-inline:8px;gap:0}
+#rank-board #rank-filter button{font-size:clamp(12px,3.5vw,14px);white-space:nowrap}
+#rank-board #rank-personal button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #7bc9b6}
 #rank-board .standing small{font-size:12px}
 #rank-board .standing strong{font-variant-numeric:tabular-nums}

@@ -1,11 +1,11 @@
-import {buildMap,centerStage} from './station-map.js?v=21.2.0';
-import {setupRanks} from './standings.js?v=21.2.0';
+import {buildMap,centerStage} from './station-map.js?v=21.2.1';
+import {setupRanks} from './standings.js?v=21.2.1';
 import {TRIAL_STAGES,railPassengerPose,TRAIN} from './trial-courses.js?v=21.1.0';
 import {TrialScene} from './trial-scene.js?v=21.1.0';
-import {CareerCounter,careerNumber,compactCareer,readCareer} from './career.js?v=20.2.0';
+import {CareerCounter,careerNumber,compactCareer,readCareer} from './career.js?v=21.2.1';
 import {dressRunner} from './runner/model.js?v=20.0.0';
 import {improveStation,Interchange,tunnelBlend,airPalmContact} from './interchange.js?v=20.5.2';
-import {ENDLESS,EndlessRun,endlessSection,challengePace,challengeSpeed,difficultyAge} from './endless.js?v=21.2.0';
+import {ENDLESS,EndlessRun,endlessSection,challengePace,challengeSpeed,difficultyAge} from './endless.js?v=21.2.1';
 import {LIFT,FREE_PALM} from './third-chapter.js?v=20.1.0';
 import {LAST_STAGE,TRANSFER_FIRST_STAGE} from './stage-config.js?v=21.0.0';
 import {commuterPosition} from './transfer-chapter.js?v=21.1.0';
@@ -15,7 +15,7 @@ import {setChapterProps,drawChapterProps} from './lift-scene.js?v=17.1.0';
 import {JUMP,jumpHeight,isJumpGesture,obstacleAt} from './second-chapter.js?v=20.1.0';
 import {setCourseObjects,poseCourseObjects} from './course-objects.js?v=21.1.0';
 import {GLOVE_NAMES,REWARD_NODES} from './glove-rewards.js?v=17.0.0';
-import {Chase} from './chase.js?v=21.2.0';
+import {Chase} from './chase.js?v=21.2.1';
 import {posedBounds,boxMetric,floorTop} from './cover-fit.js?v=17.0.0';
 import {sweptHand} from './contact.js?v=17.0.0';
 import {DomeEnding,DOME_TIMING} from './ending.js?v=17.0.0';
@@ -70,7 +70,7 @@ const requestedSeed=query.has('seed')?normalizeSeed(query.get('seed')):null;
 const testChapter=devMode||Boolean(previewAge);
 const career=new CareerCounter(testChapter);
 const careerEntry=$('#career-entry');
-if(testChapter)careerEntry.href='./career.html?v=21.0.0&test=1';
+if(testChapter)careerEntry.href='./career.html?v=21.2.1&test=1';
 let careerRoll=null;
 for(const panel of document.querySelectorAll('.career-increase')){
  panel.querySelector('button').addEventListener('click',()=>drawCareerRoll(careerRoll?.until??0));
@@ -93,7 +93,7 @@ function displayRunCareer(){
  if(isTrial()){show('#career-increase',false);return;}
  if(!short&&!previewAge&&!previewFragment()){
   const clear=!endlessRun&&!chase?.caught&&scoredResult?.stars;
-  recordRanking(endlessRun?0:level,runId,endlessRun?Math.floor(round.distance):round.hits*100,round.hits,clear||0);
+  recordRanking(endlessRun?0:level,runId,endlessRun?Math.floor(round.distance):round.hits*100,round.hits,clear||0,career.round.palms);
  }
  const panel=$(endlessRun?'#challenge-career-increase':'#career-increase');
  const palms=career.round.palms;
@@ -549,7 +549,7 @@ function updateLevelUI(){
   ?'<b>'+settings.hint+'。</b><br>'+starGates[0]+' 分即可通关 · 每个烟源 100 分'
   :'<b>靠近抽烟的人，自动挥掌。</b><br>左右拖动 · 不用点选目标';
  $('#start').textContent=isTrial()?'试玩第 '+level+' 关':`${record||chapter.unlocked>1?'继续':'开始'}第 ${level} 关`;
- $('#challenge-entry').href='?challenge=1&v=21.2.0'+(devMode?'&test=1':'');
+ $('#challenge-entry').href='?challenge=1&v=21.2.1'+(devMode?'&test=1':'');
  $('#again').textContent=scored?'重试本关':'再试这局';
  $('#new-round').textContent=scored?'换个布局':'换个队形';
  $('#back-home').textContent='返回主页';
@@ -560,7 +560,7 @@ function updateLevelUI(){
  show('#best-record',Number.isFinite(record?.score));
  $('#current-skin').textContent=GLOVE_NAMES[chapter.equippedSkin]??'裸手';
  $('#use-glove').checked=false;
- $('#glove-stock').textContent='库存 × '+chapter.gloves;
+ $('#glove-stock').textContent='× '+chapter.gloves;
  show('#glove-option',!isTrial()&&scored&&chapter.gloves>0);
  configureRewardLink('#bonus-home',rewardForLevel(level));
  show('#next-level',false);
@@ -599,11 +599,11 @@ function configureRewardLink(selector,preferred){
  }));
  if(!id&&!ticket)return;
  if(location.protocol==='file:'){
-  button.href='https://shaofengzou233-cell.github.io/slap-for-air/quick-dome.html?v=21.2.0';
+  button.href='https://shaofengzou233-cell.github.io/slap-for-air/quick-dome.html?v=21.2.1';
   button.textContent='扣罩预览 · 离线奖励记录保留';
   return;
  }
- const url=new URL('./quick-dome.html?v=21.2.0',location.href);
+ const url=new URL('./quick-dome.html?v=21.2.1',location.href);
  if(id)url.searchParams.set('bonus',id);
  if(ticket)url.searchParams.set('ticket',ticket);
  if(testChapter)url.searchParams.set('test','1');
@@ -722,7 +722,7 @@ function challengeResult(){
   const link=$('#challenge-reward');
   show('#challenge-reward-progress',!collectionComplete(saved));
   show('#challenge-reward',pending.length>0&&!collectionComplete(saved));
-  if(pending.length)link.href='./quick-dome.html?v=21.2.0&challenge=1&ticket='+pending[0]+(testChapter?'&test=1':'');
+  if(pending.length)link.href='./quick-dome.html?v=21.2.1&challenge=1&ticket='+pending[0]+(testChapter?'&test=1':'');
  };
  refresh();
  const completed=runId;
@@ -829,6 +829,11 @@ $('#new-round').onclick=()=>{
 $('#restart').onclick=start;$('#back-home').onclick=returnHome;$('#quit').onclick=returnHome;$('#pause').onclick=pause;$('#resume').onclick=resume;$('#segment').onchange=home;$('#mechanism').onchange=home;
 $('#sound').onclick=()=>{muted=!muted;store.set('air-muted',muted?'1':'0');soundUI();if(muted){stopEndingAudio();stopActionAudio();}else unlockAudio();};
 const surface=world.renderer.domElement;
+// The results panel may open under a finger still steering on the canvas.
+// Suppress only that touch's compatibility click, never a new button tap.
+surface.addEventListener('touchend',e=>{
+ if(round.state==='result'&&e.cancelable)e.preventDefault();
+},{passive:false});
 surface.addEventListener('pointerdown',e=>{if(round.state!=='playing'||drag||e.button>0)return;e.preventDefault();unlockAudio();surface.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,goal:steerX,anchorX:e.clientX,anchorY:e.clientY};lastInput=time;});
 surface.addEventListener('pointermove',e=>{
  if(drag?.id!==e.pointerId)return;
@@ -901,7 +906,7 @@ function landHit(source,side,attack,contact,palms,special=null){
   if(counter&&first){source.counted=true;round.hits++;}
   endlessRun.hit(round.elapsed,counter,first);
  }
- if(!short&&!isTrial())career.record(source);
+ if(!short&&!isTrial())career.record(source,!endlessRun);
  firstHit??=round.elapsed;
  if(level>1){
   combo=round.elapsed-lastComboHit<=.34?combo+1:1;
@@ -1808,7 +1813,7 @@ $('#share').onclick=async()=>{const data={title:'这一巴掌，为了空气',te
 $('#save-card').onclick=()=>{const c=document.createElement('canvas');c.width=1080;c.height=1440;const x=c.getContext('2d');x.fillStyle='#eef2f3';x.fillRect(0,0,1080,1440);x.fillStyle='#243e51';x.fillRect(0,0,1080,360);x.fillStyle='#f0f3ed';x.font='bold 76px sans-serif';x.fillText('这一巴掌，',80,160);x.fillText('为了空气。',80,260);x.fillStyle='#294c62';x.textAlign='center';x.font='44px sans-serif';x.fillText('这一路，空气好多了！',540,530);x.font='bold 180px sans-serif';x.fillText(`${round.hits} / ${layout.targets.length}`,540,790);x.font='42px sans-serif';x.fillText('个烟源已清除',540,900);x.font='bold 64px sans-serif';x.fillText(round.hits===layout.targets.length?'全场清空！':`还差 ${layout.targets.length-round.hits} 个！`,540,1130);x.font='26px sans-serif';x.fillText('清风东站 · 第一关',540,1320);c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`清风东站-清除${round.hits}个烟源.png`;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);});};
 for(const z of [-3,-112,-218])world.noSmoking(-6.9,z);
 function smokingSnapshot(s){const p=s.actor.smokePoints(),a=s.actor.cigarette.localToWorld(new T.Vector3(.07,-.13,.045)).project(world.camera),b=s.actor.cigarette.localToWorld(new T.Vector3(.42,-.13,.045)).project(world.camera);return{id:s.id,depth:player.z-s.z,phase:p.phase,exhaling:p.exhaling,tip:p.tip.toArray(),mouth:p.mouth.toArray(),cigarettePixels:Math.hypot((a.x-b.x)*innerWidth/2,(a.y-b.y)*innerHeight/2),smoke:world.smokePool.filter(p=>p.life>0&&p.id===s.id).map(p=>p.type)};}
-window.airGame={snapshot:()=>({freePlay,beltAir:!!beltAir,beltId:activeBelt?.id,flight:flying(),jets:layout.jets,trial:trialScene?{mirror:layout.mirror,belts:layout.belts,water:layout.water,doors:trialScene?.trace(round.elapsed),gateSources:sources.filter(s=>s.doorWalk).map(s=>({id:s.id,state:s.state,active:s.active,x:s.x,z:s.z,litAt:s.litAt,cigarette:s.actor.cigarette.visible}))}:null,challenge:endlessRun?{...challengeMetrics(),cruise:challengePace(round.elapsed+previewAge,round.distance),failure:chase?.caught?'pursuit':null,gateDanger,gateFall:gateFall?{id:gateFall.item.id,at:gateFall.at}:null,previewAge,credits:endlessRun.credits,chain:endlessRun.chain,sections:challengeSections.length,bays:world.streamBays?.length,belts:layout.belts,tunnels:layout.tunnels,jets:layout.jets,belt:activeBelt?.id??null,flight:flying(),usedJets:[...usedJets]}:null,chase:chase?.snapshot()??null,actualSpeed,bounce:bounceRun?{...bounceRun}:null,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:'21.2.0',state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>item.kind==='gate'?{...item,pose:gatePose(item,round.elapsed)}:obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,lifts:layout.lifts??[],palmsOnRoute:layout.palms??[],lift:liftRun?.item.id??null,liftSeconds,palmClock,palmScale,palmLeft:Math.max(0,palmUntil-palmClock),
+window.airGame={snapshot:()=>({freePlay,beltAir:!!beltAir,beltId:activeBelt?.id,flight:flying(),jets:layout.jets,trial:trialScene?{mirror:layout.mirror,belts:layout.belts,water:layout.water,doors:trialScene?.trace(round.elapsed),gateSources:sources.filter(s=>s.doorWalk).map(s=>({id:s.id,state:s.state,active:s.active,x:s.x,z:s.z,litAt:s.litAt,cigarette:s.actor.cigarette.visible}))}:null,challenge:endlessRun?{...challengeMetrics(),cruise:challengePace(round.elapsed+previewAge,round.distance),failure:chase?.caught?'pursuit':null,gateDanger,gateFall:gateFall?{id:gateFall.item.id,at:gateFall.at}:null,previewAge,credits:endlessRun.credits,chain:endlessRun.chain,sections:challengeSections.length,bays:world.streamBays?.length,belts:layout.belts,tunnels:layout.tunnels,jets:layout.jets,belt:activeBelt?.id??null,flight:flying(),usedJets:[...usedJets]}:null,chase:chase?.snapshot()??null,actualSpeed,bounce:bounceRun?{...bounceRun}:null,cameraRun:{lookAhead:world.camera.userData.lookAhead,height:world.camera.position.y,back:world.camera.position.z-player.z,pitch:world.camera.rotation.x,fov:world.camera.fov},version:'21.2.1',state:round.state,variant,short,seed,level,layoutNumber:layout.number,boosted:boostAt!==null,forwardSpeed:forwardPace(),jumpHeight:heightInAir(),courseObstacles:(layout.courseObstacles??[]).map(item=>item.kind==='gate'?{...item,pose:gatePose(item,round.elapsed)}:obstacleAt(item,round.elapsed)),dash:activeDash,dashPads:layout.dashes??[],boostMarkerZ:world.boostMarker.parent.position.z,dome:{count:round.state==='result'&&!chase?.caught?round.hits:0,covered:[...dome.coveredIds],visible:dome.root.visible,landed:dome.landed,age:endAge,...dome.smokeSnapshot()},courseId:layout.id,layout:layout.targets.map(t=>({...t})),routeLength:exitDistance,lastTargetDistance,lifts:layout.lifts??[],palmsOnRoute:layout.palms??[],lift:liftRun?.item.id??null,liftSeconds,palmClock,palmScale,palmLeft:Math.max(0,palmUntil-palmClock),
  endingPose:{hero:world.hero.root.position.toArray(),yaw:world.hero.root.rotation.y,camera:world.camera.position.toArray(),
   cameraRotation:world.camera.quaternion.toArray(),
   domeY:dome.dome.position.y,jar:dome.dome.id,jarScale:dome.dome.scale.x,jarPosition:dome.dome.position.toArray(),

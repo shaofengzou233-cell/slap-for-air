@@ -226,10 +226,13 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
   const lift={...point('lift',at,x),kind:'lift',halfX:1.49,halfZ:1.54,corner:.08,height:2.65,opening:1.74};
   lifts.push(lift);courseObstacles.push(lift);
   stagger(at-20,x*.72,[[.28,2,3.5],[.43,1,3.2],[.10,2,3.45]],'lift-approach');
+  // Runners on either side can join a chase even if the player misses the pack.
+  for(const target of targets)if(target.encounter==='lift-approach')target.patrol=true;
   add(at-8.1,x-side*2.07,{patrol:true,encounter:'lift-approach'});
-  add(at+3.8,x,{encounter:'lift-exit'});
-  add(at+4.65,x-.88,{encounter:'lift-exit'});
-  add(at+5.45,x+.93,{encounter:'lift-exit'});
+  // Keep the first row free for the pursuers who actually ran around the lift.
+  add(at+5.15,x,{encounter:'lift-exit'});
+  add(at+6.1,x-.88,{encounter:'lift-exit'});
+  add(at+6.85,x+.93,{encounter:'lift-exit'});
   stagger(at+8.4,x*.70,[[0,2,2.90],[.3,2,3.6]],'lift-exit');
   const palmAt=at+14.6;
   palms.push(point('palm',palmAt,x));
@@ -364,6 +367,10 @@ export function endlessSection(seed,index,time,distance,previewAge=0){
  if(age>=105){
   add(18+roll()*3,-side*(1.94+roll()*.72),{patrol:true});
   add(151+roll()*5,side*(2.48+roll()*.79),{patrol:true});
+ }
+ if(lifts.length){
+  const lift=lifts[0];
+  add(lift.d-base-25.5,lift.x+side*2.15,{patrol:true,encounter:'lift-approach'});
  }
  const gate=courseObstacles.find(item=>item.kind==='gate');
  for(const target of targets){
